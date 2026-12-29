@@ -5,3 +5,48 @@
  * forbidden by ESLint and dependency-cruiser.
  */
 export const TACTICS_ENGINE_API_VERSION = 1;
+
+export type {
+  CoEnergyRulesConfig,
+  CombatRulesConfig,
+  Coordinates,
+  DomainEvent,
+  DomainKind,
+  FactionConfig,
+  FactionRampConfig,
+  MoveType,
+  PlayerId,
+  PRNGState,
+  ReplayResult,
+  StepRejection,
+  StepResult,
+  StepSuccess,
+  TacticalCommand,
+  TacticalGameConfig,
+  TacticalGameState,
+  TacticalMap,
+  TacticalProperty,
+  TacticalRulesConfig,
+  TacticalUnit,
+  TerrainArchetypeConfig,
+  TerrainTypeId,
+  ThemeChromeConfig,
+  TraceEntry,
+  TransportClass,
+  TurnPhase,
+  UnitArchetypeConfig,
+  UnitChromeEntry,
+  UnitTypeId,
+  WinState,
+} from './types';
+
+export {
+  loadDefaultConfig,
+  validateGameConfig,
+  type ConfigValidationResult,
+  type RawGameConfigInput,
+} from './configLoader';
+export { canLoadCargo, computePropertyIncome } from './economy';
+export { canonicalJson, sha256Hex } from './sha256';
+export { hashState } from './trace';
+export { createTacticalState, replay, step, type CreateTacticalStateInput } from './turn';

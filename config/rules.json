@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "hpMax": 100,
+  "hpVisualDivisor": 10,
+  "capturePointsMax": 20,
+  "repairHpPerTurn": 20,
+  "defaultPropertyIncome": 1000,
+  "startingFunds": 0,
+  "maxCarryNestingDepth": 3,
+  "outOfFuelDestroyDomains": ["air"],
+  "outOfFuelDestroyWhenSubmerged": true,
+  "outOfFuelDestroyWhenStealthed": true,
+  "coEnergy": {
+    "powerThreshold": 100,
+    "superThreshold": 200,
+    "damageDealtMultiplier": 0.5,
+    "damageTakenMultiplier": 1.0,
+    "powerAttackMultiplier": 1.15,
+    "powerDefenseMultiplier": 1.1,
+    "superAttackMultiplier": 1.3,
+    "superDefenseMultiplier": 1.2
+  },
+  "combat": {
+    "luckMin": 0,
+    "luckMax": 9,
+    "terrainDefensePerStar": 10,
+    "minDefenseMultiplier": 0.25,
+    "maxDefenseMultiplier": 1.1,
+    "siloDamageHp": 30,
+    "siloRadius": 2
+  }
+}

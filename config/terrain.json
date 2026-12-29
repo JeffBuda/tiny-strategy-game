@@ -1,0 +1,279 @@
+{
+  "terrain": {
+    "plain": {
+      "defenseStars": 1,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 2,
+        "treads": 1,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": false,
+      "capturable": false,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": []
+    },
+    "forest": {
+      "defenseStars": 2,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 3,
+        "treads": 2,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": false,
+      "capturable": false,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": [],
+      "hidesUnitsInFoW": true
+    },
+    "mountain": {
+      "defenseStars": 4,
+      "moveCosts": {
+        "foot": 2,
+        "mech": 1,
+        "tires": null,
+        "treads": null,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": false,
+      "capturable": false,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": [],
+      "visionBonus": 3
+    },
+    "road": {
+      "defenseStars": 0,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 1,
+        "treads": 1,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": false,
+      "capturable": false,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": []
+    },
+    "river": {
+      "defenseStars": 0,
+      "moveCosts": {
+        "foot": 2,
+        "mech": 1,
+        "tires": null,
+        "treads": null,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": false,
+      "capturable": false,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": []
+    },
+    "bridge": {
+      "defenseStars": 0,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 1,
+        "treads": 1,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": false,
+      "capturable": false,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": []
+    },
+    "shoal": {
+      "defenseStars": 0,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 1,
+        "treads": 1,
+        "air": 1,
+        "sea": null,
+        "lander": 1
+      },
+      "isProperty": false,
+      "capturable": false,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": []
+    },
+    "sea": {
+      "defenseStars": 0,
+      "moveCosts": {
+        "foot": null,
+        "mech": null,
+        "tires": null,
+        "treads": null,
+        "air": 1,
+        "sea": 1,
+        "lander": 1
+      },
+      "isProperty": false,
+      "capturable": false,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": []
+    },
+    "reef": {
+      "defenseStars": 1,
+      "moveCosts": {
+        "foot": null,
+        "mech": null,
+        "tires": null,
+        "treads": null,
+        "air": 1,
+        "sea": 2,
+        "lander": 2
+      },
+      "isProperty": false,
+      "capturable": false,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": [],
+      "hidesUnitsInFoW": true
+    },
+    "city": {
+      "defenseStars": 3,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 1,
+        "treads": 1,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": true,
+      "capturable": true,
+      "income": 1000,
+      "repairs": ["ground"],
+      "resupplies": ["ground"],
+      "produces": []
+    },
+    "factory": {
+      "defenseStars": 3,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 1,
+        "treads": 1,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": true,
+      "capturable": true,
+      "income": 1000,
+      "repairs": ["ground"],
+      "resupplies": ["ground"],
+      "produces": ["ground"]
+    },
+    "airport": {
+      "defenseStars": 3,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 1,
+        "treads": 1,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": true,
+      "capturable": true,
+      "income": 1000,
+      "repairs": ["air"],
+      "resupplies": ["air"],
+      "produces": ["air"]
+    },
+    "port": {
+      "defenseStars": 3,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 1,
+        "treads": 1,
+        "air": 1,
+        "sea": 1,
+        "lander": 1
+      },
+      "isProperty": true,
+      "capturable": true,
+      "income": 1000,
+      "repairs": ["sea"],
+      "resupplies": ["sea"],
+      "produces": ["sea"]
+    },
+    "hq": {
+      "defenseStars": 4,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 1,
+        "treads": 1,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": true,
+      "capturable": true,
+      "isHQ": true,
+      "income": 1000,
+      "repairs": ["ground"],
+      "resupplies": ["ground"],
+      "produces": []
+    },
+    "silo": {
+      "defenseStars": 3,
+      "moveCosts": {
+        "foot": 1,
+        "mech": 1,
+        "tires": 1,
+        "treads": 1,
+        "air": 1,
+        "sea": null,
+        "lander": null
+      },
+      "isProperty": false,
+      "capturable": false,
+      "isSilo": true,
+      "income": 0,
+      "repairs": [],
+      "resupplies": [],
+      "produces": []
+    }
+  }
+}
