@@ -28,23 +28,45 @@ const TERRAIN_IDS: Readonly<Record<string, TerrainId | undefined>> = {
   mountain: 'mountain',
   road_h: 'road_h',
   road_v: 'road_v',
+  river: 'river',
   bridge_h: 'bridge_h',
   sea: 'sea',
   shoal: 'shoal',
+  reef: 'reef',
   city: 'city',
+  factory: 'factory',
+  airport: 'airport',
+  port: 'port',
   hq: 'hq',
+  silo: 'silo',
+  silo_spent: 'silo_spent',
 };
 
 const UNIT_IDS: Readonly<Record<string, UnitTypeId | undefined>> = {
-  infantry: 'infantry',
-  tank: 'tank',
-  artillery: 'artillery',
-  battleship: 'battleship',
-  submarine: 'submarine',
-  lander: 'lander',
-  copter: 'copter',
-  fighter: 'fighter',
-  bomber: 'bomber',
+  infantry_squad: 'infantry_squad',
+  anti_armor_squad: 'anti_armor_squad',
+  scout_car: 'scout_car',
+  supply_truck: 'supply_truck',
+  ifv: 'ifv',
+  main_battle_tank: 'main_battle_tank',
+  heavy_tank: 'heavy_tank',
+  sp_artillery: 'sp_artillery',
+  rocket_artillery: 'rocket_artillery',
+  mobile_aa: 'mobile_aa',
+  sam_battery: 'sam_battery',
+  utility_copter: 'utility_copter',
+  heavy_tiltrotor: 'heavy_tiltrotor',
+  attack_copter: 'attack_copter',
+  strike_uav: 'strike_uav',
+  attack_jet: 'attack_jet',
+  air_superiority_fighter: 'air_superiority_fighter',
+  stealth_multirole: 'stealth_multirole',
+  tactical_airlifter: 'tactical_airlifter',
+  strategic_airlifter: 'strategic_airlifter',
+  guided_destroyer: 'guided_destroyer',
+  missile_cruiser: 'missile_cruiser',
+  attack_submarine: 'attack_submarine',
+  amphibious_lander: 'amphibious_lander',
 };
 
 const STATE_IDS: Readonly<Record<string, UnitAnimState | undefined>> = {
@@ -52,6 +74,7 @@ const STATE_IDS: Readonly<Record<string, UnitAnimState | undefined>> = {
   move: 'move',
   attack: 'attack',
   submerged: 'submerged',
+  stealth: 'stealth',
 };
 
 const DOMAIN_IDS: Readonly<Record<string, 'ground' | 'water' | 'air' | undefined>> = {
@@ -60,7 +83,7 @@ const DOMAIN_IDS: Readonly<Record<string, 'ground' | 'water' | 'air' | undefined
   air: 'air',
 };
 
-/** Build every manifest row (terrain + unit states) in deterministic manifest order. */
+/** Build every manifest row (17 terrain tiles + 24 unit states) in deterministic order. */
 export function buildManifestRows(): readonly ManifestRow[] {
   const rows: ManifestRow[] = [];
 

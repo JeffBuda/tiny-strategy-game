@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Flame, RotateCcw, Wrench } from 'lucide-react';
+import { Flame, Grid2x2, RotateCcw, Wrench } from 'lucide-react';
 import { STATE_VISUALS, type ZoomScale } from '@/art/state-visuals.config';
 import { BattleCanvas } from '@/components/battle/BattleCanvas';
 import { BattleHudBar } from '@/components/battle/BattleHudBar';
+import { SpriteRosterGallery } from '@/components/battle/SpriteRosterGallery';
 import { ActionButton } from '@/components/elements/ActionButton';
 import { ProgressMeter } from '@/components/elements/ProgressMeter';
 import { StatusBadge } from '@/components/elements/StatusBadge';
@@ -26,11 +27,16 @@ const FACTION_LABELS: Readonly<Record<string, string>> = {
 
 export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScreenProps) {
   const [scale, setScale] = useState<ZoomScale>(STATE_VISUALS.defaultScale);
+  const [showRoster, setShowRoster] = useState(false);
   const { battle } = state;
   const atlasState = useAtlasBitmaps();
   const derived = useBattleDerived(battle);
   const activeEco = battle.economies[battle.activeFaction];
   const factionLabel = FACTION_LABELS[battle.activeFaction] ?? battle.activeFaction;
+
+  if (showRoster) {
+    return <SpriteRosterGallery onClose={() => setShowRoster(false)} />;
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
@@ -106,6 +112,17 @@ export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScree
             onClick={() => onDispatch({ type: 'BATTLE_RESET' })}
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
+          </ActionButton>
+
+          <ActionButton
+            size="sm"
+            variant="outline"
+            data-testid="btn-open-roster"
+            aria-label="Open Sprite and Terrain Roster"
+            onClick={() => setShowRoster(true)}
+          >
+            <Grid2x2 className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Roster</span>
           </ActionButton>
 
           <ActionButton

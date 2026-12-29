@@ -17,84 +17,211 @@
     { "id": "mountain", "label": "Mountain", "frames": 1, "defense": 4 },
     { "id": "road_h", "label": "Road (H)", "frames": 1, "defense": 0 },
     { "id": "road_v", "label": "Road (V)", "frames": 1, "defense": 0 },
+    { "id": "river", "label": "River", "frames": 3, "defense": 0 },
     { "id": "bridge_h", "label": "Bridge", "frames": 3, "defense": 0 },
     { "id": "sea", "label": "Ocean", "frames": 3, "defense": 0 },
     { "id": "shoal", "label": "Shoal", "frames": 3, "defense": 0 },
+    { "id": "reef", "label": "Reef", "frames": 3, "defense": 1 },
     { "id": "city", "label": "City", "frames": 2, "defense": 3, "factionSwappable": true },
-    { "id": "hq", "label": "HQ", "frames": 2, "defense": 4, "factionSwappable": true }
+    { "id": "factory", "label": "Factory", "frames": 2, "defense": 3, "factionSwappable": true },
+    { "id": "airport", "label": "Airport", "frames": 2, "defense": 3, "factionSwappable": true },
+    { "id": "port", "label": "Port", "frames": 2, "defense": 3, "factionSwappable": true },
+    { "id": "hq", "label": "HQ", "frames": 2, "defense": 4, "factionSwappable": true },
+    { "id": "silo", "label": "Missile Silo", "frames": 1, "defense": 3 },
+    { "id": "silo_spent", "label": "Spent Silo", "frames": 1, "defense": 3 }
   ],
   "units": [
     {
-      "id": "infantry",
-      "label": "Infantry",
+      "id": "infantry_squad",
+      "label": "Rifle Squad",
       "domain": "ground",
       "states": { "idle": 2, "move": 4, "attack": 3 },
       "minBaselineY": 27,
       "maxBaselineY": 31
     },
     {
-      "id": "tank",
-      "label": "Med Tank",
+      "id": "anti_armor_squad",
+      "label": "Javelin Team",
+      "domain": "ground",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 27,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "scout_car",
+      "label": "HMMWV Scout",
       "domain": "ground",
       "states": { "idle": 2, "move": 4, "attack": 3 },
       "minBaselineY": 26,
       "maxBaselineY": 31
     },
     {
-      "id": "artillery",
-      "label": "Artillery",
+      "id": "supply_truck",
+      "label": "LMTV Supply Truck",
       "domain": "ground",
       "states": { "idle": 2, "move": 4, "attack": 3 },
       "minBaselineY": 26,
       "maxBaselineY": 31
     },
     {
-      "id": "battleship",
-      "label": "Battleship",
-      "domain": "water",
+      "id": "ifv",
+      "label": "M2 Bradley IFV",
+      "domain": "ground",
       "states": { "idle": 2, "move": 4, "attack": 3 },
-      "minBaselineY": 24,
+      "minBaselineY": 26,
       "maxBaselineY": 31
     },
     {
-      "id": "submarine",
-      "label": "Submarine",
-      "domain": "water",
-      "states": { "idle": 2, "move": 4, "attack": 3, "submerged": 2 },
-      "minBaselineY": 22,
-      "maxBaselineY": 31
-    },
-    {
-      "id": "lander",
-      "label": "Lander",
-      "domain": "water",
+      "id": "main_battle_tank",
+      "label": "M1A2 Abrams",
+      "domain": "ground",
       "states": { "idle": 2, "move": 4, "attack": 3 },
-      "minBaselineY": 24,
+      "minBaselineY": 26,
       "maxBaselineY": 31
     },
     {
-      "id": "copter",
-      "label": "B-Copter",
+      "id": "heavy_tank",
+      "label": "M1A2 SEPv3 Heavy",
+      "domain": "ground",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 26,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "sp_artillery",
+      "label": "M109A7 Paladin",
+      "domain": "ground",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 26,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "rocket_artillery",
+      "label": "M142 HIMARS",
+      "domain": "ground",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 26,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "mobile_aa",
+      "label": "AN/TWQ-1 Avenger",
+      "domain": "ground",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 26,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "sam_battery",
+      "label": "MIM-104 Patriot",
+      "domain": "ground",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 26,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "utility_copter",
+      "label": "UH-60 Black Hawk",
       "domain": "air",
       "states": { "idle": 4, "move": 4, "attack": 3 },
       "minBaselineY": 21,
       "maxBaselineY": 28
     },
     {
-      "id": "fighter",
-      "label": "Fighter",
+      "id": "heavy_tiltrotor",
+      "label": "MV-22 Osprey",
+      "domain": "air",
+      "states": { "idle": 4, "move": 4, "attack": 3 },
+      "minBaselineY": 21,
+      "maxBaselineY": 28
+    },
+    {
+      "id": "attack_copter",
+      "label": "AH-64 Apache",
+      "domain": "air",
+      "states": { "idle": 4, "move": 4, "attack": 3 },
+      "minBaselineY": 21,
+      "maxBaselineY": 28
+    },
+    {
+      "id": "strike_uav",
+      "label": "MQ-9 Reaper",
+      "domain": "air",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 21,
+      "maxBaselineY": 29
+    },
+    {
+      "id": "attack_jet",
+      "label": "A-10 Thunderbolt II",
       "domain": "air",
       "states": { "idle": 2, "move": 4, "attack": 3 },
       "minBaselineY": 22,
       "maxBaselineY": 30
     },
     {
-      "id": "bomber",
-      "label": "Bomber",
+      "id": "air_superiority_fighter",
+      "label": "F-15EX Eagle",
+      "domain": "air",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 22,
+      "maxBaselineY": 30
+    },
+    {
+      "id": "stealth_multirole",
+      "label": "F-35 Lightning II",
+      "domain": "air",
+      "states": { "idle": 2, "move": 4, "attack": 3, "stealth": 2 },
+      "minBaselineY": 22,
+      "maxBaselineY": 30
+    },
+    {
+      "id": "tactical_airlifter",
+      "label": "C-130J Hercules",
+      "domain": "air",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 22,
+      "maxBaselineY": 30
+    },
+    {
+      "id": "strategic_airlifter",
+      "label": "C-5M Super Galaxy",
       "domain": "air",
       "states": { "idle": 2, "move": 4, "attack": 3 },
       "minBaselineY": 23,
       "maxBaselineY": 30
+    },
+    {
+      "id": "guided_destroyer",
+      "label": "Arleigh Burke Destroyer",
+      "domain": "water",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 24,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "missile_cruiser",
+      "label": "Ticonderoga Cruiser",
+      "domain": "water",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 24,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "attack_submarine",
+      "label": "Virginia Submarine",
+      "domain": "water",
+      "states": { "idle": 2, "move": 4, "attack": 3, "submerged": 2 },
+      "minBaselineY": 22,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "amphibious_lander",
+      "label": "LCU / LCAC Lander",
+      "domain": "water",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 24,
+      "maxBaselineY": 31
     }
   ]
 }

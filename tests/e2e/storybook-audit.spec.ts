@@ -5,6 +5,7 @@ const STORY_IDS = [
   'elemental-ui-primitives--default',
   'screens-battlescreen--default',
   'screens-helloworldscreen--default',
+  'screens-spriterostergallery--default',
   'system-diagnostics-devanddiagnostics--default',
 ];
 

@@ -159,7 +159,8 @@ for (const row of atlas.rows) {
       );
     }
 
-    const isSubmerged = row.kind === 'unit' && row.state === 'submerged';
+    const isSubmerged =
+      row.kind === 'unit' && (row.state === 'submerged' || row.state === 'stealth');
 
     // Rule 4: Grounded Baseline (units)
     if (row.kind === 'unit') {
