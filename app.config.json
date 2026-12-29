@@ -1,0 +1,11 @@
+{
+  "name": "PWA Game Starter",
+  "shortName": "Game Starter",
+  "slug": "pwa-game-starter",
+  "description": "Deterministic iOS-ready PWA game boilerplate with strict CI, debug console, logging, and versioned deploys.",
+  "storagePrefix": "pwa-game-starter",
+  "dbName": "pwa_game_starter_db",
+  "logsDbName": "pwa_game_starter_logs",
+  "backgroundHsl": "222 30% 8%",
+  "orientation": "portrait"
+}

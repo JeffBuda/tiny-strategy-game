@@ -1,0 +1,156 @@
+/**
+ * IndexedDB persistence + JSON save export/import with schema migration hook.
+ * Isolated from Service Worker caches so Force UI Update never loses saves.
+ */
+import { createInitialGameState } from '@/engine/gameStateMachine';
+import type { GamePhase, GameState } from '@/engine/gameStateMachine.types';
+import { APP_CONFIG } from '@/lib/appConfig';
+import { isRecord } from '@/lib/records';
+import { withStorageNamespace } from '@/lib/storageNamespace';
+
+const DB_NAME = withStorageNamespace(APP_CONFIG.dbName);
+const STORE_NAME = 'gameState';
+const KEY = 'current_run';
+const VERSION = 1;
+
+const PHASE_SET: Readonly<Record<GamePhase, true>> = {
+  HELLO: true,
+  PLAYGROUND: true,
+  MINIGAME: true,
+};
+
+function isValidPhase(value: unknown): value is GamePhase {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(PHASE_SET, value);
+}
+
+export interface PersistedRun {
+  readonly state: GameState;
+  readonly lastTimestampMs: number;
+}
+
+function isFiniteNum(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function readCompletedCount(raw: Readonly<Record<string, unknown>>): number {
+  if (!isRecord(raw.minigames) || !isFiniteNum(raw.minigames.completedCount)) return 0;
+  return Math.max(0, Math.trunc(raw.minigames.completedCount));
+}
+
+export function validateAndMigrateState(raw: unknown): GameState | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.seed !== 'string' || !raw.seed.trim()) return null;
+  if (!isFiniteNum(raw.rngState) || !isValidPhase(raw.gamePhase)) return null;
+  if (!isFiniteNum(raw.counter) || !isFiniteNum(raw.elapsedSeconds)) return null;
+
+  const base = createInitialGameState(raw.seed);
+  const greeting =
+    typeof raw.greeting === 'string' && raw.greeting.trim() ? raw.greeting.trim() : base.greeting;
+  const lastRoll = isFiniteNum(raw.lastRoll) ? raw.lastRoll : null;
+  const debugCommandsRun = isFiniteNum(raw.debugCommandsRun)
+    ? Math.max(0, Math.trunc(raw.debugCommandsRun))
+    : 0;
+
+  return {
+    ...base,
+    seed: raw.seed.trim(),
+    rngState: raw.rngState >>> 0,
+    gamePhase: raw.gamePhase === 'MINIGAME' ? 'HELLO' : raw.gamePhase,
+    greeting,
+    counter: Math.trunc(raw.counter),
+    elapsedSeconds: Math.max(0, raw.elapsedSeconds),
+    lastRoll,
+    debugCommandsRun,
+    minigames: {
+      active: null,
+      lastOutcome: null,
+      completedCount: readCompletedCount(raw),
+    },
+  };
+}
+
+export function serializeSave(state: GameState, lastTimestampMs = Date.now()): string {
+  return JSON.stringify({ state, lastTimestampMs }, null, 2);
+}
+
+export function parseSaveJson(json: string): PersistedRun | null {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (!isRecord(parsed)) return null;
+    const candidate = isRecord(parsed.state) ? parsed.state : parsed;
+    const state = validateAndMigrateState(candidate);
+    if (!state) return null;
+    const lastTimestampMs =
+      typeof parsed.lastTimestampMs === 'number' && Number.isFinite(parsed.lastTimestampMs)
+        ? parsed.lastTimestampMs
+        : Date.now();
+    return { state, lastTimestampMs };
+  } catch {
+    return null;
+  }
+}
+
+function isIndexedDBAvailable(): boolean {
+  return typeof indexedDB !== 'undefined' && Boolean(indexedDB);
+}
+
+function openDatabase(): Promise<IDBDatabase | null> {
+  if (!isIndexedDBAvailable()) return Promise.resolve(null);
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
+    request.onblocked = () => resolve(null);
+  });
+}
+
+export function persistRun(state: GameState, lastTimestampMs = Date.now()): Promise<boolean> {
+  return openDatabase().then((db) => {
+    if (!db) return false;
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const request = store.put({ state, lastTimestampMs }, KEY);
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => reject(request.error ?? new Error('IndexedDB put failed'));
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+    });
+  });
+}
+
+export function loadSavedRun(): Promise<PersistedRun | null> {
+  return openDatabase().then((db) => {
+    if (!db) return null;
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const request = store.get(KEY);
+      request.onsuccess = () => {
+        const raw: unknown = request.result;
+        if (!isRecord(raw)) {
+          resolve(null);
+          return;
+        }
+        const state = validateAndMigrateState(raw.state);
+        if (!state) {
+          resolve(null);
+          return;
+        }
+        const lastTimestampMs =
+          typeof raw.lastTimestampMs === 'number' && Number.isFinite(raw.lastTimestampMs)
+            ? raw.lastTimestampMs
+            : Date.now();
+        resolve({ state, lastTimestampMs });
+      };
+      request.onerror = () => reject(request.error ?? new Error('IndexedDB get failed'));
+      tx.oncomplete = () => db.close();
+    });
+  });
+}

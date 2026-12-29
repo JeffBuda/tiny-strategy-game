@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+import { runDocPaths } from './docPaths.mjs';
+import { runCommentDensity } from './commentDensity.mjs';
+import { runMinigameScopeGuard } from './minigameScopeGuard.mjs';
+import { runProtectedConfigGuard } from './protectedConfigGuard.mjs';
+import { registryProblems } from '../minigameRegistry.mjs';
+import { resolveBaseRef } from '../baseRef.mjs';
+import { runRatchet } from './ratchet.mjs';
+import { runEffectBudget } from './effectBudget.mjs';
+import { git, report } from './shared.mjs';
+
+function option(name, fallback) {
+  const prefix = `--${name}=`;
+  return process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length) ?? fallback;
+}
+
+if (process.argv.includes('--update-ratchet')) {
+  runRatchet({ update: true });
+  process.stdout.write('Ratchet baseline rewritten.\n');
+  process.exit(0);
+}
+
+if (process.argv.includes('--update-effect-budget')) {
+  const { flagged } = runEffectBudget({ update: true });
+  for (const line of flagged) process.stdout.write(`Flagged ${line}\n`);
+  process.stdout.write('Effect baseline rewritten.\n');
+  process.exit(0);
+}
+
+function currentBranch() {
+  if (process.env.GITHUB_HEAD_REF) return process.env.GITHUB_HEAD_REF;
+  try {
+    return git(['rev-parse', '--abbrev-ref', 'HEAD']);
+  } catch {
+    return 'main';
+  }
+}
+
+const branch = option('branch', currentBranch());
+const base = option('base', resolveBaseRef());
+
+const results = [
+  report('ratchet (suppressions and assertions never rise)', runRatchet()),
+  report('effect budget (useEffect calls never rise per file)', runEffectBudget().problems),
+  report('comment policy (engine and debug console)', runCommentDensity()),
+  report('docs name paths that exist', runDocPaths()),
+  report(`game scope (${branch} vs ${base})`, runMinigameScopeGuard({ branch, base })),
+  report(`protected config (${branch} vs ${base})`, runProtectedConfigGuard({ branch, base })),
+  report(
+    'minigame registry matches src/minigames (npm run minigames:sync)',
+    await registryProblems()
+  ),
+];
+
+process.exit(results.every(Boolean) ? 0 : 1);

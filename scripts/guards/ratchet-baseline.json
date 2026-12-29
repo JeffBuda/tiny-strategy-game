@@ -1,0 +1,7 @@
+{
+  "eslintDisable": 0,
+  "tsSuppression": 0,
+  "typeAssertion": 0,
+  "nonNullAssertion": 0,
+  "phaseSetLiteral": 0
+}

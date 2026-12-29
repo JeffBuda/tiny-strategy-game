@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+# Scan staged changes for secrets before every commit.
+# Requires the gitleaks binary on PATH. CI (`secret-scan`) is the enforcement point.
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks not found on PATH — skipping secret scan."
+  exit 0
+fi
+
+gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml

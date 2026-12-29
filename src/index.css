@@ -1,0 +1,132 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-hover: hsl(var(--primary-hover));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --color-success: hsl(var(--color-success));
+  --color-success-bg: hsl(var(--color-success-bg));
+  --color-success-border: hsl(var(--color-success-border));
+
+  --color-warning: hsl(var(--color-warning));
+  --color-warning-bg: hsl(var(--color-warning-bg));
+  --color-warning-border: hsl(var(--color-warning-border));
+
+  --color-danger: hsl(var(--color-danger));
+  --color-danger-bg: hsl(var(--color-danger-bg));
+  --color-danger-border: hsl(var(--color-danger-border));
+
+  --text-label: var(--type-label);
+  --text-label--line-height: 1.35;
+  --text-body: var(--type-body);
+  --text-body--line-height: 1.45;
+  --text-title: var(--type-title);
+  --text-title--line-height: 1.3;
+  --text-display: var(--type-display);
+  --text-display--line-height: 1.15;
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+}
+
+@layer base {
+  :root {
+    --background: 222 30% 8%;
+    --foreground: 214 32% 93%;
+
+    --card: 222 25% 12%;
+    --card-foreground: 214 32% 93%;
+
+    --primary: 199 89% 58%;
+    --primary-hover: 199 89% 66%;
+    --primary-foreground: 222 40% 8%;
+
+    --secondary: 220 20% 20%;
+    --secondary-foreground: 214 32% 93%;
+
+    --muted: 222 22% 16%;
+    --muted-foreground: 215 20% 70%;
+
+    --accent: 220 22% 22%;
+    --accent-foreground: 214 32% 95%;
+
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 220 18% 24%;
+    --input: 220 18% 24%;
+    --ring: 199 89% 58%;
+
+    --color-success: 152 68% 52%;
+    --color-success-bg: 152 45% 14%;
+    --color-success-border: 152 50% 30%;
+
+    --color-warning: 38 92% 60%;
+    --color-warning-bg: 38 50% 15%;
+    --color-warning-border: 38 60% 34%;
+
+    --color-danger: 0 84% 72%;
+    --color-danger-bg: 0 45% 15%;
+    --color-danger-border: 0 55% 38%;
+
+    --radius: 0.75rem;
+
+    --type-label: 0.75rem;
+    --type-body: 0.875rem;
+    --type-title: 1.125rem;
+    --type-display: 1.625rem;
+
+    /* iOS safe-area insets */
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+
+  *,
+  ::after,
+  ::before {
+    border-color: hsl(var(--border));
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100dvh;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family:
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+}

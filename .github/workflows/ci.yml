@@ -1,0 +1,283 @@
+name: CI Checks
+
+on:
+  push:
+    branches: ['main']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      application_source: ${{ steps.classify.outputs.application_source }}
+      engine_core: ${{ steps.classify.outputs.engine_core }}
+      unit_tests: ${{ steps.classify.outputs.unit_tests }}
+      e2e_tests: ${{ steps.classify.outputs.e2e_tests }}
+      storybook: ${{ steps.classify.outputs.storybook }}
+      tooling_config: ${{ steps.classify.outputs.tooling_config }}
+      any_code: ${{ steps.classify.outputs.any_code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Classify changed files
+        id: classify
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="origin/${{ github.base_ref }}"
+            git fetch origin "${{ github.base_ref }}" --depth=1 || true
+            git diff --name-only "$BASE...HEAD" | node scripts/classify-changes.mjs >> "$GITHUB_OUTPUT"
+          else
+            printf 'src/main.tsx\n' | node scripts/classify-changes.mjs >> "$GITHUB_OUTPUT"
+          fi
+
+  secret-scan:
+    name: Secret Scan (gitleaks)
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks
+        if: needs.detect-changes.outputs.any_code == 'true'
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  typecheck:
+    name: Typecheck (tsc)
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm ci --ignore-scripts
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm run typecheck
+
+  lint-format:
+    name: Lint & Format
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+      - run: npm run format:check
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm run lint
+
+  dead-code-dep-graph:
+    name: Dead Code & Dep Graph
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm ci --ignore-scripts
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: |
+          npm run knip
+          npm run knip:prod
+          npm run depcruise
+
+  slop-guards:
+    name: Slop Guards
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+      - name: Run slop guards
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          BASE_ARG=""
+          if [ -n "$GITHUB_BASE_REF" ]; then
+            BASE_ARG="--base=origin/${GITHUB_BASE_REF}"
+          fi
+          npm run guards -- $BASE_ARG
+
+  minigame-contract:
+    name: Minigame Contract
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm ci --ignore-scripts
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: |
+          node scripts/minigameRegistry.mjs
+          npm run minigames:check
+
+  engine-tests:
+    name: Engine & Fuzz Tests
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm ci --ignore-scripts
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        env:
+          VITEST_PARTIAL_COVERAGE: '1'
+        run: npx vitest run --project node --coverage --coverage.reportsDirectory=coverage-node
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov-node
+          path: coverage-node/lcov.info
+
+  ui-tests:
+    name: UI Component Tests
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm ci --ignore-scripts
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        env:
+          VITEST_PARTIAL_COVERAGE: '1'
+        run: npx vitest run --project jsdom --coverage --coverage.reportsDirectory=coverage-jsdom
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov-jsdom
+          path: coverage-jsdom/lcov.info
+
+  diff-coverage:
+    name: Diff Coverage (>=85%)
+    needs: [detect-changes, engine-tests, ui-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: needs.detect-changes.outputs.any_code == 'true' && github.event_name == 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: lcov-*
+          path: coverage-parts
+      - if: needs.detect-changes.outputs.any_code == 'true' && github.event_name == 'pull_request'
+        run: |
+          mkdir -p coverage
+          cat coverage-parts/*/lcov.info > coverage/lcov.info
+          node scripts/diff-coverage.mjs coverage/lcov.info --fail-under=85 --compare-branch="origin/${{ github.base_ref }}"
+
+  production-build:
+    name: Production Build
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm ci --ignore-scripts
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: |
+          npm run build
+          npm run check:bundle
+          npm run build-storybook
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-build
+          path: dist
+
+  browser-uat:
+    name: Browser UAT & Geometry (${{ matrix.browser }})
+    needs: [detect-changes, production-build]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm ci --ignore-scripts
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-build
+          path: dist
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npx playwright test --project=${{ matrix.browser }}-app-ci
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: test-results
+          retention-days: 7
+
+  browser-uat-gate:
+    name: Browser UAT & Geometry
+    needs: browser-uat
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          if [ "${{ needs.browser-uat.result }}" != "success" ]; then
+            echo "Browser UAT matrix failed"
+            exit 1
+          fi

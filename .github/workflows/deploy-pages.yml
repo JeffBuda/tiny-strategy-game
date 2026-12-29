@@ -1,0 +1,113 @@
+name: Deploy GitHub Pages
+
+# Publishes the whole site from finished bundles:
+#   /                 evergreen bundle (newest release, or main until a release exists)
+#   /dev/             bundle built from main
+#   /prod/<version>/  newest release snapshots
+#   /versions/        version switcher page (and /versions.json)
+on:
+  push:
+    branches: ['main']
+  pull_request:
+    paths:
+      - 'app.config.json'
+      - 'scripts/bundle/**'
+      - 'scripts/version/**'
+      - '.github/workflows/deploy-pages.yml'
+      - '.github/workflows/release.yml'
+      - 'vite.config.ts'
+      - 'src/lib/bundleBase.ts'
+      - 'src/lib/storageNamespace.ts'
+      - 'src/lib/pwaManifest.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Pick the releases to publish
+        id: releases
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=50" > releases.json
+          node scripts/bundle/releaseSelection.mjs < releases.json | tee selection.json
+          echo "evergreen_tag=$(jq -r '.evergreenTag // ""' selection.json)" >> "$GITHUB_OUTPUT"
+          echo "snapshot_tags=$(jq -r '.snapshotTags | join(" ")' selection.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the dev bundle from main
+        run: |
+          SITE_BASE="/${GITHUB_REPOSITORY#*/}/"
+          node scripts/bundle/build.mjs --channel=dev --version=dev --source=main \
+            --base="${SITE_BASE}dev/" --site-base="$SITE_BASE" --ns=dev \
+            --origin="https://${GITHUB_REPOSITORY_OWNER,,}.github.io" --out=bundles/dev
+
+      - name: Build the evergreen bundle from main (no release yet)
+        if: steps.releases.outputs.evergreen_tag == ''
+        run: |
+          SITE_BASE="/${GITHUB_REPOSITORY#*/}/"
+          node scripts/bundle/build.mjs --channel=evergreen --source=main \
+            --version="main-${GITHUB_SHA:0:7}" \
+            --base="$SITE_BASE" --site-base="$SITE_BASE" --ns= \
+            --origin="https://${GITHUB_REPOSITORY_OWNER,,}.github.io" --out=bundles/evergreen
+
+      - name: Download the release bundles
+        env:
+          EVERGREEN_TAG: ${{ steps.releases.outputs.evergreen_tag }}
+          SNAPSHOT_TAGS: ${{ steps.releases.outputs.snapshot_tags }}
+        run: |
+          mkdir -p downloads bundles/snapshots
+          if [ -n "$EVERGREEN_TAG" ]; then
+            gh release download "$EVERGREEN_TAG" --pattern '*-evergreen.zip' --dir downloads
+            unzip -q downloads/*-evergreen.zip -d bundles/evergreen
+          fi
+          for tag in $SNAPSHOT_TAGS; do
+            gh release download "$tag" --pattern '*-snapshot.zip' --dir downloads
+            unzip -q "downloads/bundle-${tag#v}-snapshot.zip" -d "bundles/snapshots/${tag#v}"
+          done
+
+      - name: Assemble the site
+        run: node scripts/bundle/assemble.mjs --evergreen=bundles/evergreen --dev=bundles/dev --snapshots=bundles/snapshots --out=site
+
+      - name: Upload artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

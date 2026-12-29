@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createInitialGameState } from '@/engine/gameStateMachine';
+import { parseCommandLine, tokenizeCommandLine } from '@/lib/debugConsole/parser';
+import { createDebugConsoleRegistry } from '@/lib/debugConsole/registry';
+import type { DebugCommandContext } from '@/lib/debugConsole/types';
+
+function makeContext(overrides: Partial<DebugCommandContext> = {}): DebugCommandContext {
+  return {
+    state: createInitialGameState('console-seed'),
+    version: '1.2.3',
+    channelLabel: 'Local build',
+    dispatch: vi.fn(),
+    appendLog: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe('debugConsole parser and registry', () => {
+  it('tokenizes quoted arguments and ignores empty lines', () => {
+    expect(parseCommandLine('   ')).toBeNull();
+    expect(tokenizeCommandLine('greeting "Hello Starter"')).toEqual(['greeting', 'Hello Starter']);
+    expect(tokenizeCommandLine("echo 'single quoted' plain")).toEqual([
+      'echo',
+      'single quoted',
+      'plain',
+    ]);
+  });
+
+  it('executes built-in commands and dispatches engine actions', () => {
+    const registry = createDebugConsoleRegistry();
+    const ctx = makeContext();
+
+    expect(registry.execute('help', ctx).ok).toBe(true);
+    expect(registry.execute('help version', ctx).output).toContain('version');
+    expect(registry.execute('version', ctx).output).toContain('v1.2.3');
+    expect(registry.execute('state seed', ctx).output).toBe('"console-seed"');
+    expect(registry.execute('state unknownField', ctx).ok).toBe(false);
+
+    expect(registry.execute('inc 5', ctx).ok).toBe(true);
+    expect(ctx.dispatch).toHaveBeenCalledWith({
+      type: 'INCREMENT_COUNTER',
+      payload: { amount: 5 },
+    });
+
+    expect(registry.execute('roll', ctx).ok).toBe(true);
+    expect(registry.execute('greeting "Hi There"', ctx).ok).toBe(true);
+    expect(registry.execute('phase playground', ctx).ok).toBe(true);
+    expect(registry.execute('minigame start', ctx).ok).toBe(true);
+    expect(registry.execute('minigame cancel', ctx).ok).toBe(true);
+    expect(registry.execute('seed custom-42', ctx).ok).toBe(true);
+    expect(registry.execute('log ui "button tapped"', ctx).ok).toBe(true);
+    expect(ctx.appendLog).toHaveBeenCalledWith('console', 'button tapped', 'ui');
+    expect(registry.execute('echo hello world', ctx).output).toBe('hello world');
+    expect(registry.execute('clear', ctx).clearTranscript).toBe(true);
+    expect(registry.execute('dispatch DEBUG_SET_COUNTER {"value":99}', ctx).ok).toBe(true);
+    expect(registry.execute('dispatch TICK {"deltaSeconds":1}', ctx).ok).toBe(false);
+    expect(registry.execute('unknowncmd', ctx).ok).toBe(false);
+  });
+
+  it('supports registering custom game-specific commands', () => {
+    const registry = createDebugConsoleRegistry([
+      {
+        name: 'spawn',
+        aliases: ['sp'],
+        usage: 'spawn <entity>',
+        description: 'Custom game command',
+        run: (args) => ({ ok: true, output: `Spawned ${args[0] ?? 'none'}` }),
+      },
+    ]);
+    const ctx = makeContext();
+    expect(registry.execute('sp hero', ctx)).toEqual({ ok: true, output: 'Spawned hero' });
+  });
+});

@@ -1,0 +1,39 @@
+name: Storybook Audit
+
+on:
+  pull_request:
+    paths:
+      - 'src/components/**'
+      - 'src/minigames/*/ui/**'
+      - 'src/stories/**'
+      - 'src/index.css'
+      - '.storybook/**'
+      - 'tests/e2e/storybook-audit.spec.ts'
+      - 'playwright.storybook.config.ts'
+      - '.github/workflows/storybook-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storybook-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Storybook Audit (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --config=playwright.storybook.config.ts --project=${{ matrix.browser }}-storybook-audit

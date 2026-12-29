@@ -1,0 +1,9 @@
+dist
+storybook-static
+coverage
+playwright-report
+test-results
+artifacts
+.stryker-tmp
+node_modules
+package-lock.json

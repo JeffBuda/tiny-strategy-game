@@ -1,0 +1,6 @@
+# Gitleaks configuration — secret scanning for local pre-commit and CI.
+
+title = "pwa-game-starter gitleaks config"
+
+[extend]
+useDefault = true

@@ -1,0 +1,44 @@
+name: Mutation Testing (Weekly Full)
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+      count: ${{ steps.targets.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: targets
+        run: node scripts/mutation-targets.mjs matrix
+
+  mutate:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+      - name: Run Stryker (${{ matrix.name }})
+        run: npx stryker run --mutate "${{ matrix.mutate }}" --reporters clear-text,json
+      - name: Summarize shard
+        if: always()
+        run: |
+          if [ -f reports/mutation/mutation.json ]; then
+            node scripts/mutation-report.mjs reports/mutation/mutation.json >> "$GITHUB_STEP_SUMMARY" || true
+          fi
