@@ -7,11 +7,18 @@ export type TerrainId =
   | 'mountain'
   | 'road_h'
   | 'road_v'
+  | 'river'
   | 'bridge_h'
   | 'sea'
   | 'shoal'
+  | 'reef'
   | 'city'
-  | 'hq';
+  | 'factory'
+  | 'airport'
+  | 'port'
+  | 'hq'
+  | 'silo'
+  | 'silo_spent';
 
 function fillGrassBase(g: PixelGrid): void {
   g.rect(0, 0, 32, 32, 'g');
@@ -39,9 +46,7 @@ function fillGrassBase(g: PixelGrid): void {
     [10, 28],
     [27, 27],
   ];
-  for (const [x, y] of highlights) {
-    g.px(x, y, 'G');
-  }
+  for (const [x, y] of highlights) g.px(x, y, 'G');
   const blades: readonly (readonly [number, number])[] = [
     [5, 7],
     [6, 8],
@@ -55,9 +60,7 @@ function fillGrassBase(g: PixelGrid): void {
     [20, 27],
     [29, 21],
   ];
-  for (const [x, y] of blades) {
-    g.px(x, y, 'f');
-  }
+  for (const [x, y] of blades) g.px(x, y, 'f');
 }
 
 function makePlains(): string[] {
@@ -96,7 +99,6 @@ function makeForest(): string[] {
 function makeMountain(): string[] {
   const g = new PixelGrid('g');
   fillGrassBase(g);
-  // Shadowed base and main peak
   g.poly(
     [
       [2, 29],
@@ -107,7 +109,6 @@ function makeMountain(): string[] {
     ],
     'R'
   );
-  // Left sunlit ridge
   g.poly(
     [
       [4, 28],
@@ -117,7 +118,6 @@ function makeMountain(): string[] {
     ],
     'r'
   );
-  // Right deep rocky shadow
   g.poly(
     [
       [16, 6],
@@ -135,24 +135,6 @@ function makeMountain(): string[] {
     ],
     't'
   );
-  // Secondary shoulder peak on right
-  g.poly(
-    [
-      [18, 28],
-      [23, 14],
-      [29, 28],
-    ],
-    'T'
-  );
-  g.poly(
-    [
-      [19, 27],
-      [23, 15],
-      [23, 27],
-    ],
-    'R'
-  );
-  // Snow cap with top-left specular white
   g.poly(
     [
       [10, 12],
@@ -171,7 +153,6 @@ function makeMountain(): string[] {
     ],
     'W'
   );
-  // Crisp mountain crest outline
   for (let i = 0; i <= 11; i += 1) {
     g.px(15 - i, 4 + Math.round(i * 2.1), 'K');
     g.px(15 + i, 4 + Math.round(i * 2.1), 'K');
@@ -188,9 +169,7 @@ function makeRoadH(): string[] {
   g.hline(0, 8, 32, 'L');
   g.hline(0, 23, 32, 'a');
   g.hline(0, 24, 32, 'D');
-  for (let x = 2; x < 30; x += 8) {
-    g.rect(x, 15, 4, 2, 'W');
-  }
+  for (let x = 2; x < 30; x += 8) g.rect(x, 15, 4, 2, 'W');
   return g.toRows();
 }
 
@@ -202,8 +181,26 @@ function makeRoadV(): string[] {
   g.vline(8, 0, 32, 'L');
   g.vline(23, 0, 32, 'a');
   g.vline(24, 0, 32, 'D');
-  for (let y = 2; y < 30; y += 8) {
-    g.rect(15, y, 2, 4, 'W');
+  for (let y = 2; y < 30; y += 8) g.rect(15, y, 2, 4, 'W');
+  return g.toRows();
+}
+
+function makeRiver(frame: number): string[] {
+  const g = new PixelGrid('g');
+  fillGrassBase(g);
+  // River banks & animated turquoise freshwater channel
+  g.rect(0, 7, 32, 18, 'c');
+  g.hline(0, 6, 32, 'R');
+  g.hline(0, 7, 32, 'T');
+  g.hline(0, 8, 32, 'C');
+  g.hline(0, 23, 32, 'b');
+  g.hline(0, 24, 32, 'T');
+  g.hline(0, 25, 32, 'r');
+  for (let x = 0; x < 32; x += 7) {
+    const rx = (x + frame * 3) % 28;
+    g.hline(rx, 12, 4, 'Q');
+    g.hline((rx + 4) % 28, 17, 5, 'q');
+    g.hline((rx + 2) % 28, 20, 3, 'C');
   }
   return g.toRows();
 }
@@ -237,12 +234,30 @@ function makeSea(frame: number): string[] {
   return g.toRows();
 }
 
+function makeReef(frame: number): string[] {
+  const g = new PixelGrid('b');
+  fillSeaWater(g, frame);
+  const rocks: readonly (readonly [number, number, number])[] = [
+    [9, 10, 4],
+    [21, 13, 5],
+    [13, 22, 5],
+    [24, 24, 3],
+  ];
+  for (const [cx, cy, r] of rocks) {
+    g.ellipse(cx, cy, r, r - 1, 'B');
+    g.ellipse(cx, cy, r - 1, r - 2, 't');
+    g.ellipse(cx - 1, cy - 1, Math.max(1, r - 2), Math.max(1, r - 3), 'R');
+    g.px(cx - 1, cy - 1, 'r');
+    const foamX = cx + ((frame % 3) - 1);
+    g.hline(foamX - 1, cy + r - 1, 3, 'Q');
+  }
+  return g.toRows();
+}
+
 function makeBridgeH(frame: number): string[] {
   const g = new PixelGrid('b');
   fillSeaWater(g, frame);
-  // Bridge shadow on water
   g.rect(0, 24, 32, 3, 'B');
-  // Steel railings & wooden planks
   g.rect(0, 8, 32, 16, 'R');
   g.hline(0, 8, 32, 'K');
   g.hline(0, 9, 32, 'L');
@@ -262,7 +277,6 @@ function makeBridgeH(frame: number): string[] {
 function makeShoal(frame: number): string[] {
   const g = new PixelGrid('S');
   fillSeaWater(g, frame);
-  // Sandy beach diagonally covering lower-left / center
   g.poly(
     [
       [0, 12],
@@ -274,7 +288,6 @@ function makeShoal(frame: number): string[] {
     ],
     'S'
   );
-  // Warm sand shadow & speckles
   g.poly(
     [
       [0, 22],
@@ -288,7 +301,6 @@ function makeShoal(frame: number): string[] {
   g.px(5, 19, 's');
   g.px(12, 20, 's');
   g.px(21, 26, 'S');
-  // Animated surf foam line along shoreline
   const offset = frame % 3;
   for (let x = 0; x < 32; x += 1) {
     const sy = Math.round(12 + (x / 31) * 12) + (offset === 1 ? -1 : 0);
@@ -302,12 +314,10 @@ function makeShoal(frame: number): string[] {
 function makeCity(frame: number): string[] {
   const g = new PixelGrid('g');
   fillGrassBase(g);
-  // Concrete plaza
   g.rect(3, 18, 26, 12, 'A');
   g.hline(3, 18, 26, 'L');
   g.hline(3, 29, 26, 'D');
 
-  // Left tall tower (bright top-left faction roof + colored upper facade)
   g.rect(5, 5, 11, 21, 'L');
   g.vline(5, 5, 21, 'W');
   g.vline(15, 6, 20, 'M');
@@ -319,7 +329,6 @@ function makeCity(frame: number): string[] {
   g.vline(16, 3, 23, 'K');
   g.hline(4, 26, 13, 'K');
 
-  // Right office block (shaded faction roof + awning)
   g.rect(17, 11, 10, 15, 'M');
   g.vline(26, 11, 15, 'D');
   drawBuildingRoof(g, 16, 8, 12, 7);
@@ -329,7 +338,6 @@ function makeCity(frame: number): string[] {
   g.vline(27, 8, 18, 'K');
   g.hline(16, 26, 12, 'K');
 
-  // Twinkling windows (frame 0 vs frame 1)
   const winA = frame === 0 ? 'Y' : 'C';
   const winB = frame === 0 ? 'C' : 'Y';
   g.rect(7, 12, 3, 3, winA);
@@ -337,37 +345,139 @@ function makeCity(frame: number): string[] {
   g.rect(7, 17, 3, 3, 'D');
   g.rect(11, 17, 3, 3, winB);
   g.rect(9, 22, 3, 4, 'X');
-
   g.rect(19, 17, 3, 3, winB);
   g.rect(23, 17, 2, 3, 'D');
   g.rect(19, 22, 3, 4, 'X');
   return g.toRows();
 }
 
+function makeFactory(frame: number): string[] {
+  const g = new PixelGrid('g');
+  fillGrassBase(g);
+  g.rect(2, 20, 28, 10, 'A');
+  g.hline(2, 20, 28, 'L');
+  g.hline(2, 29, 28, 'D');
+
+  // Smokestacks on left-rear with animated puffs
+  g.rect(5, 3, 4, 10, 'M');
+  g.vline(5, 3, 10, 'L');
+  g.vline(8, 3, 10, 'D');
+  g.hline(5, 2, 4, 'K');
+  g.rect(11, 5, 4, 8, 'M');
+  g.vline(11, 5, 8, 'L');
+  g.vline(14, 5, 8, 'D');
+  g.hline(11, 4, 4, 'K');
+  g.px(7 + frame, 1, 'W');
+  g.px(13 + frame, 3, 'L');
+
+  // Main industrial plant with sawtooth faction roof
+  g.rect(4, 12, 24, 15, 'L');
+  g.vline(4, 12, 15, 'W');
+  g.rect(21, 12, 7, 15, 'M');
+  drawBuildingRoof(g, 3, 9, 14, 8);
+  drawBuildingRoof(g, 16, 11, 13, 7);
+  g.rect(18, 16, 10, 3, '4');
+
+  // Armored vehicle bay door
+  g.rect(8, 19, 10, 8, 'X');
+  g.hline(9, 19, 8, 'D');
+  g.hline(9, 21, 8, 'M');
+  g.hline(9, 23, 8, 'D');
+  g.rect(21, 20, 4, 3, frame === 0 ? 'Y' : 'O');
+  g.hline(3, 8, 14, 'K');
+  g.hline(3, 27, 26, 'K');
+  g.vline(3, 9, 18, 'K');
+  g.vline(28, 11, 16, 'K');
+  return g.toRows();
+}
+
+function makeAirport(frame: number): string[] {
+  const g = new PixelGrid('g');
+  fillGrassBase(g);
+  // Tarmac runway along lower half (lit asphalt left, shaded right)
+  g.rect(1, 19, 30, 11, 'A');
+  g.rect(13, 19, 18, 11, 'D');
+  g.hline(1, 19, 16, 'L');
+  g.rect(3, 24, 3, 2, 'W');
+  g.rect(9, 24, 3, 2, 'W');
+  g.rect(15, 24, 3, 2, 'L');
+  g.rect(21, 24, 3, 2, 'L');
+  g.rect(27, 24, 3, 2, 'M');
+
+  // Arched faction hangar on left with bright top-left roof sheen
+  g.rect(3, 10, 16, 10, 'L');
+  g.vline(3, 10, 10, 'W');
+  drawBuildingRoof(g, 2, 6, 18, 8);
+  g.rect(4, 7, 6, 2, 'W');
+  g.rect(6, 14, 10, 6, 'M');
+  g.hline(7, 14, 8, 'D');
+
+  // Control tower on right with deep right-side shading & spinning radar beacon
+  g.rect(21, 6, 8, 14, 'M');
+  g.vline(21, 6, 14, 'L');
+  drawBuildingRoof(g, 20, 4, 10, 6);
+  g.rect(22, 9, 6, 3, 'c');
+  g.rect(21, 14, 8, 5, '3');
+  g.rect(24, 14, 5, 6, '4');
+  g.rect(26, 10, 3, 10, 'X');
+  g.px(24 + frame, 2, frame === 0 ? 'Y' : 'L');
+  g.vline(24, 3, 2, 'K');
+
+  g.hline(2, 5, 18, 'K');
+  g.vline(2, 6, 14, 'K');
+  g.vline(29, 4, 16, 'K');
+  return g.toRows();
+}
+
+function makePort(frame: number): string[] {
+  const g = new PixelGrid('b');
+  fillSeaWater(g, frame);
+  // Concrete pier & warehouse
+  g.rect(2, 16, 28, 10, 'A');
+  g.hline(2, 16, 28, 'L');
+  g.hline(2, 25, 28, 'D');
+  g.hline(2, 26, 28, 'K');
+
+  // Faction dockside warehouse (left)
+  g.rect(4, 9, 13, 11, 'L');
+  g.vline(4, 9, 11, 'W');
+  drawBuildingRoof(g, 3, 5, 15, 8);
+  g.rect(6, 14, 6, 6, 'X');
+  g.rect(13, 13, 4, 7, '3');
+
+  // Faction gantry crane (right)
+  g.rect(20, 6, 8, 14, '2');
+  g.vline(20, 6, 12, '1');
+  g.rect(24, 12, 4, 8, '4');
+  g.hline(17, 5, 12, '1');
+  g.hline(17, 6, 12, '2');
+  g.vline(26, 7, 5, 'D');
+  g.px(18, 8 + frame, 'Y');
+
+  g.hline(3, 4, 15, 'K');
+  g.vline(3, 5, 15, 'K');
+  g.vline(28, 6, 14, 'K');
+  return g.toRows();
+}
+
 function makeHq(frame: number): string[] {
   const g = new PixelGrid('g');
   fillGrassBase(g);
-  // Heavy fortress base
   g.rect(3, 20, 26, 10, 'A');
   g.hline(3, 20, 26, 'L');
   g.hline(3, 29, 26, 'D');
 
-  // Central HQ spire
   g.rect(8, 8, 16, 20, 'L');
   g.vline(8, 8, 20, 'W');
   g.rect(20, 8, 4, 20, 'M');
   g.vline(23, 8, 20, 'D');
 
-  // Stepped faction armor crown & wings
   drawBuildingRoof(g, 7, 6, 18, 5);
   drawBuildingRoof(g, 4, 15, 6, 11);
   drawBuildingRoof(g, 22, 16, 6, 10);
-
-  // Dark fortress shading on lower-right
   g.rect(22, 22, 6, 5, '4');
   g.rect(16, 22, 6, 6, '3');
 
-  // Flagpole & animated faction banner at peak
   g.vline(15, 1, 6, 'K');
   g.vline(14, 1, 5, 'L');
   if (frame === 0) {
@@ -383,18 +493,67 @@ function makeHq(frame: number): string[] {
     g.px(23, 3, '4');
   }
 
-  // Command windows & gate
   g.rect(10, 12, 4, 3, 'C');
   g.px(10, 12, 'W');
   g.rect(17, 12, 4, 3, 'c');
   g.rect(13, 21, 5, 7, 'X');
   g.hline(14, 21, 3, 'D');
 
-  // Crisp silhouette border
   g.hline(7, 5, 18, 'K');
   g.vline(3, 15, 12, 'K');
   g.vline(28, 16, 11, 'K');
   g.hline(3, 27, 26, 'K');
+  return g.toRows();
+}
+
+function makeSilo(spent: boolean): string[] {
+  const g = new PixelGrid('g');
+  fillGrassBase(g);
+  // Concrete octagonal bunker pad
+  g.rect(4, 10, 24, 18, 'A');
+  g.hline(5, 9, 22, 'L');
+  g.hline(4, 10, 24, 'W');
+  g.hline(4, 27, 24, 'D');
+  g.hline(5, 28, 22, 'K');
+  g.vline(3, 11, 16, 'K');
+  g.vline(28, 11, 16, 'K');
+
+  // Hazard yellow/black blast perimeter stripes
+  for (let x = 6; x < 26; x += 4) {
+    g.rect(x, 24, 2, 2, 'Y');
+    g.rect(x + 2, 24, 2, 2, 'K');
+  }
+
+  // Launch shaft interior
+  g.ellipse(16, 16, 7, 6, 'X');
+  g.ellipse(16, 16, 6, 5, 'K');
+
+  if (!spent) {
+    // Ready ballistic missile warhead peeking out of silo hatch
+    g.poly(
+      [
+        [13, 17],
+        [14, 6],
+        [16, 2],
+        [18, 6],
+        [19, 17],
+      ],
+      'L'
+    );
+    g.vline(14, 6, 11, 'W');
+    g.vline(18, 6, 11, 'M');
+    g.rect(14, 5, 4, 3, 'E');
+    g.px(15, 5, 'O');
+    g.hline(13, 12, 6, 'D');
+  } else {
+    // Charred spent shaft with scorch marks & open doors
+    g.ellipse(16, 16, 5, 4, 'D');
+    g.ellipse(16, 16, 3, 2, 'K');
+    g.px(11, 12, 't');
+    g.px(21, 13, 't');
+    g.px(13, 20, 'D');
+    g.px(19, 19, 'D');
+  }
   return g.toRows();
 }
 
@@ -410,15 +569,29 @@ export function buildTerrainFrame(id: TerrainId, frame: number): string[] {
       return makeRoadH();
     case 'road_v':
       return makeRoadV();
+    case 'river':
+      return makeRiver(frame);
     case 'bridge_h':
       return makeBridgeH(frame);
     case 'sea':
       return makeSea(frame);
     case 'shoal':
       return makeShoal(frame);
+    case 'reef':
+      return makeReef(frame);
     case 'city':
       return makeCity(frame);
+    case 'factory':
+      return makeFactory(frame);
+    case 'airport':
+      return makeAirport(frame);
+    case 'port':
+      return makePort(frame);
     case 'hq':
       return makeHq(frame);
+    case 'silo':
+      return makeSilo(false);
+    case 'silo_spent':
+      return makeSilo(true);
   }
 }

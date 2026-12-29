@@ -18,7 +18,7 @@ const TILE = ASSETS_MANIFEST.tileSize;
 const MAX_FRAMES = ASSETS_MANIFEST.maxFramesPerRow;
 const EXTRUDE = 1;
 const CELL = TILE + EXTRUDE * 2; // 34x34 stored, 32x32 sampled
-const EXTRUDED_ATLAS_SIZE = 512; // power-of-two <= 1024x1024
+const EXTRUDED_ATLAS_SIZE = 1024; // power-of-two <= 1024x1024 (30x30 = 900 tile slots)
 
 function putPixel(buf, width, x, y, r, g, b, a) {
   const idx = (y * width + x) * 4;
@@ -144,6 +144,38 @@ function buildSpritesheets() {
   }
   for (const fx of fxTiles) {
     pack(`fx:${fx.id}`, fx.rows);
+  }
+
+  // Backward-compatible frame aliases for the existing POC skirmish canvas (zero extra atlas pixels)
+  const UNIT_ALIASES = {
+    infantry: 'infantry_squad',
+    tank: 'main_battle_tank',
+    artillery: 'sp_artillery',
+    battleship: 'missile_cruiser',
+    submarine: 'attack_submarine',
+    lander: 'amphibious_lander',
+    copter: 'attack_copter',
+    fighter: 'air_superiority_fighter',
+    bomber: 'attack_jet',
+  };
+  const TERRAIN_ALIASES = {
+    plain: 'plains',
+    road: 'road_h',
+    bridge: 'bridge_h',
+  };
+  for (const [alias, canonical] of Object.entries(UNIT_ALIASES)) {
+    for (const [k, rect] of Object.entries(framesMap)) {
+      if (k.startsWith(`unit:${canonical}:`)) {
+        framesMap[k.replace(`unit:${canonical}:`, `unit:${alias}:`)] = rect;
+      }
+    }
+  }
+  for (const [alias, canonical] of Object.entries(TERRAIN_ALIASES)) {
+    for (const [k, rect] of Object.entries(framesMap)) {
+      if (k.startsWith(`terrain:${canonical}:`)) {
+        framesMap[k.replace(`terrain:${canonical}:`, `terrain:${alias}:`)] = rect;
+      }
+    }
   }
 
   const extrudedAtlas = {

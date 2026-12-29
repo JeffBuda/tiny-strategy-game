@@ -20,6 +20,19 @@ export function drawTreads(
   }
 }
 
+/** Shared military truck/scout heavy tires with rotating hub highlights. */
+export function drawWheels(g: PixelGrid, xs: readonly number[], y: number, phase: number): void {
+  for (let i = 0; i < xs.length; i += 1) {
+    const cx = xs.at(i) ?? 0;
+    const bright = (i + phase) % 2 === 0;
+    g.rect(cx - 2, y, 5, 5, 'X');
+    g.hline(cx - 1, y, 3, 'D');
+    g.hline(cx - 1, y + 4, 3, 'K');
+    g.rect(cx - 1, y + 1, 3, 3, 'D');
+    g.px(cx, y + 2, bright ? 'L' : 'M');
+  }
+}
+
 /** Shared animated surface wake beneath naval vessels (drawn AFTER outline). */
 export function drawWaterWake(g: PixelGrid, y: number, frame: number, moving: boolean): void {
   const shift = frame * 2;

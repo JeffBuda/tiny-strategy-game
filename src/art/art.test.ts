@@ -19,7 +19,18 @@ describe('32x32 programmatic pixel-art pipeline', () => {
     const expectedRows =
       ASSETS_MANIFEST.terrain.length +
       ASSETS_MANIFEST.units.reduce((acc, u) => acc + Object.keys(u.states).length, 0);
+    expect(ASSETS_MANIFEST.terrain).toHaveLength(17);
+    expect(ASSETS_MANIFEST.units).toHaveLength(24);
     expect(rows).toHaveLength(expectedRows);
+
+    const keys = new Set(rows.map((r) => r.key));
+    expect(keys.has('terrain:silo')).toBe(true);
+    expect(keys.has('terrain:silo_spent')).toBe(true);
+    expect(keys.has('terrain:factory')).toBe(true);
+    expect(keys.has('terrain:airport')).toBe(true);
+    expect(keys.has('terrain:port')).toBe(true);
+    expect(keys.has('unit:stealth_multirole:stealth')).toBe(true);
+    expect(keys.has('unit:attack_submarine:submerged')).toBe(true);
 
     for (const row of rows) {
       expect(row.frames.length).toBeGreaterThan(0);
