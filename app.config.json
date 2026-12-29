@@ -1,11 +1,11 @@
 {
-  "name": "PWA Game Starter",
-  "shortName": "Game Starter",
-  "slug": "pwa-game-starter",
-  "description": "Deterministic iOS-ready PWA game boilerplate with strict CI, debug console, logging, and versioned deploys.",
-  "storagePrefix": "pwa-game-starter",
-  "dbName": "pwa_game_starter_db",
-  "logsDbName": "pwa_game_starter_logs",
+  "name": "Tiny Strategy Game",
+  "shortName": "TinyStrategy",
+  "slug": "tiny-strategy-game",
+  "description": "Turn-based tactical strategy iOS PWA with a 32x32 programmatic pixel-art pipeline.",
+  "storagePrefix": "tiny-strategy-game",
+  "dbName": "tiny_strategy_game_db",
+  "logsDbName": "tiny_strategy_game_logs",
   "backgroundHsl": "222 30% 8%",
   "orientation": "portrait"
 }

@@ -14,6 +14,7 @@ const KEY = 'current_run';
 const VERSION = 1;
 
 const PHASE_SET: Readonly<Record<GamePhase, true>> = {
+  BATTLE: true,
   HELLO: true,
   PLAYGROUND: true,
   MINIGAME: true,

@@ -5,6 +5,7 @@ test.describe('Debug logging & console buffer persistence', () => {
     page,
   }) => {
     await page.goto('./');
+    await page.getByTestId('btn-open-diagnostics').click();
 
     await page.getByTestId('btn-emit-debug').click();
     await page.getByTestId('btn-emit-warn').click();

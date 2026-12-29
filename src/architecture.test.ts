@@ -21,6 +21,7 @@ import { App } from '@/App';
 const BASE = createInitialGameState('architecture-seed');
 
 const PHASES: Record<GamePhase, Partial<GameState>> = {
+  BATTLE: {},
   HELLO: {},
   PLAYGROUND: {},
   MINIGAME: {

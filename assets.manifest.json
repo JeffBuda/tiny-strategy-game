@@ -1,0 +1,100 @@
+{
+  "tileSize": 32,
+  "maxFramesPerRow": 4,
+  "rules": {
+    "hardAlphaOnly": true,
+    "minDarkOutlineRatio": 0.85,
+    "maxCenterOfMassShiftPx": 4.0,
+    "maxAreaDriftRatio": 0.35,
+    "minFactionCoverage": 0.18,
+    "maxFactionCoverage": 0.72,
+    "minSilhouetteDensity": 0.18,
+    "maxSilhouetteDensity": 0.78
+  },
+  "terrain": [
+    { "id": "plains", "label": "Plains", "frames": 1, "defense": 1 },
+    { "id": "forest", "label": "Forest", "frames": 1, "defense": 2 },
+    { "id": "mountain", "label": "Mountain", "frames": 1, "defense": 4 },
+    { "id": "road_h", "label": "Road (H)", "frames": 1, "defense": 0 },
+    { "id": "road_v", "label": "Road (V)", "frames": 1, "defense": 0 },
+    { "id": "bridge_h", "label": "Bridge", "frames": 3, "defense": 0 },
+    { "id": "sea", "label": "Ocean", "frames": 3, "defense": 0 },
+    { "id": "shoal", "label": "Shoal", "frames": 3, "defense": 0 },
+    { "id": "city", "label": "City", "frames": 2, "defense": 3, "factionSwappable": true },
+    { "id": "hq", "label": "HQ", "frames": 2, "defense": 4, "factionSwappable": true }
+  ],
+  "units": [
+    {
+      "id": "infantry",
+      "label": "Infantry",
+      "domain": "ground",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 27,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "tank",
+      "label": "Med Tank",
+      "domain": "ground",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 26,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "artillery",
+      "label": "Artillery",
+      "domain": "ground",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 26,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "battleship",
+      "label": "Battleship",
+      "domain": "water",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 24,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "submarine",
+      "label": "Submarine",
+      "domain": "water",
+      "states": { "idle": 2, "move": 4, "attack": 3, "submerged": 2 },
+      "minBaselineY": 22,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "lander",
+      "label": "Lander",
+      "domain": "water",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 24,
+      "maxBaselineY": 31
+    },
+    {
+      "id": "copter",
+      "label": "B-Copter",
+      "domain": "air",
+      "states": { "idle": 4, "move": 4, "attack": 3 },
+      "minBaselineY": 21,
+      "maxBaselineY": 28
+    },
+    {
+      "id": "fighter",
+      "label": "Fighter",
+      "domain": "air",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 22,
+      "maxBaselineY": 30
+    },
+    {
+      "id": "bomber",
+      "label": "Bomber",
+      "domain": "air",
+      "states": { "idle": 2, "move": 4, "attack": 3 },
+      "minBaselineY": 23,
+      "maxBaselineY": 30
+    }
+  ]
+}

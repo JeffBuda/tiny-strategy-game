@@ -15,7 +15,8 @@ export interface FeatureRegistry {
 
 export const FEATURE_REGISTRY: FeatureRegistry = {
   screens: {
-    HELLO: { label: 'Hello World', readiness: 'verified' },
+    BATTLE: { label: 'Tactical Skirmish', readiness: 'verified' },
+    HELLO: { label: 'Diagnostics Hub', readiness: 'verified' },
     PLAYGROUND: { label: 'Engine Playground', readiness: 'verified' },
     MINIGAME: { label: 'Minigame Host', readiness: 'verified' },
   },

@@ -1,0 +1,706 @@
+{
+  "version": "1.0.0",
+  "atlasSize": 512,
+  "tileSize": 32,
+  "extrudeBorderPx": 1,
+  "cellSize": 34,
+  "totalSprites": 116,
+  "frames": {
+    "terrain:plains:0": {
+      "x": 1,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:forest:0": {
+      "x": 35,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:mountain:0": {
+      "x": 69,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:road_h:0": {
+      "x": 103,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:road_v:0": {
+      "x": 137,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:bridge_h:0": {
+      "x": 171,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:bridge_h:1": {
+      "x": 205,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:bridge_h:2": {
+      "x": 239,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:sea:0": {
+      "x": 273,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:sea:1": {
+      "x": 307,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:sea:2": {
+      "x": 341,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:shoal:0": {
+      "x": 375,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:shoal:1": {
+      "x": 409,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:shoal:2": {
+      "x": 443,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:city:0": {
+      "x": 477,
+      "y": 1,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:city:1": {
+      "x": 1,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:hq:0": {
+      "x": 35,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "terrain:hq:1": {
+      "x": 69,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:infantry:idle:0": {
+      "x": 103,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:infantry:idle:1": {
+      "x": 137,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:infantry:move:0": {
+      "x": 171,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:infantry:move:1": {
+      "x": 205,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:infantry:move:2": {
+      "x": 239,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:infantry:move:3": {
+      "x": 273,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:infantry:attack:0": {
+      "x": 307,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:infantry:attack:1": {
+      "x": 341,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:infantry:attack:2": {
+      "x": 375,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:tank:idle:0": {
+      "x": 409,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:tank:idle:1": {
+      "x": 443,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:tank:move:0": {
+      "x": 477,
+      "y": 35,
+      "w": 32,
+      "h": 32
+    },
+    "unit:tank:move:1": {
+      "x": 1,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:tank:move:2": {
+      "x": 35,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:tank:move:3": {
+      "x": 69,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:tank:attack:0": {
+      "x": 103,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:tank:attack:1": {
+      "x": 137,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:tank:attack:2": {
+      "x": 171,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:artillery:idle:0": {
+      "x": 205,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:artillery:idle:1": {
+      "x": 239,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:artillery:move:0": {
+      "x": 273,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:artillery:move:1": {
+      "x": 307,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:artillery:move:2": {
+      "x": 341,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:artillery:move:3": {
+      "x": 375,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:artillery:attack:0": {
+      "x": 409,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:artillery:attack:1": {
+      "x": 443,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:artillery:attack:2": {
+      "x": 477,
+      "y": 69,
+      "w": 32,
+      "h": 32
+    },
+    "unit:battleship:idle:0": {
+      "x": 1,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:battleship:idle:1": {
+      "x": 35,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:battleship:move:0": {
+      "x": 69,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:battleship:move:1": {
+      "x": 103,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:battleship:move:2": {
+      "x": 137,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:battleship:move:3": {
+      "x": 171,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:battleship:attack:0": {
+      "x": 205,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:battleship:attack:1": {
+      "x": 239,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:battleship:attack:2": {
+      "x": 273,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:idle:0": {
+      "x": 307,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:idle:1": {
+      "x": 341,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:move:0": {
+      "x": 375,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:move:1": {
+      "x": 409,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:move:2": {
+      "x": 443,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:move:3": {
+      "x": 477,
+      "y": 103,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:attack:0": {
+      "x": 1,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:attack:1": {
+      "x": 35,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:attack:2": {
+      "x": 69,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:submerged:0": {
+      "x": 103,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:submarine:submerged:1": {
+      "x": 137,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:lander:idle:0": {
+      "x": 171,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:lander:idle:1": {
+      "x": 205,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:lander:move:0": {
+      "x": 239,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:lander:move:1": {
+      "x": 273,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:lander:move:2": {
+      "x": 307,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:lander:move:3": {
+      "x": 341,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:lander:attack:0": {
+      "x": 375,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:lander:attack:1": {
+      "x": 409,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:lander:attack:2": {
+      "x": 443,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:idle:0": {
+      "x": 477,
+      "y": 137,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:idle:1": {
+      "x": 1,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:idle:2": {
+      "x": 35,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:idle:3": {
+      "x": 69,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:move:0": {
+      "x": 103,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:move:1": {
+      "x": 137,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:move:2": {
+      "x": 171,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:move:3": {
+      "x": 205,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:attack:0": {
+      "x": 239,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:attack:1": {
+      "x": 273,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:copter:attack:2": {
+      "x": 307,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:fighter:idle:0": {
+      "x": 341,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:fighter:idle:1": {
+      "x": 375,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:fighter:move:0": {
+      "x": 409,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:fighter:move:1": {
+      "x": 443,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:fighter:move:2": {
+      "x": 477,
+      "y": 171,
+      "w": 32,
+      "h": 32
+    },
+    "unit:fighter:move:3": {
+      "x": 1,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:fighter:attack:0": {
+      "x": 35,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:fighter:attack:1": {
+      "x": 69,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:fighter:attack:2": {
+      "x": 103,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:bomber:idle:0": {
+      "x": 137,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:bomber:idle:1": {
+      "x": 171,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:bomber:move:0": {
+      "x": 205,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:bomber:move:1": {
+      "x": 239,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:bomber:move:2": {
+      "x": 273,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:bomber:move:3": {
+      "x": 307,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:bomber:attack:0": {
+      "x": 341,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:bomber:attack:1": {
+      "x": 375,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "unit:bomber:attack:2": {
+      "x": 409,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "fx:arrow_tail": {
+      "x": 443,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "fx:arrow_straight": {
+      "x": 477,
+      "y": 205,
+      "w": 32,
+      "h": 32
+    },
+    "fx:arrow_corner": {
+      "x": 1,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:arrow_head": {
+      "x": 35,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:explosion_0": {
+      "x": 69,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:explosion_1": {
+      "x": 103,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:explosion_2": {
+      "x": 137,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:explosion_3": {
+      "x": 171,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:explosion_4": {
+      "x": 205,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:badge_capture": {
+      "x": 239,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:badge_repair": {
+      "x": 273,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:badge_low_supply": {
+      "x": 307,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    },
+    "fx:badge_dive": {
+      "x": 341,
+      "y": 239,
+      "w": 32,
+      "h": 32
+    }
+  }
+}

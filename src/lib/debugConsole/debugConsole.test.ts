@@ -53,8 +53,20 @@ describe('debugConsole parser and registry', () => {
     expect(registry.execute('echo hello world', ctx).output).toBe('hello world');
     expect(registry.execute('clear', ctx).clearTranscript).toBe(true);
     expect(registry.execute('dispatch DEBUG_SET_COUNTER {"value":99}', ctx).ok).toBe(true);
+    expect(registry.execute('dispatch BATTLE_END_TURN', ctx).ok).toBe(true);
     expect(registry.execute('dispatch TICK {"deltaSeconds":1}', ctx).ok).toBe(false);
     expect(registry.execute('unknowncmd', ctx).ok).toBe(false);
+
+    // Tactical battle debug commands
+    expect(registry.execute('phase battle', ctx).ok).toBe(true);
+    expect(registry.execute('firedup crimson on', ctx).ok).toBe(true);
+    expect(registry.execute('hp os-tank-1 3', ctx).ok).toBe(true);
+    expect(registry.execute('spawn bomber yellow 4 4', ctx).ok).toBe(true);
+    expect(registry.execute('spawn invalid yellow 4 4', ctx).ok).toBe(false);
+    expect(registry.execute('select 3 2', ctx).ok).toBe(true);
+    expect(registry.execute('select bad coord', ctx).ok).toBe(false);
+    expect(registry.execute('endturn', ctx).ok).toBe(true);
+    expect(registry.execute('battlereset', ctx).ok).toBe(true);
   });
 
   it('supports registering custom game-specific commands', () => {

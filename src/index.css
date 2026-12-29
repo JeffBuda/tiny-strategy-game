@@ -129,4 +129,11 @@
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
   }
+
+  .pixelated-canvas {
+    image-rendering: -moz-crisp-edges;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+    touch-action: none;
+  }
 }

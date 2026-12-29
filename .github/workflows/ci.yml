@@ -85,6 +85,22 @@ jobs:
       - if: needs.detect-changes.outputs.any_code == 'true'
         run: npm run lint
 
+  art-pipeline:
+    name: 32x32 Art Build & 10-Rule Lint
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm ci --ignore-scripts
+      - if: needs.detect-changes.outputs.any_code == 'true'
+        run: npm run ip:lint && npm run art:build && npm run art:lint
+
   dead-code-dep-graph:
     name: Dead Code & Dep Graph
     needs: detect-changes

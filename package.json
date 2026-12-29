@@ -1,14 +1,17 @@
 {
-  "name": "pwa-game-starter",
-  "version": "1.0.0",
-  "description": "Deterministic iOS-ready PWA game boilerplate with strict CI, debug console, logging, and versioned deploys.",
+  "name": "tiny-strategy-game",
+  "version": "0.1.0",
+  "description": "Turn-based tactical strategy iOS PWA with a 32x32 programmatic pixel-art pipeline.",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
     "dev": "vite",
     "dev:free": "vite --port 0",
-    "build": "tsc && vite build",
+    "art:build": "node scripts/build-spritesheet.mjs",
+    "art:lint": "node scripts/art-lint.mjs",
+    "ip:lint": "node scripts/ip-lint.mjs",
+    "build": "npm run art:build && npm run art:lint && tsc && vite build",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static",

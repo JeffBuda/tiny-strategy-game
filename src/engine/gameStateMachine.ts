@@ -1,3 +1,19 @@
+import { createInitialBattleState } from './battleMap';
+import {
+  handleBattleActivateCoPower,
+  handleBattleAttack,
+  handleBattleCancel,
+  handleBattleCapture,
+  handleBattleDebugFiredUp,
+  handleBattleDebugSetHp,
+  handleBattleDebugSpawn,
+  handleBattleEndTurn,
+  handleBattleMove,
+  handleBattleSelectTile,
+  handleBattleSetPath,
+  handleBattleToggleDive,
+  handleBattleWait,
+} from './battleReducer';
 import {
   DEFAULT_GREETING,
   DEFAULT_SEED,
@@ -22,7 +38,7 @@ export function createInitialGameState(seed: string = DEFAULT_SEED): GameState {
     schemaVersion: SAVE_SCHEMA_VERSION,
     seed: cleanSeed,
     rngState: hashSeed(cleanSeed),
-    gamePhase: 'HELLO',
+    gamePhase: 'BATTLE',
     greeting: DEFAULT_GREETING,
     counter: 0,
     elapsedSeconds: 0,
@@ -33,6 +49,7 @@ export function createInitialGameState(seed: string = DEFAULT_SEED): GameState {
       lastOutcome: null,
       completedCount: 0,
     },
+    battle: createInitialBattleState(),
   };
 }
 
@@ -123,10 +140,72 @@ function handleDebugSetCounter(state: GameState, value: number): GameState {
   return { ...state, counter: nextValue };
 }
 
+function reduceBattleAction(state: GameState, action: GameAction): GameState | null {
+  switch (action.type) {
+    case 'BATTLE_SELECT_TILE':
+      return { ...state, battle: handleBattleSelectTile(state.battle, action.payload) };
+    case 'BATTLE_SET_PATH':
+      return { ...state, battle: handleBattleSetPath(state.battle, action.payload.path) };
+    case 'BATTLE_MOVE_UNIT':
+      return {
+        ...state,
+        battle: handleBattleMove(state.battle, action.payload.to, action.payload.path),
+      };
+    case 'BATTLE_ATTACK': {
+      const res = handleBattleAttack(state.battle, state.rngState, action.payload?.targetId);
+      return { ...state, battle: res.battle, rngState: res.rngState };
+    }
+    case 'BATTLE_WAIT':
+      return { ...state, battle: handleBattleWait(state.battle) };
+    case 'BATTLE_CAPTURE':
+      return { ...state, battle: handleBattleCapture(state.battle) };
+    case 'BATTLE_TOGGLE_DIVE':
+      return { ...state, battle: handleBattleToggleDive(state.battle) };
+    case 'BATTLE_CANCEL':
+      return { ...state, battle: handleBattleCancel(state.battle) };
+    case 'BATTLE_ACTIVATE_CO_POWER':
+      return { ...state, battle: handleBattleActivateCoPower(state.battle) };
+    case 'BATTLE_END_TURN':
+      return { ...state, battle: handleBattleEndTurn(state.battle) };
+    case 'BATTLE_RESET':
+      return { ...state, battle: createInitialBattleState() };
+    case 'BATTLE_DEBUG_FIRED_UP':
+      return {
+        ...state,
+        battle: handleBattleDebugFiredUp(
+          state.battle,
+          action.payload.faction,
+          action.payload.active
+        ),
+      };
+    case 'BATTLE_DEBUG_SET_HP':
+      return {
+        ...state,
+        battle: handleBattleDebugSetHp(state.battle, action.payload.unitId, action.payload.hp),
+      };
+    case 'BATTLE_DEBUG_SPAWN':
+      return {
+        ...state,
+        battle: handleBattleDebugSpawn(
+          state.battle,
+          action.payload.unitType,
+          action.payload.faction,
+          action.payload.x,
+          action.payload.y
+        ),
+      };
+    default:
+      return null;
+  }
+}
+
 export function createGameReducer(
   env: EngineEnv = EMPTY_ENV
 ): (state: GameState, action: GameAction) => GameState {
   return function gameReducer(state: GameState, action: GameAction): GameState {
+    const battleNext = reduceBattleAction(state, action);
+    if (battleNext !== null) return battleNext;
+
     switch (action.type) {
       case 'TICK':
         return handleTick(state, action.payload.deltaSeconds);
@@ -156,6 +235,8 @@ export function createGameReducer(
         return handleDebugSetCounter(state, action.payload.value);
       case 'DEBUG_RECORD_COMMAND':
         return { ...state, debugCommandsRun: state.debugCommandsRun + 1 };
+      default:
+        return state;
     }
   };
 }

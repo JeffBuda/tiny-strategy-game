@@ -8,6 +8,7 @@ import { TopStatusBar } from '@/components/layout/TopStatusBar';
 import { ConsoleTab } from '@/components/layout/drawer/ConsoleTab';
 import { DevTab } from '@/components/layout/drawer/DevTab';
 import { LogTab } from '@/components/layout/drawer/LogTab';
+import { BattleScreen } from '@/components/screens/BattleScreen';
 import { HelloWorldScreen } from '@/components/screens/HelloWorldScreen';
 import { PlaygroundScreen } from '@/components/screens/PlaygroundScreen';
 import { useAppInstall } from '@/hooks/useAppInstall';
@@ -67,6 +68,14 @@ export function App() {
 
   const renderScreen = (): React.ReactNode => {
     switch (game.state.gamePhase) {
+      case 'BATTLE':
+        return (
+          <BattleScreen
+            state={game.state}
+            showWipFeatures={showWipFeatures}
+            onDispatch={game.dispatch}
+          />
+        );
       case 'HELLO':
         return (
           <HelloWorldScreen

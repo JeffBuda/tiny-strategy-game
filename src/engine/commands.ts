@@ -35,6 +35,24 @@ export const COMMANDS: { readonly [K in GameAction['type']]: CommandSpec<K> } = 
   HYDRATE_STATE: { callers: ['system'], risk: 'internal', args: ['state'] },
   DEBUG_SET_COUNTER: { callers: ['console'], risk: 'mutate', args: ['value'] },
   DEBUG_RECORD_COMMAND: { callers: ['console'], risk: 'internal', args: [] },
+  BATTLE_SELECT_TILE: { callers: ['ui', 'console'], risk: 'mutate', args: ['x', 'y'] },
+  BATTLE_SET_PATH: { callers: ['ui'], risk: 'mutate', args: ['path'] },
+  BATTLE_MOVE_UNIT: { callers: ['ui', 'console'], risk: 'mutate', args: ['to', 'path'] },
+  BATTLE_ATTACK: { callers: ['ui', 'console'], risk: 'mutate', args: ['targetId'] },
+  BATTLE_WAIT: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  BATTLE_CAPTURE: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  BATTLE_TOGGLE_DIVE: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  BATTLE_CANCEL: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  BATTLE_ACTIVATE_CO_POWER: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  BATTLE_END_TURN: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  BATTLE_RESET: { callers: ['ui', 'console'], risk: 'reset', args: [] },
+  BATTLE_DEBUG_FIRED_UP: { callers: ['console'], risk: 'mutate', args: ['faction', 'active'] },
+  BATTLE_DEBUG_SET_HP: { callers: ['console'], risk: 'mutate', args: ['unitId', 'hp'] },
+  BATTLE_DEBUG_SPAWN: {
+    callers: ['console'],
+    risk: 'mutate',
+    args: ['unitType', 'faction', 'x', 'y'],
+  },
 };
 
 export function isCommandType(value: string): value is GameAction['type'] {

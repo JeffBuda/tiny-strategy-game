@@ -79,6 +79,13 @@ export function HelloWorldScreen({
         <div className="flex flex-wrap gap-2">
           <ActionButton
             variant="default"
+            data-testid="btn-open-battle"
+            onClick={() => onDispatch({ type: 'SET_PHASE', payload: { phase: 'BATTLE' } })}
+          >
+            Back to Battle
+          </ActionButton>
+          <ActionButton
+            variant="default"
             data-testid="btn-increment"
             onClick={() => onDispatch({ type: 'INCREMENT_COUNTER' })}
           >

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 
 const STORY_IDS = [
   'elemental-ui-primitives--default',
+  'screens-battlescreen--default',
   'screens-helloworldscreen--default',
   'system-diagnostics-devanddiagnostics--default',
 ];

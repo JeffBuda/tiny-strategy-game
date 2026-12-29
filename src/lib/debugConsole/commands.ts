@@ -1,3 +1,4 @@
+import type { PlayableFactionKind, UnitKind } from '@/engine/battle.types';
 import { COMMANDS, isCommandType } from '@/engine/commands';
 import type { GameAction, GamePhase } from '@/engine/gameStateMachine.types';
 import type { DebugLogCategory } from '@/lib/debugLog';
@@ -5,8 +6,36 @@ import { isRecord, lookup } from '@/lib/records';
 import type { DebugCommandDef, DebugCommandResult } from './types';
 
 const VALID_PHASES: Readonly<Record<string, GamePhase>> = {
+  battle: 'BATTLE',
   hello: 'HELLO',
   playground: 'PLAYGROUND',
+};
+
+const VALID_FACTIONS: Readonly<Record<string, PlayableFactionKind>> = {
+  crimson: 'crimson',
+  red: 'crimson',
+  p1: 'crimson',
+  cobalt: 'cobalt',
+  blue: 'cobalt',
+  p2: 'cobalt',
+  amber: 'amber',
+  yellow: 'amber',
+  p3: 'amber',
+  emerald: 'emerald',
+  green: 'emerald',
+  p4: 'emerald',
+};
+
+const VALID_UNITS: Readonly<Record<string, UnitKind>> = {
+  infantry: 'infantry',
+  tank: 'tank',
+  artillery: 'artillery',
+  battleship: 'battleship',
+  submarine: 'submarine',
+  lander: 'lander',
+  copter: 'copter',
+  fighter: 'fighter',
+  bomber: 'bomber',
 };
 
 const VALID_LOG_CATEGORIES: Readonly<Record<string, DebugLogCategory>> = {
@@ -28,7 +57,18 @@ function parsePayload(
   }
 }
 
+const SIMPLE_BATTLE_ACTIONS: Readonly<Record<string, GameAction | undefined>> = {
+  BATTLE_END_TURN: { type: 'BATTLE_END_TURN' },
+  BATTLE_WAIT: { type: 'BATTLE_WAIT' },
+  BATTLE_CAPTURE: { type: 'BATTLE_CAPTURE' },
+  BATTLE_CANCEL: { type: 'BATTLE_CANCEL' },
+  BATTLE_RESET: { type: 'BATTLE_RESET' },
+  BATTLE_ACTIVATE_CO_POWER: { type: 'BATTLE_ACTIVATE_CO_POWER' },
+};
+
 function buildActionForType(type: GameAction['type'], parsed: unknown): GameAction | string {
+  const simpleBattle = SIMPLE_BATTLE_ACTIONS[type];
+  if (simpleBattle) return simpleBattle;
   const payload = isRecord(parsed) ? parsed : {};
   switch (type) {
     case 'INCREMENT_COUNTER':
@@ -49,7 +89,7 @@ function buildActionForType(type: GameAction['type'], parsed: unknown): GameActi
       const phase = lookup(VALID_PHASES, raw);
       return phase
         ? { type: 'SET_PHASE', payload: { phase } }
-        : 'SET_PHASE requires {"phase": "HELLO" | "PLAYGROUND"}.';
+        : 'SET_PHASE requires {"phase": "BATTLE" | "HELLO" | "PLAYGROUND"}.';
     }
     case 'MINIGAME_START':
       return { type: 'MINIGAME_START', payload: { kind: 'TAP_COUNTER' } };
@@ -79,6 +119,93 @@ function parseDispatchAction(rawType: string, rawPayload: string | undefined): G
   const parsed = parsePayload(rawPayload);
   if (!parsed.ok) return parsed.error;
   return buildActionForType(type, parsed.value);
+}
+
+function createTacticalDebugCommands(): readonly DebugCommandDef[] {
+  return [
+    {
+      name: 'firedup',
+      usage: 'firedup [faction] [on|off]',
+      description: 'Toggle Fired Up CO Power sheen & sparks for a faction.',
+      run: (args, ctx) => {
+        const rawFaction = (args[0] ?? ctx.state.battle.activeFaction).toLowerCase();
+        const faction = lookup(VALID_FACTIONS, rawFaction) ?? ctx.state.battle.activeFaction;
+        const flagArg = args[1]?.toLowerCase();
+        const active =
+          flagArg === 'off'
+            ? false
+            : flagArg === 'on'
+              ? true
+              : !ctx.state.battle.economies[faction].coPowerActive;
+        ctx.dispatch({ type: 'BATTLE_DEBUG_FIRED_UP', payload: { faction, active } });
+        return { ok: true, output: `Fired Up ${active ? 'enabled' : 'disabled'} for ${faction}.` };
+      },
+    },
+    {
+      name: 'hp',
+      usage: 'hp <unitId> <1-10>',
+      description: 'Set a unit HP (e.g. "hp os-tank-1 3" to preview Low-HP smoke & badge).',
+      run: (args, ctx) => {
+        const unitId = args[0]?.trim();
+        const hp = Number(args[1]);
+        if (!unitId || !Number.isFinite(hp))
+          return { ok: false, output: 'Usage: hp <unitId> <1-10>' };
+        ctx.dispatch({ type: 'BATTLE_DEBUG_SET_HP', payload: { unitId, hp } });
+        return {
+          ok: true,
+          output: `Set ${unitId} HP to ${Math.max(1, Math.min(10, Math.trunc(hp)))}.`,
+        };
+      },
+    },
+    {
+      name: 'spawn',
+      usage: 'spawn <unit> <faction> <x> <y>',
+      description: 'Spawn any of the 9 units for orange/blue/yellow/green at tile (x,y).',
+      run: (args, ctx) => {
+        const unitType = lookup(VALID_UNITS, (args[0] ?? '').toLowerCase());
+        const faction = lookup(VALID_FACTIONS, (args[1] ?? '').toLowerCase());
+        const x = Number(args[2]);
+        const y = Number(args[3]);
+        if (!unitType || !faction || !Number.isInteger(x) || !Number.isInteger(y)) {
+          return { ok: false, output: 'Usage: spawn <unit> <orange|blue|yellow|green> <x> <y>' };
+        }
+        ctx.dispatch({ type: 'BATTLE_DEBUG_SPAWN', payload: { unitType, faction, x, y } });
+        return { ok: true, output: `Spawned ${faction} ${unitType} at (${x},${y}).` };
+      },
+    },
+    {
+      name: 'select',
+      usage: 'select <x> <y>',
+      description: 'Select tactical map tile (x, y).',
+      run: (args, ctx) => {
+        const x = Number(args[0]);
+        const y = Number(args[1]);
+        if (!Number.isInteger(x) || !Number.isInteger(y)) {
+          return { ok: false, output: 'Usage: select <x> <y>' };
+        }
+        ctx.dispatch({ type: 'BATTLE_SELECT_TILE', payload: { x, y } });
+        return { ok: true, output: `Selected tile (${x},${y}).` };
+      },
+    },
+    {
+      name: 'endturn',
+      usage: 'endturn',
+      description: 'End the active tactical faction turn.',
+      run: (_args, ctx) => {
+        ctx.dispatch({ type: 'BATTLE_END_TURN' });
+        return { ok: true, output: 'Ended tactical turn.' };
+      },
+    },
+    {
+      name: 'battlereset',
+      usage: 'battlereset',
+      description: 'Reset the Island Strait skirmish map to Day 1.',
+      run: (_args, ctx) => {
+        ctx.dispatch({ type: 'BATTLE_RESET' });
+        return { ok: true, output: 'Reset Island Strait skirmish.' };
+      },
+    },
+  ];
 }
 
 export function createBuiltInCommands(
@@ -167,7 +294,7 @@ export function createBuiltInCommands(
     {
       name: 'greeting',
       usage: 'greeting <text>',
-      description: 'Update the Hello World greeting stored in engine state.',
+      description: 'Update the Diagnostics Hub greeting stored in engine state.',
       run: (args, ctx) => {
         const text = args.join(' ').trim();
         if (!text) return { ok: false, output: 'Usage: greeting <text>' };
@@ -177,16 +304,17 @@ export function createBuiltInCommands(
     },
     {
       name: 'phase',
-      usage: 'phase <hello|playground>',
+      usage: 'phase <battle|hello|playground>',
       description: 'Switch the active screen phase.',
       run: (args, ctx) => {
         const key = (args[0] ?? '').toLowerCase();
         const target = lookup(VALID_PHASES, key);
-        if (!target) return { ok: false, output: 'Usage: phase <hello|playground>' };
+        if (!target) return { ok: false, output: 'Usage: phase <battle|hello|playground>' };
         ctx.dispatch({ type: 'SET_PHASE', payload: { phase: target } });
         return { ok: true, output: `Switched phase to ${target}.` };
       },
     },
+    ...createTacticalDebugCommands(),
     {
       name: 'minigame',
       usage: 'minigame [start|cancel]',

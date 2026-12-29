@@ -1,11 +1,12 @@
+import type { BattleState, GridCoord, PlayableFactionKind, UnitKind } from './battle.types';
 import type {
   MinigameInputLog,
   MinigameKind,
   MinigameSliceState,
 } from './minigames/minigame.types';
 
-/** Every top-level screen phase of the starter app. Exhaustive checks enforce wiring. */
-export type GamePhase = 'HELLO' | 'PLAYGROUND' | 'MINIGAME';
+/** Every top-level screen phase of the app. Exhaustive checks enforce wiring. */
+export type GamePhase = 'BATTLE' | 'HELLO' | 'PLAYGROUND' | 'MINIGAME';
 
 export interface GameState {
   readonly schemaVersion: number;
@@ -18,6 +19,7 @@ export interface GameState {
   readonly lastRoll: number | null;
   readonly debugCommandsRun: number;
   readonly minigames: MinigameSliceState;
+  readonly battle: BattleState;
 }
 
 export type GameAction =
@@ -32,7 +34,38 @@ export type GameAction =
   | { readonly type: 'RESET_RUN'; readonly payload?: { readonly seed?: string } }
   | { readonly type: 'HYDRATE_STATE'; readonly payload: { readonly state: GameState } }
   | { readonly type: 'DEBUG_SET_COUNTER'; readonly payload: { readonly value: number } }
-  | { readonly type: 'DEBUG_RECORD_COMMAND' };
+  | { readonly type: 'DEBUG_RECORD_COMMAND' }
+  | { readonly type: 'BATTLE_SELECT_TILE'; readonly payload: GridCoord }
+  | { readonly type: 'BATTLE_SET_PATH'; readonly payload: { readonly path: readonly GridCoord[] } }
+  | {
+      readonly type: 'BATTLE_MOVE_UNIT';
+      readonly payload: { readonly to: GridCoord; readonly path?: readonly GridCoord[] };
+    }
+  | { readonly type: 'BATTLE_ATTACK'; readonly payload?: { readonly targetId?: string } }
+  | { readonly type: 'BATTLE_WAIT' }
+  | { readonly type: 'BATTLE_CAPTURE' }
+  | { readonly type: 'BATTLE_TOGGLE_DIVE' }
+  | { readonly type: 'BATTLE_CANCEL' }
+  | { readonly type: 'BATTLE_ACTIVATE_CO_POWER' }
+  | { readonly type: 'BATTLE_END_TURN' }
+  | { readonly type: 'BATTLE_RESET' }
+  | {
+      readonly type: 'BATTLE_DEBUG_FIRED_UP';
+      readonly payload: { readonly faction: PlayableFactionKind; readonly active: boolean };
+    }
+  | {
+      readonly type: 'BATTLE_DEBUG_SET_HP';
+      readonly payload: { readonly unitId: string; readonly hp: number };
+    }
+  | {
+      readonly type: 'BATTLE_DEBUG_SPAWN';
+      readonly payload: {
+        readonly unitType: UnitKind;
+        readonly faction: PlayableFactionKind;
+        readonly x: number;
+        readonly y: number;
+      };
+    };
 
 export interface WelcomeBackSummary {
   readonly elapsedSeconds: number;

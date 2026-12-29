@@ -5,16 +5,55 @@ import { App } from '@/App';
 import { clearConsoleBuffer } from '@/lib/consoleBuffer';
 import { clearDebugLog } from '@/lib/debugLog';
 
-describe('App integration (Hello World, Console, Logs, Dev, Minigame)', () => {
+describe('App integration (Tiny Strategy Battle, Diagnostics Hub, Console, Logs, Dev, Minigame)', () => {
   beforeEach(() => {
     clearDebugLog();
     clearConsoleBuffer();
   });
 
-  it('runs Hello World engine controls, switches to Playground, and completes the sample minigame', async () => {
+  it('boots into Tiny Strategy Battle Screen with integer zoom, turn flow, and tactical console commands', async () => {
     const user = userEvent.setup();
     render(<App />);
 
+    expect(screen.getByTestId('hud-title')).toHaveTextContent('Island Strait Skirmish');
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '768'); // 12 * 32 * 2x
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('height', '576'); // 9 * 32 * 2x
+    expect(screen.getByTestId('battle-faction-badge')).toHaveTextContent('Day 1 · Crimson');
+
+    // Switch integer zoom to 1x and 3x
+    await user.click(screen.getByTestId('btn-zoom-1x'));
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '384');
+    await user.click(screen.getByTestId('btn-zoom-3x'));
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '1152');
+    await user.click(screen.getByTestId('btn-zoom-2x'));
+
+    // Trigger Fired Up via debug console and verify HUD badge
+    const input = screen.getByTestId('debug-console-input');
+    await user.type(input, 'firedup crimson on{enter}');
+    expect(screen.getByTestId('battle-firedup-badge')).toHaveTextContent('FIRED UP!');
+
+    // Select Crimson submarine and target Cobalt submarine via console, then click Fire
+    await user.type(input, 'select 5 4{enter}');
+    await user.type(input, 'select 6 4{enter}');
+    expect(screen.getByTestId('btn-battle-fire')).toBeInTheDocument();
+    await user.click(screen.getByTestId('btn-battle-fire'));
+    expect(screen.getByTestId('battle-status-line')).toHaveTextContent(/Submarine/i);
+
+    // End turn switches to Cobalt
+    await user.click(screen.getByTestId('btn-battle-end-turn'));
+    expect(screen.getByTestId('battle-faction-badge')).toHaveTextContent('Day 1 · Cobalt');
+
+    // Reset skirmish returns to Crimson Day 1
+    await user.click(screen.getByTestId('btn-battle-reset'));
+    expect(screen.getByTestId('battle-faction-badge')).toHaveTextContent('Day 1 · Crimson');
+  });
+
+  it('preserves Diagnostics Hub (Hello World), Playground, Minigame, Logs, and Dev/Version controls', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Open Diagnostics Hub from Battle Screen
+    await user.click(screen.getByTestId('btn-open-diagnostics'));
     expect(screen.getByTestId('hello-greeting')).toHaveTextContent('Hello, World!');
     expect(screen.getByTestId('stat-counter')).toHaveTextContent('0');
 
@@ -29,27 +68,15 @@ describe('App integration (Hello World, Console, Logs, Dev, Minigame)', () => {
 
     const greetingInput = screen.getByTestId('playground-greeting-input');
     await user.clear(greetingInput);
-    await user.type(greetingInput, 'Custom Game Title');
+    await user.type(greetingInput, 'Tiny Strategy HQ');
     await user.click(screen.getByTestId('playground-greeting-save'));
     await user.click(screen.getByTestId('btn-back-hello'));
-    expect(screen.getByTestId('hello-greeting')).toHaveTextContent('Custom Game Title');
+    expect(screen.getByTestId('hello-greeting')).toHaveTextContent('Tiny Strategy HQ');
 
     await user.click(screen.getByTestId('btn-launch-minigame'));
     expect(await screen.findByText('Tap Counter')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByTestId('hello-greeting')).toBeInTheDocument();
-  });
-
-  it('executes debug console commands, inspects logs, and displays Dev/Version controls', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-
-    const input = screen.getByTestId('debug-console-input');
-    await user.type(input, 'inc 7{enter}');
-    expect(screen.getByTestId('stat-counter')).toHaveTextContent('7');
-
-    await user.type(input, 'version{enter}');
-    expect(screen.getByTestId('debug-console-tab')).toHaveTextContent('v');
 
     await user.click(screen.getByTestId('btn-emit-debug'));
     await user.click(screen.getByRole('tab', { name: 'Logs' }));

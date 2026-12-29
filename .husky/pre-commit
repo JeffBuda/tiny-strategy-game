@@ -1,7 +1,12 @@
 #!/usr/bin/env sh
-# Scan staged changes for secrets before every commit.
-# Requires the gitleaks binary on PATH. CI (`secret-scan`) is the enforcement point.
+# 1. Verify zero restricted trademark/IP keywords before every commit.
+npm run ip:lint || exit 1
 
+# 2. Verify 32x32 programmatic art pipeline before every commit.
+npm run art:build && npm run art:lint || exit 1
+
+# 3. Scan staged changes for secrets before every commit.
+# Requires the gitleaks binary on PATH. CI (`secret-scan`) is the enforcement point.
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks not found on PATH — skipping secret scan."
   exit 0
