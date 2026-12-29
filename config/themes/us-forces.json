@@ -1,0 +1,191 @@
+{
+  "themeId": "us-forces",
+  "label": "US Armed Forces Chrome Pack",
+  "units": {
+    "infantry_squad": {
+      "name": "US Army Rifle Squad",
+      "shortName": "Rifleman",
+      "primaryWeapon": "M4A1 Carbine / M249 SAW",
+      "secondaryWeapon": null,
+      "notes": "Primary capture unit; low survivability against armor."
+    },
+    "anti_armor_squad": {
+      "name": "Javelin Anti-Armor Team",
+      "shortName": "Javelin",
+      "primaryWeapon": "FGM-148 Javelin",
+      "secondaryWeapon": "M4A1 Carbine",
+      "notes": "Anti-armor foot squad; crosses mountains and rivers at 1 move cost."
+    },
+    "scout_car": {
+      "name": "HMMWV Scout",
+      "shortName": "Humvee",
+      "primaryWeapon": "M2 .50 Cal HMG",
+      "secondaryWeapon": null,
+      "notes": "High-mobility reconnaissance vehicle with extended vision."
+    },
+    "supply_truck": {
+      "name": "LMTV Supply Truck",
+      "shortName": "LMTV",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Resupplies adjacent friendly fuel/ammo and transports 1 squad."
+    },
+    "ifv": {
+      "name": "M2 Bradley IFV",
+      "shortName": "Bradley",
+      "primaryWeapon": "BGM-71 TOW Missile",
+      "secondaryWeapon": "25mm M242 Bushmaster",
+      "notes": "Tracked fighting vehicle carrying 1 infantry or anti-armor squad."
+    },
+    "main_battle_tank": {
+      "name": "M1A2 Abrams",
+      "shortName": "Abrams",
+      "primaryWeapon": "120mm M256 Smoothbore",
+      "secondaryWeapon": "7.62mm M240 / .50 Cal M2",
+      "notes": "Standard main battle tank with strong direct-fire firepower."
+    },
+    "heavy_tank": {
+      "name": "M1A2 SEPv3 Heavy",
+      "shortName": "SEPv3",
+      "primaryWeapon": "Enhanced 120mm M256A1",
+      "secondaryWeapon": "CROWS LP .50 Cal",
+      "notes": "Apex heavy main battle tank with upgraded armor and mobility."
+    },
+    "sp_artillery": {
+      "name": "M109A7 Paladin",
+      "shortName": "Paladin",
+      "primaryWeapon": "155mm M284 Howitzer",
+      "secondaryWeapon": null,
+      "notes": "Self-propelled indirect fire howitzer (range 2–3)."
+    },
+    "rocket_artillery": {
+      "name": "M142 HIMARS",
+      "shortName": "HIMARS",
+      "primaryWeapon": "227mm M31 GMLRS Pod",
+      "secondaryWeapon": null,
+      "notes": "Long-range precision rocket artillery (range 3–5)."
+    },
+    "mobile_aa": {
+      "name": "AN/TWQ-1 Avenger",
+      "shortName": "Avenger",
+      "primaryWeapon": "FIM-92 Stinger / 25mm Gun",
+      "secondaryWeapon": null,
+      "notes": "Direct-fire mobile air defense and anti-infantry escort."
+    },
+    "sam_battery": {
+      "name": "MIM-104 Patriot",
+      "shortName": "Patriot",
+      "primaryWeapon": "PAC-3 MSE SAM",
+      "secondaryWeapon": null,
+      "notes": "Long-range indirect surface-to-air missile battery (range 3–5)."
+    },
+    "utility_copter": {
+      "name": "UH-60 Black Hawk",
+      "shortName": "Black Hawk",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Rotary transport carrying 1 foot squad over terrain obstacles."
+    },
+    "heavy_tiltrotor": {
+      "name": "MV-22 Osprey",
+      "shortName": "Osprey",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Heavy tiltrotor capable of carrying squads or sling-loading light vehicles."
+    },
+    "attack_copter": {
+      "name": "AH-64 Apache",
+      "shortName": "Apache",
+      "primaryWeapon": "AGM-114 Hellfire",
+      "secondaryWeapon": "30mm M230 Chain Gun",
+      "notes": "Versatile rotary gunship effective against armor and infantry."
+    },
+    "strike_uav": {
+      "name": "MQ-9 Reaper",
+      "shortName": "Reaper",
+      "primaryWeapon": "AGM-114 / GBU-12",
+      "secondaryWeapon": null,
+      "notes": "Unmanned long-sightline recon and standoff strike platform."
+    },
+    "attack_jet": {
+      "name": "A-10 Thunderbolt II",
+      "shortName": "Warthog",
+      "primaryWeapon": "30mm GAU-8 Avenger",
+      "secondaryWeapon": "AGM-65 Maverick / JDAM",
+      "notes": "Dedicated close-air-support attacker against armor and ships."
+    },
+    "air_superiority_fighter": {
+      "name": "F-15EX Eagle",
+      "shortName": "Eagle",
+      "primaryWeapon": "AIM-120D AMRAAM",
+      "secondaryWeapon": "AIM-9X Sidewinder",
+      "notes": "High-speed air superiority interceptor targeting airborne threats."
+    },
+    "stealth_multirole": {
+      "name": "F-35 Lightning II",
+      "shortName": "F-35",
+      "primaryWeapon": "Internal AIM-120D / JDAM",
+      "secondaryWeapon": "25mm GAU-22/A",
+      "notes": "Stealth multirole jet with cloak mode (consumes 8 fuel/turn)."
+    },
+    "tactical_airlifter": {
+      "name": "C-130J Hercules",
+      "shortName": "Hercules",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Tactical airlifter carrying squads or light vehicles; resupplies allies."
+    },
+    "strategic_airlifter": {
+      "name": "C-5M Super Galaxy",
+      "shortName": "Galaxy",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Heavy strategic airlift capable of deploying main battle tanks."
+    },
+    "guided_destroyer": {
+      "name": "Arleigh Burke Destroyer",
+      "shortName": "Destroyer",
+      "primaryWeapon": "Mk 41 VLS (SM-2 / ASROC)",
+      "secondaryWeapon": "5-inch Mk 45 Gun",
+      "notes": "Anti-air & anti-sub fleet escort with helideck for 2 rotorcraft."
+    },
+    "missile_cruiser": {
+      "name": "Ticonderoga Cruiser",
+      "shortName": "Cruiser",
+      "primaryWeapon": "Tomahawk VLS",
+      "secondaryWeapon": "Dual 5-inch Guns",
+      "notes": "Capital warship delivering long-range indirect bombardment (range 2–6)."
+    },
+    "attack_submarine": {
+      "name": "Virginia Submarine",
+      "shortName": "Virginia",
+      "primaryWeapon": "Mk 48 ADCAP Torpedo",
+      "secondaryWeapon": "UGM-109 Tomahawk",
+      "notes": "Submersible naval hunter consuming 5 fuel/turn while submerged."
+    },
+    "amphibious_lander": {
+      "name": "LCU / LCAC Lander",
+      "shortName": "Lander",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Amphibious coastal transport for 2 ground units of any class."
+    }
+  },
+  "terrain": {
+    "plain": { "label": "Plains" },
+    "forest": { "label": "Forest" },
+    "mountain": { "label": "Mountain" },
+    "road": { "label": "Road" },
+    "river": { "label": "River" },
+    "bridge": { "label": "Bridge" },
+    "shoal": { "label": "Shoal" },
+    "sea": { "label": "Ocean" },
+    "reef": { "label": "Reef" },
+    "city": { "label": "City" },
+    "factory": { "label": "Factory" },
+    "airport": { "label": "Airport" },
+    "port": { "label": "Port" },
+    "hq": { "label": "HQ" },
+    "silo": { "label": "Missile Silo" }
+  }
+}
