@@ -95,8 +95,11 @@ export default tseslint.config(
       },
       'boundaries/elements': [
         { type: 'app', pattern: 'src/app/**' },
+        { type: 'tactics-barrel', pattern: 'src/engine/tactics/index.ts', mode: 'full' },
+        { type: 'tactics-internal', pattern: 'src/engine/tactics/**', mode: 'full' },
         { type: 'engine', pattern: 'src/engine/**' },
         { type: 'game', pattern: 'src/game/**' },
+        { type: 'art', pattern: 'src/art/**' },
         { type: 'minigame-host', pattern: 'src/minigames/host/**' },
         { type: 'minigame-kit', pattern: 'src/minigames/kit/**' },
         { type: 'minigame-ui', pattern: 'src/minigames/**/ui/**' },
@@ -210,6 +213,62 @@ export default tseslint.config(
         {
           default: 'allow',
           policies: [
+            // Standalone tactical engine: zero imports from shell, app, art, lib, game, or minigames
+            mayNotImport('tactics-internal', [
+              ...SHELL_LAYERS,
+              'app',
+              'game',
+              'art',
+              'lib',
+              'utils',
+              'engine',
+              'minigames',
+              'minigame-host',
+              'minigame-ui',
+              'minigame-kit',
+            ]),
+            mayNotImport('tactics-barrel', [
+              ...SHELL_LAYERS,
+              'app',
+              'game',
+              'art',
+              'lib',
+              'utils',
+              'engine',
+              'minigames',
+              'minigame-host',
+              'minigame-ui',
+              'minigame-kit',
+            ]),
+            testsMayImport('tactics-internal', ['test-support']),
+            // Hard barrel boundary: nothing outside src/engine/tactics/ may deep-import internal modules
+            {
+              from: {
+                element: {
+                  types: [
+                    'app',
+                    'engine',
+                    'game',
+                    'art',
+                    'lib',
+                    'utils',
+                    'hooks',
+                    'components',
+                    'stories',
+                    'minigames',
+                    'minigame-host',
+                    'minigame-ui',
+                    'minigame-kit',
+                  ],
+                },
+              },
+              disallow: { to: { element: { type: 'tactics-internal' } } },
+            },
+            // UI components may only import TypeScript types from the tactical engine barrel, never runtime functions
+            {
+              from: { element: { type: 'components' } },
+              disallow: { to: { element: { type: 'tactics-barrel' }, importKind: 'value' } },
+            },
             mayNotImport('engine', [
               ...SHELL_LAYERS,
               'app',

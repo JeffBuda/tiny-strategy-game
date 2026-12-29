@@ -68,7 +68,7 @@ jobs:
       - if: needs.detect-changes.outputs.any_code == 'true'
         run: npm ci --ignore-scripts
       - if: needs.detect-changes.outputs.any_code == 'true'
-        run: npm run typecheck
+        run: npm run typecheck && npm run typecheck:engine
 
   lint-format:
     name: Lint & Format
