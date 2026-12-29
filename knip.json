@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["src/stories/**/*.stories.tsx"],
+  "entry": ["src/stories/**/*.stories.tsx", "src/engine/tactics/index.ts"],
   "project": ["src/**/*.{ts,tsx}"],
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["eslint-plugin-functional", "tailwindcss", "vite"]

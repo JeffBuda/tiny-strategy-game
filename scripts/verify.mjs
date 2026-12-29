@@ -41,6 +41,7 @@ export const STATIC_GATES = [
   { name: 'lint', script: 'lint' },
   { name: 'format', script: 'format:check' },
   { name: 'typecheck', script: 'typecheck' },
+  { name: 'tc:engine', script: 'typecheck:engine' },
   { name: 'knip', script: 'knip' },
   { name: 'knip:prod', script: 'knip:prod' },
   { name: 'depcruise', script: 'depcruise' },

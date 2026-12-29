@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["src/stories/**/*.stories.tsx", "tests/e2e/**/*.ts"],
+  "entry": ["src/stories/**/*.stories.tsx", "tests/e2e/**/*.ts", "src/engine/tactics/index.ts"],
   "project": ["src/**/*.{ts,tsx}", "tests/e2e/**/*.ts", "!src/**/*.test.{ts,tsx}", "!src/test/**"],
   "vitest": false,
   "ignoreExportsUsedInFile": true

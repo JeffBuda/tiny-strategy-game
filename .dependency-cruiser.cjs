@@ -34,6 +34,28 @@ module.exports = {
       to: { path: '^src/', pathNot: '^src/engine/.+\\.types\\.ts$' },
     },
     {
+      name: 'tactics-engine-self-contained',
+      severity: 'error',
+      comment:
+        'src/engine/tactics/ is a standalone portable engine: it may only depend on itself and config/*.json (zero app/UI/DOM/lib/art imports).',
+      from: { path: '^src/engine/tactics/', pathNot: '\\.test\\.ts$' },
+      to: {
+        path: '^(src|node_modules)/',
+        pathNot: '^src/engine/tactics/',
+      },
+    },
+    {
+      name: 'tactics-engine-public-barrel-only',
+      severity: 'error',
+      comment:
+        'External consumers must import the tactical engine strictly via src/engine/tactics/index.ts (no deep imports into internal modules).',
+      from: { path: '^src/', pathNot: ['^src/engine/tactics/', '\\.test\\.tsx?$'] },
+      to: {
+        path: '^src/engine/tactics/',
+        pathNot: '^src/engine/tactics/index\\.ts$',
+      },
+    },
+    {
       name: 'engine-not-upward',
       severity: 'error',
       comment: 'engine/ is pure: it must not import hooks, components, app, or App.',

@@ -25,6 +25,7 @@
     "lint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js . --max-warnings 0 --cache --cache-location artifacts/eslint/",
     "lint:fix": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js . --fix --max-warnings 0",
     "typecheck": "tsc --noEmit",
+    "typecheck:engine": "tsc -p tsconfig.engine.json --noEmit",
     "guards": "node scripts/guards/run.mjs",
     "minigames:check": "node scripts/guards/minigamesCheck.mjs",
     "minigames:sync": "node scripts/minigameSync.mjs",
