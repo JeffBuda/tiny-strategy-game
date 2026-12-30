@@ -82,36 +82,39 @@ export function transformAtlasPixels(
   }
 }
 
-function buildVariantCanvas(
-  baseImage: CanvasImageSource,
-  size: number,
-  usedHeight: number,
+function buildVariantCanvasFromPixels(
+  srcPixels: Uint8ClampedArray,
+  width: number,
+  height: number,
   faction: FactionId,
   exhausted: boolean,
   solidFlash = false
 ): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(baseImage, 0, 0);
-
-  if (faction === 'crimson' && !exhausted && !solidFlash) return canvas;
-
-  const scanHeight = Math.max(1, Math.min(size, usedHeight));
-  const imgData = ctx.getImageData(0, 0, size, scanHeight);
-  transformAtlasPixels(imgData.data, faction, exhausted, solidFlash);
-  ctx.putImageData(imgData, 0, 0);
+  const copy = new Uint8ClampedArray(srcPixels);
+  transformAtlasPixels(copy, faction, exhausted, solidFlash);
+  ctx.putImageData(new ImageData(copy, width, height), 0, 0);
   return canvas;
 }
 
-async function toBitmapOrCanvas(canvas: HTMLCanvasElement): Promise<AtlasImageSource> {
-  if (typeof createImageBitmap === 'function') {
-    return createImageBitmap(canvas);
-  }
-  return canvas;
+function readAtlasRegionPixels(
+  baseImage: CanvasImageSource,
+  width: number,
+  height: number
+): Uint8ClampedArray {
+  const scratch = document.createElement('canvas');
+  scratch.width = width;
+  scratch.height = height;
+  const ctx = scratch.getContext('2d');
+  if (!ctx) return new Uint8ClampedArray(width * height * 4);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(baseImage, 0, 0);
+  return ctx.getImageData(0, 0, width, height).data;
 }
 
 function isAtlasManifest(value: unknown): value is ExtrudedAtlasManifest {
@@ -147,28 +150,31 @@ async function loadAtlasOnce(): Promise<void> {
       typeof createImageBitmap === 'function' ? await createImageBitmap(blob) : null;
     if (!baseBitmap) throw new Error('createImageBitmap unavailable');
 
-    const usedHeight = rawMeta.usedHeight ?? rawMeta.atlasSize;
-    const readyEntries = await Promise.all(
-      FACTION_IDS.map(async (f) => {
-        const canvas = buildVariantCanvas(baseBitmap, rawMeta.atlasSize, usedHeight, f, false);
-        return [f, await toBitmapOrCanvas(canvas)] as const;
-      })
+    const width = rawMeta.atlasSize;
+    const factionHeight = Math.max(
+      1,
+      Math.min(width, rawMeta.factionUsedHeight ?? rawMeta.usedHeight ?? width)
     );
-    const exhaustedEntries = await Promise.all(
-      FACTION_IDS.map(async (f) => {
-        const canvas = buildVariantCanvas(baseBitmap, rawMeta.atlasSize, usedHeight, f, true);
-        return [f, await toBitmapOrCanvas(canvas)] as const;
-      })
-    );
-    const flashCanvas = buildVariantCanvas(
-      baseBitmap,
-      rawMeta.atlasSize,
-      usedHeight,
+    const srcPixels = readAtlasRegionPixels(baseBitmap, width, factionHeight);
+
+    const readyEntries: (readonly [FactionId, AtlasImageSource])[] = FACTION_IDS.map((f) => [
+      f,
+      f === 'crimson'
+        ? baseBitmap
+        : buildVariantCanvasFromPixels(srcPixels, width, factionHeight, f, false),
+    ]);
+    const exhaustedEntries: (readonly [FactionId, AtlasImageSource])[] = FACTION_IDS.map((f) => [
+      f,
+      buildVariantCanvasFromPixels(srcPixels, width, factionHeight, f, true),
+    ]);
+    const hitFlash: AtlasImageSource = buildVariantCanvasFromPixels(
+      srcPixels,
+      width,
+      factionHeight,
       'crimson',
       false,
       true
     );
-    const hitFlash = await toBitmapOrCanvas(flashCanvas);
 
     const byFaction = (
       entries: readonly (readonly [FactionId, AtlasImageSource])[]

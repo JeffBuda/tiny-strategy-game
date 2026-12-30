@@ -93,11 +93,11 @@ function renderTerrainLayer(
         Boolean(prop?.siloSpent),
         baseTick
       );
-      const faction = getFactionAtlasKey(prop?.owner ?? null);
+      const source = prop ? atlas.ready[getFactionAtlasKey(prop.owner)] : atlas.ready.crimson;
       const baseKey = atlas.manifest.frames[layers.baseKey] ? layers.baseKey : layers.fallbackKey;
       const dx = x * tilePx;
       const dy = y * tilePx;
-      drawAtlasFrame(ctx, atlas, atlas.ready[faction], baseKey, dx, dy, tilePx);
+      drawAtlasFrame(ctx, atlas, source, baseKey, dx, dy, tilePx);
       for (const overlayKey of layers.overlays) {
         drawAtlasFrame(ctx, atlas, atlas.ready.crimson, overlayKey, dx, dy, tilePx);
       }

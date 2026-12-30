@@ -85,19 +85,9 @@ export function renderEditorMapCanvas(
         const layers = resolveTerrainRenderLayers(terrain, doc.tiles, x, y, false, 0);
         const baseKey = atlas.manifest.frames[layers.baseKey] ? layers.baseKey : layers.fallbackKey;
         const rect = atlas.manifest.frames[baseKey];
-        const faction = getFactionAtlasKey(prop?.owner ?? null);
+        const source = prop ? atlas.ready[getFactionAtlasKey(prop.owner)] : atlas.ready.crimson;
         if (rect) {
-          ctx.drawImage(
-            atlas.ready[faction],
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            dx,
-            dy,
-            tilePx,
-            tilePx
-          );
+          ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h, dx, dy, tilePx, tilePx);
         }
         for (const overlayKey of layers.overlays) {
           const oRect = atlas.manifest.frames[overlayKey];

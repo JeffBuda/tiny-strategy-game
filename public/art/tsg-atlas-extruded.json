@@ -2,6 +2,7 @@
   "version": "2.0.0",
   "atlasSize": 2048,
   "usedHeight": 1122,
+  "factionUsedHeight": 594,
   "tileSize": 64,
   "extrudeBorderPx": 1,
   "cellSize": 66,

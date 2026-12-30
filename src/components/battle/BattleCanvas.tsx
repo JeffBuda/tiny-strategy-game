@@ -32,6 +32,8 @@ interface DragGesture {
   readonly path: readonly GridCoord[];
 }
 
+const IDLE_FRAME_INTERVAL_MS = 50;
+
 const KEY_DELTAS: Readonly<Record<string, GridCoord | undefined>> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
@@ -99,10 +101,10 @@ function renderSnapshotFrame(
   snap: RenderFrameSnapshot,
   nowMs: number,
   combatStartMs: number | null
-): void {
+): boolean {
   const ctx = snap.atlas ? canvas.getContext('2d') : null;
-  if (!ctx || !snap.atlas) return;
-  renderBattleCanvas(ctx, {
+  if (!ctx || !snap.atlas) return false;
+  return renderBattleCanvas(ctx, {
     battle: snap.battle,
     atlas: snap.atlas,
     scale: snap.scale,
@@ -141,11 +143,14 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
     [atlas, battle, derived, scale]
   );
 
-  // React 19 ref callback with cleanup drives the rAF loop with zero useEffect calls.
+  // React 19 ref callback drives the rAF loop with zero useEffect calls (20 FPS idle, 60 FPS active).
   const bindCanvasLoop = useCallback((canvas: HTMLCanvasElement | null) => {
     canvasElRef.current = canvas;
     if (!canvas) return;
     let rafId = 0;
+    let lastDrawMs = -Infinity;
+    let lastDrawnSnap: RenderFrameSnapshot | null = null;
+    let combatActive = false;
     const frame = (nowMs: number) => {
       const snap = snapshotRef.current;
       const curEventId = snap.battle.lastCombatEvent?.eventId ?? 0;
@@ -153,7 +158,11 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
         lastEventIdRef.current = curEventId;
         combatStartMsRef.current = nowMs;
       }
-      renderSnapshotFrame(canvas, snap, nowMs, combatStartMsRef.current);
+      if (combatActive || snap !== lastDrawnSnap || nowMs - lastDrawMs >= IDLE_FRAME_INTERVAL_MS) {
+        lastDrawMs = nowMs;
+        lastDrawnSnap = snap;
+        combatActive = renderSnapshotFrame(canvas, snap, nowMs, combatStartMsRef.current);
+      }
       rafId = window.requestAnimationFrame(frame);
     };
     rafId = window.requestAnimationFrame(frame);

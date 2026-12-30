@@ -184,6 +184,9 @@ function buildSpritesheets() {
       pack(`${row.key}:${frameIdx}`, frameRows);
     });
   }
+  const factionUsedRows = Math.ceil(slot / cols);
+  const factionUsedHeight = Math.min(EXTRUDED_ATLAS_SIZE, factionUsedRows * CELL);
+
   for (const row of autotileRows) {
     row.frames.forEach((frameRows, frameIdx) => {
       pack(`${row.key}:${frameIdx}`, frameRows);
@@ -237,6 +240,7 @@ function buildSpritesheets() {
     version: '2.0.0',
     atlasSize: EXTRUDED_ATLAS_SIZE,
     usedHeight,
+    factionUsedHeight,
     tileSize: TILE,
     extrudeBorderPx: EXTRUDE,
     cellSize: CELL,
