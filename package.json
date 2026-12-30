@@ -1,6 +1,6 @@
 {
   "name": "tiny-strategy-game",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Turn-based tactical strategy iOS PWA with a 32x32 programmatic pixel-art pipeline.",
   "directories": {
     "doc": "docs"
