@@ -27,10 +27,10 @@ describe('App integration (Tiny Strategy Battle, Diagnostics Hub, Console, Logs,
     expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '1152');
     await user.click(screen.getByTestId('btn-zoom-2x'));
 
-    // Trigger Fired Up via debug console and verify HUD badge
+    // Trigger weather change via debug console and verify HUD badge
     const input = screen.getByTestId('debug-console-input');
-    await user.type(input, 'firedup crimson on{enter}');
-    expect(screen.getByTestId('battle-firedup-badge')).toHaveTextContent('FIRED UP!');
+    await user.type(input, 'weather snow{enter}');
+    expect(screen.getByTestId('battle-weather-badge')).toHaveTextContent('Snow');
 
     // Select Crimson Virginia submarine via console (auto-locks adjacent Cobalt submarine), then click Fire
     await user.type(input, 'select 5 4{enter}');
@@ -38,9 +38,12 @@ describe('App integration (Tiny Strategy Battle, Diagnostics Hub, Console, Logs,
     await user.click(screen.getByTestId('btn-battle-fire'));
     expect(screen.getByTestId('battle-status-line')).toHaveTextContent(/Virginia/i);
 
-    // End turn switches to Cobalt
+    // End turn switches to Cobalt (AI) with AI badge & Skip AI button
     await user.click(screen.getByTestId('btn-battle-end-turn'));
     expect(screen.getByTestId('battle-faction-badge')).toHaveTextContent('Day 1 · Cobalt');
+    expect(screen.getByTestId('battle-ai-badge')).toBeInTheDocument();
+    await user.click(screen.getByTestId('btn-ai-skip'));
+    expect(screen.getByTestId('battle-faction-badge')).toHaveTextContent('Day 2 · Crimson');
 
     // Reset skirmish returns to Crimson Day 1
     await user.click(screen.getByTestId('btn-battle-reset'));

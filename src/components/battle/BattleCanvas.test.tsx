@@ -134,10 +134,11 @@ describe('BattleCanvas, BattleHudBar, ProductionSheet & MatchSetupSheet interact
     view.rerenderCurrent();
     expect(view.getState().battle.productionPropertyId).toBeNull();
 
-    // Open Match Setup sheet, change selects/toggles, and launch a Fog of War + Chess Mode match
+    // Open Match Setup sheet, configure 2P Human hotseat + FoW + Chess Mode, and launch
     await user.click(screen.getByTestId('btn-match-setup'));
     expect(screen.getByTestId('match-setup-sheet')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Skirmish map'), 'crossroads');
+    await user.selectOptions(screen.getByLabelText('Cobalt controller'), 'human');
     await user.selectOptions(screen.getByLabelText('Display theme'), 'generic-functional');
     await user.selectOptions(screen.getByLabelText('Starting weather'), 'rain');
     await user.selectOptions(screen.getByLabelText('Turn limit'), '10');
@@ -147,6 +148,7 @@ describe('BattleCanvas, BattleHudBar, ProductionSheet & MatchSetupSheet interact
     view.rerenderCurrent();
     expect(view.getState().battle.mapId).toBe('crossroads');
     expect(view.getState().battle.themeId).toBe('generic-functional');
+    expect(view.getState().battle.controllers.p2.kind).toBe('human');
     expect(view.getState().battle.tactical.fogOfWar).toBe(true);
     expect(view.getState().battle.tactical.luckEnabled).toBe(false);
     expect(screen.getByTestId('battle-fow-badge')).toBeInTheDocument();
@@ -159,6 +161,23 @@ describe('BattleCanvas, BattleHudBar, ProductionSheet & MatchSetupSheet interact
     await user.click(screen.getByTestId('btn-privacy-ready'));
     view.rerenderCurrent();
     expect(screen.queryByTestId('battle-privacy-curtain')).not.toBeInTheDocument();
+
+    // Switch Cobalt to AI Blitz and exercise speed toggle + Skip AI Turn buttons
+    view.onDispatch({
+      type: 'BATTLE_SET_CONTROLLER',
+      payload: {
+        playerId: 'p2',
+        controller: { kind: 'ai', strategy: 'blitz', difficulty: 'tactical' },
+      },
+    });
+    view.rerenderCurrent();
+    expect(screen.getByTestId('battle-ai-badge')).toBeInTheDocument();
+    await user.click(screen.getByTestId('btn-ai-speed'));
+    view.rerenderCurrent();
+    expect(view.getState().battle.aiSpeed).toBe('fast');
+    await user.click(screen.getByTestId('btn-ai-skip'));
+    view.rerenderCurrent();
+    expect(view.getState().battle.tactical.activePlayerId).toBe('p1');
   });
 
   it('renders cargo unload pills, silo targeting, capture, elimination toast, and victory summary', async () => {

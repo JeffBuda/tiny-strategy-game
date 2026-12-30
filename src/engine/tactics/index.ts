@@ -7,16 +7,15 @@
 export const TACTICS_ENGINE_API_VERSION = 1;
 
 export type {
-  CoEnergyRulesConfig,
   CombatPreview,
   CombatRulesConfig,
   Coordinates,
-  CoPowerTier,
   DomainEvent,
   DomainKind,
   EliminationRule,
   FactionConfig,
   FactionRampConfig,
+  FogOfWarPlayerView,
   FuelCostMode,
   HpScalingMode,
   HqCapturePropertyTransfer,
@@ -92,4 +91,5 @@ export {
   getEffectiveVision,
   isUnitVisibleToPlayer,
   manhattanDistance,
+  projectFogOfWarView,
 } from './visibility';

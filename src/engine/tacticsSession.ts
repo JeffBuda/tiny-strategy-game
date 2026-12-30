@@ -29,6 +29,13 @@ import {
   getUnitChrome,
 } from './tacticsCatalog';
 import {
+  buildDefaultControllers,
+  buildFsmForController,
+  buildInitialAiMemories,
+  isActivePlayerAi,
+  needsPrivacyCurtainForPlayer,
+} from './tacticsSessionAi';
+import {
   asBattleEngineState,
   asTacticalState,
   canJoinUnitsPair,
@@ -199,6 +206,7 @@ export function createInitialBattleSession(
   const began = step(initialTac, { type: 'BEGIN_TURN' }, config);
   const activeTac = asBattleEngineState(began.nextState);
   const firstLabel = getPlayerShortLabel(activeTac.activePlayerId);
+  const controllers = buildDefaultControllers(options?.controllers);
 
   return {
     mapId,
@@ -206,6 +214,12 @@ export function createInitialBattleSession(
     themeId,
     skipPrivacyCurtain: options?.skipPrivacyCurtain ?? false,
     privacyCurtainActive: false,
+    controllers,
+    aiMemories: buildInitialAiMemories(),
+    aiFsm: buildFsmForController(controllers[activeTac.activePlayerId]),
+    aiSpeed: 'normal',
+    aiStepAccumulatorSec: 0,
+    highlightedUnitIds: [],
     tactical: activeTac,
     initialTactical: asBattleEngineState(initialTac),
     commandLog: began.ok ? [{ type: 'BEGIN_TURN' }] : [],
@@ -420,7 +434,13 @@ function handleTapUnselectedTile(
 }
 
 export function handleBattleSelectTile(session: BattleState, coord: GridCoord): BattleState {
-  if (session.tactical.winState.isGameOver || session.privacyCurtainActive) return session;
+  if (
+    session.tactical.winState.isGameOver ||
+    session.privacyCurtainActive ||
+    isActivePlayerAi(session)
+  ) {
+    return session;
+  }
   if (!inMapBounds(session.tactical, coord)) return session;
   const config = getTacticalConfig();
 
@@ -851,10 +871,13 @@ export function handleBattleEndTurn(session: BattleState): BattleState {
   const eliminated = extractEliminatedPlayer(began.events);
   const winReason = extractVictoryReason(began.events);
   const needsCurtain =
-    finalTac.fogOfWar && !baseSession.skipPrivacyCurtain && !finalTac.winState.isGameOver;
+    !finalTac.winState.isGameOver &&
+    needsPrivacyCurtainForPlayer(baseSession, finalTac.activePlayerId);
 
   return {
     ...baseSession,
+    aiFsm: buildFsmForController(baseSession.controllers[finalTac.activePlayerId]),
+    aiStepAccumulatorSec: 0,
     tactical: finalTac,
     commandLog: began.ok ? [...logAfterEnd, { type: 'BEGIN_TURN' }] : logAfterEnd,
     selectedUnitId: null,
@@ -915,22 +938,15 @@ export function handleBattleNewMatch(
   return createInitialBattleSession(seed, options);
 }
 
-export function handleBattleDebugFiredUp(
+export function handleBattleSetHighlights(
   session: BattleState,
-  playerId: BattlePlayerId,
-  active: boolean
+  unitIds: readonly string[]
 ): BattleState {
-  const label = getPlayerShortLabel(playerId);
   return {
     ...session,
-    tactical: {
-      ...session.tactical,
-      activeCoTier: {
-        ...session.tactical.activeCoTier,
-        [playerId]: active ? 'power' : 'none',
-      },
-    },
-    statusMessage: `${label} Fired Up ${active ? 'enabled' : 'disabled'}.`,
+    highlightedUnitIds: unitIds,
+    statusMessage:
+      unitIds.length > 0 ? `Highlighted ${unitIds.length} unit(s).` : 'Cleared unit highlights.',
   };
 }
 

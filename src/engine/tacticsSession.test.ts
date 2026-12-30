@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGameReducer, createInitialGameState } from '@/engine/gameStateMachine';
+import type { GameState } from '@/engine/gameStateMachine.types';
 import {
   BATTLE_MAP_SUMMARIES,
   BATTLE_THEME_SUMMARIES,
@@ -172,6 +173,7 @@ describe('tacticsSession + curated JSON maps + live adapter', () => {
           luckEnabled: false,
           weather: 'rain',
           maxTurns: 10,
+          controllers: { p1: { kind: 'human' }, p2: { kind: 'human' } },
         },
       },
     });
@@ -550,7 +552,98 @@ describe('tacticsSession + curated JSON maps + live adapter', () => {
       type: 'BATTLE_DEBUG_SPAWN',
       payload: { unitType: 'amphibious_lander', playerId: 'p1', x: 5, y: 3 },
     });
-    // Surround an IFV at (0,0) with units? Easier: check lander at (5,3) has shoal at (4,3) and sea at (5,2),(5,4),(6,3)
     expect(deriveBattleView(naval.battle).mapWidth).toBe(12);
+
+    // Orchestrator AI turn runner: stepped TICK cadence, memory persistence, speed toggle, Skip AI Turn, and highlights
+    let aiMatch = createInitialGameState('ai-session-orchestrator');
+    aiMatch = reduce(deepFreeze(aiMatch), {
+      type: 'BATTLE_SET_HIGHLIGHTS',
+      payload: { unitIds: ['p1-tank-1'] },
+    });
+    expect(aiMatch.battle.highlightedUnitIds).toEqual(['p1-tank-1']);
+    aiMatch = reduce(deepFreeze(aiMatch), { type: 'BATTLE_END_TURN' });
+    expect(aiMatch.battle.tactical.activePlayerId).toBe('p2');
+    expect(deriveBattleView(aiMatch.battle).isActivePlayerAi).toBe(true);
+    // Tap is blocked while AI is acting
+    expect(
+      reduce(deepFreeze(aiMatch), { type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 2 } })
+    ).toBe(aiMatch);
+
+    // Sub-threshold TICK accumulates without stepping; threshold TICK steps AI FSM and updates p2 memory
+    aiMatch = reduce(deepFreeze(aiMatch), { type: 'TICK', payload: { deltaSeconds: 0.1 } });
+    expect(aiMatch.battle.aiStepAccumulatorSec).toBeCloseTo(0.1);
+    aiMatch = reduce(deepFreeze(aiMatch), { type: 'TICK', payload: { deltaSeconds: 0.5 } });
+    expect(aiMatch.battle.aiMemories.p2.lastObservedTurn).toBeGreaterThanOrEqual(1);
+
+    // Speed toggle + Skip AI Turn completes Cobalt's turn and hands back to Crimson Day 2
+    aiMatch = reduce(deepFreeze(aiMatch), {
+      type: 'BATTLE_SET_AI_SPEED',
+      payload: { speed: 'fast' },
+    });
+    expect(aiMatch.battle.aiSpeed).toBe('fast');
+    aiMatch = reduce(deepFreeze(aiMatch), { type: 'BATTLE_SKIP_AI_TURN' });
+    expect(aiMatch.battle.tactical.activePlayerId).toBe('p1');
+    expect(aiMatch.battle.tactical.turn).toBe(2);
+
+    // Stepping/skipping while a human player is active is a clean no-op
+    expect(reduce(deepFreeze(aiMatch), { type: 'BATTLE_STEP_AI' })).toBe(aiMatch);
+    expect(reduce(deepFreeze(aiMatch), { type: 'BATTLE_SKIP_AI_TURN' })).toBe(aiMatch);
+
+    // Switch p1 to Blitz AI + p2 to Fortress AI, step combat & verify ambush memory + turn-limit victory
+    let arena = reduce(deepFreeze(aiMatch), {
+      type: 'BATTLE_SET_CONTROLLER',
+      payload: {
+        playerId: 'p1',
+        controller: { kind: 'ai', strategy: 'blitz', difficulty: 'commander' },
+      },
+    });
+    arena = reduce(deepFreeze(arena), {
+      type: 'BATTLE_SET_CONTROLLER',
+      payload: {
+        playerId: 'p2',
+        controller: { kind: 'ai', strategy: 'fortress', difficulty: 'tactical' },
+      },
+    });
+    // Place an enemy tank adjacent to p1's tank so AI executes an ATTACK_UNIT and builds a CombatEvent
+    const p1Tank = arena.battle.tactical.units['p1-tank-1'];
+    const p2Inf = arena.battle.tactical.units['p2-inf-1'];
+    if (p1Tank && p2Inf) {
+      arena = {
+        ...arena,
+        battle: {
+          ...arena.battle,
+          tactical: {
+            ...arena.battle.tactical,
+            units: {
+              ...arena.battle.tactical.units,
+              'p2-inf-1': {
+                ...p2Inf,
+                position: { x: p1Tank.position.x + 1, y: p1Tank.position.y },
+              },
+            },
+          },
+        },
+      };
+      arena = reduce(deepFreeze(arena), { type: 'BATTLE_STEP_AI' });
+      expect(arena.battle.lastCombatEvent).not.toBeNull();
+    }
+
+    // Trigger AI-driven turn limit victory on END_TURN
+    let limitMatch: GameState = {
+      ...arena,
+      battle: {
+        ...arena.battle,
+        tactical: {
+          ...arena.battle.tactical,
+          activePlayerId: 'p2',
+          turn: 2,
+          maxTurns: 2,
+          pendingAction: null,
+        },
+      },
+    };
+    limitMatch = reduce(deepFreeze(limitMatch), { type: 'BATTLE_SKIP_AI_TURN' });
+    expect(limitMatch.battle.tactical.winState.isGameOver).toBe(true);
+    expect(limitMatch.battle.victoryReason).not.toBeNull();
   });
 });

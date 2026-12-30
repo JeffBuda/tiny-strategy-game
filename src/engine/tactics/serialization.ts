@@ -3,7 +3,6 @@ import { hashState } from './trace';
 import { replay } from './turn';
 import type {
   Coordinates,
-  CoPowerTier,
   InterruptedCaptureSnapshot,
   PendingUnitAction,
   PlayerId,
@@ -50,7 +49,6 @@ export type DeserializeReplayResult =
 
 const VALID_PLAYERS: readonly PlayerId[] = ['p1', 'p2', 'p3', 'p4'];
 const VALID_PHASES: readonly TurnPhase[] = ['TURN_START', 'ORDERS', 'RESOLVING', 'GAME_OVER'];
-const VALID_CO_TIERS: readonly CoPowerTier[] = ['none', 'power', 'super'];
 
 function isObj(v: unknown): v is Readonly<Record<string, unknown>> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -62,10 +60,6 @@ function isPlayerId(v: unknown): v is PlayerId {
 
 function isTurnPhase(v: unknown): v is TurnPhase {
   return typeof v === 'string' && VALID_PHASES.some((p) => p === v);
-}
-
-function isCoTier(v: unknown): v is CoPowerTier {
-  return typeof v === 'string' && VALID_CO_TIERS.some((t) => t === v);
 }
 
 function isCoord(v: unknown): v is Coordinates {
@@ -285,21 +279,6 @@ function parseNonNegPlayerMap(
   return { value: { p1, p2, p3, p4 }, errors: [] };
 }
 
-function parseCoTierMap(raw: unknown): {
-  readonly value: Readonly<Record<PlayerId, CoPowerTier>> | null;
-  readonly errors: readonly string[];
-} {
-  if (!isObj(raw)) return { value: null, errors: ['state.activeCoTier must be an object'] };
-  const p1 = raw.p1;
-  const p2 = raw.p2;
-  const p3 = raw.p3;
-  const p4 = raw.p4;
-  if (!isCoTier(p1) || !isCoTier(p2) || !isCoTier(p3) || !isCoTier(p4)) {
-    return { value: null, errors: ['state.activeCoTier contains invalid tier'] };
-  }
-  return { value: { p1, p2, p3, p4 }, errors: [] };
-}
-
 function parsePendingAction(raw: unknown): PendingUnitAction | null {
   if (!isObj(raw)) return null;
   if (
@@ -370,8 +349,6 @@ function validateStateInvariants(
   const unitsRes = parseUnitsRecord(rawState.units, width, height, config);
   const propsRes = parsePropertiesRecord(rawState.properties, width, height, config);
   const fundsRes = parseNonNegPlayerMap(rawState.funds, 'funds');
-  const coRes = parseNonNegPlayerMap(rawState.coEnergy, 'coEnergy');
-  const tierRes = parseCoTierMap(rawState.activeCoTier);
   const playerOrder = Array.isArray(rawState.playerOrder)
     ? rawState.playerOrder.filter(isPlayerId)
     : [];
@@ -382,15 +359,11 @@ function validateStateInvariants(
     ...unitsRes.errors,
     ...propsRes.errors,
     ...fundsRes.errors,
-    ...coRes.errors,
-    ...tierRes.errors,
   ];
   if (
     errors.length > 0 ||
     !mapRes.map ||
     !fundsRes.value ||
-    !coRes.value ||
-    !tierRes.value ||
     !isTurnPhase(rawState.phase) ||
     !isPlayerId(rawState.activePlayerId) ||
     typeof rawState.weather !== 'string'
@@ -419,8 +392,6 @@ function validateStateInvariants(
     units: unitsRes.units,
     properties: propsRes.properties,
     funds: fundsRes.value,
-    coEnergy: coRes.value,
-    activeCoTier: tierRes.value,
     winState: parseWinState(rawState.winState),
     traceSequence: Math.max(0, Math.trunc(Number(rawState.traceSequence))),
     nextUnitSeq: Math.max(1, Math.trunc(Number(rawState.nextUnitSeq))),
@@ -509,10 +480,6 @@ const COMMAND_PARSERS: Readonly<
       : null,
   SET_WEATHER: (r) =>
     typeof r.weather === 'string' ? { type: 'SET_WEATHER', weather: r.weather } : null,
-  ACTIVATE_CO_POWER: (r) =>
-    isPlayerId(r.playerId) && (r.tier === 'power' || r.tier === 'super')
-      ? { type: 'ACTIVATE_CO_POWER', playerId: r.playerId, tier: r.tier }
-      : null,
   SURRENDER: (r) => (isPlayerId(r.playerId) ? { type: 'SURRENDER', playerId: r.playerId } : null),
 };
 

@@ -1,5 +1,7 @@
 import type {
+  BattleAiSpeed,
   BattleMatchOptions,
+  BattlePlayerController,
   BattlePlayerId,
   BattleState,
   BattleThemeId,
@@ -70,6 +72,20 @@ export type GameAction =
   | { readonly type: 'BATTLE_CLOSE_PRODUCTION' }
   | { readonly type: 'BATTLE_CANCEL' }
   | { readonly type: 'BATTLE_END_TURN' }
+  | { readonly type: 'BATTLE_STEP_AI' }
+  | { readonly type: 'BATTLE_SKIP_AI_TURN' }
+  | { readonly type: 'BATTLE_SET_AI_SPEED'; readonly payload: { readonly speed: BattleAiSpeed } }
+  | {
+      readonly type: 'BATTLE_SET_CONTROLLER';
+      readonly payload: {
+        readonly playerId: BattlePlayerId;
+        readonly controller: BattlePlayerController;
+      };
+    }
+  | {
+      readonly type: 'BATTLE_SET_HIGHLIGHTS';
+      readonly payload: { readonly unitIds: readonly string[] };
+    }
   | { readonly type: 'BATTLE_DISMISS_PRIVACY' }
   | { readonly type: 'BATTLE_SET_WEATHER'; readonly payload: { readonly weather: string } }
   | { readonly type: 'BATTLE_SURRENDER' }
@@ -79,10 +95,6 @@ export type GameAction =
       readonly payload: { readonly options: Partial<BattleMatchOptions> };
     }
   | { readonly type: 'BATTLE_RESET' }
-  | {
-      readonly type: 'BATTLE_DEBUG_FIRED_UP';
-      readonly payload: { readonly playerId: BattlePlayerId; readonly active: boolean };
-    }
   | {
       readonly type: 'BATTLE_DEBUG_SET_HP';
       readonly payload: { readonly unitId: string; readonly hp: number };

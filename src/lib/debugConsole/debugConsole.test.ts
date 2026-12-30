@@ -59,7 +59,15 @@ describe('debugConsole parser and registry', () => {
 
     // Tactical battle debug commands
     expect(registry.execute('phase battle', ctx).ok).toBe(true);
-    expect(registry.execute('firedup crimson on', ctx).ok).toBe(true);
+    expect(registry.execute('ai', ctx).ok).toBe(true);
+    expect(registry.execute('ai step', ctx).ok).toBe(true);
+    expect(registry.execute('ai skip', ctx).ok).toBe(true);
+    expect(registry.execute('ai speed fast', ctx).ok).toBe(true);
+    expect(registry.execute('ai set p2 blitz commander', ctx).ok).toBe(true);
+    expect(registry.execute('ai set p2 human', ctx).ok).toBe(true);
+    expect(registry.execute('ai set bad human', ctx).ok).toBe(false);
+    expect(registry.execute('highlight p1-tank-1', ctx).ok).toBe(true);
+    expect(registry.execute('highlight clear', ctx).ok).toBe(true);
     expect(registry.execute('hp p1-tank-1 3', ctx).ok).toBe(true);
     expect(registry.execute('spawn stealth_multirole yellow 4 4', ctx).ok).toBe(true);
     expect(registry.execute('spawn invalid yellow 4 4', ctx).ok).toBe(false);

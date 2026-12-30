@@ -5,9 +5,12 @@ import { ModalSheet } from '@/components/elements/ModalSheet';
 import type {
   BattleMapId,
   BattleMatchOptions,
+  BattlePlayerController,
+  BattlePlayerId,
   BattleState,
   BattleThemeId,
 } from '@/engine/battle.types';
+import { encodeControllerPreset } from '@/game/tacticsAdapter';
 import type { BattleDerivedView } from '@/hooks/useBattleDerived';
 
 export interface MatchSetupSheetProps {
@@ -35,6 +38,40 @@ function toThemeId(raw: string, fallback: BattleThemeId): BattleThemeId {
   return fallback;
 }
 
+function ControllerGrid({
+  playerCount,
+  controllers,
+  derived,
+  onChangeController,
+}: {
+  readonly playerCount: number;
+  readonly controllers: Readonly<Record<BattlePlayerId, BattlePlayerController>>;
+  readonly derived: BattleDerivedView;
+  readonly onChangeController: (playerId: BattlePlayerId, presetValue: string) => void;
+}) {
+  const activeSlots = derived.playerSlots.slice(0, playerCount);
+  const presetOptions = derived.controllerPresets.map((p) => ({ value: p.value, label: p.label }));
+
+  return (
+    <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
+      <p className="text-label font-semibold text-muted-foreground">Faction Controllers</p>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {activeSlots.map((slot) => (
+          <div key={slot.playerId} className="space-y-1">
+            <p className="text-label font-medium text-foreground">{slot.label}</p>
+            <InputControls.SelectField
+              ariaLabel={`${slot.label} controller`}
+              value={encodeControllerPreset(controllers[slot.playerId])}
+              onChange={(val) => onChangeController(slot.playerId, val)}
+              options={presetOptions}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function MatchSetupSheet({
   open,
   battle,
@@ -51,8 +88,18 @@ export function MatchSetupSheet({
   const [turnLimitRaw, setTurnLimitRaw] = useState<string>(
     battle.tactical.maxTurns ? String(battle.tactical.maxTurns) : 'none'
   );
+  const [controllers, setControllers] = useState<
+    Readonly<Record<BattlePlayerId, BattlePlayerController>>
+  >(battle.controllers);
 
   const selectedMap = derived.mapSummaries.find((m) => m.id === mapId);
+  const playerCount = selectedMap?.playerCount ?? 2;
+
+  const handleChangeController = (playerId: BattlePlayerId, presetValue: string): void => {
+    const match = derived.controllerPresets.find((p) => p.value === presetValue);
+    if (!match) return;
+    setControllers((prev) => ({ ...prev, [playerId]: match.controller }));
+  };
 
   const handleLaunch = (): void => {
     const parsedLimit = turnLimitRaw === 'none' ? null : Number(turnLimitRaw);
@@ -65,6 +112,7 @@ export function MatchSetupSheet({
       luckEnabled: !chessMode,
       maxTurns: parsedLimit !== null && Number.isFinite(parsedLimit) ? parsedLimit : null,
       propertyWinTarget: null,
+      controllers,
     });
     onClose();
   };
@@ -76,9 +124,12 @@ export function MatchSetupSheet({
         if (!next) onClose();
       }}
       title="New Tactical Match"
-      description="Configure map, display theme, weather, Fog of War, and combat rules."
+      description="Configure map, AI strategies, display theme, weather, Fog of War, and combat rules."
     >
-      <div className="flex flex-col gap-3" data-testid="match-setup-sheet">
+      <div
+        className="flex max-h-[70dvh] flex-col gap-3 overflow-y-auto pr-1"
+        data-testid="match-setup-sheet"
+      >
         <div className="space-y-1">
           <p className="text-label font-semibold text-muted-foreground">Skirmish Map</p>
           <InputControls.SelectField
@@ -94,6 +145,13 @@ export function MatchSetupSheet({
             <p className="text-label text-muted-foreground">{selectedMap.description}</p>
           ) : null}
         </div>
+
+        <ControllerGrid
+          playerCount={playerCount}
+          controllers={controllers}
+          derived={derived}
+          onChangeController={handleChangeController}
+        />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">

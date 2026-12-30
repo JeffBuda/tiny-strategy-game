@@ -81,8 +81,6 @@ export function createTacticalState(
       p3: input.startingFunds?.p3 ?? baseFunds,
       p4: input.startingFunds?.p4 ?? baseFunds,
     },
-    coEnergy: { p1: 0, p2: 0, p3: 0, p4: 0 },
-    activeCoTier: { p1: 'none', p2: 'none', p3: 'none', p4: 'none' },
     winState: { isGameOver: false, winner: null },
     traceSequence: 0,
     nextUnitSeq: Object.keys(input.units ?? {}).length + 1,

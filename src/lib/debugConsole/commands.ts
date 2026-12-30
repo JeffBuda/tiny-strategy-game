@@ -1,3 +1,4 @@
+import { isAiDifficultyId, isAiStrategyId } from '@/engine/ai/index';
 import type { BattlePlayerId } from '@/engine/battle.types';
 import { COMMANDS, isCommandType } from '@/engine/commands';
 import type { GameAction, GamePhase } from '@/engine/gameStateMachine.types';
@@ -49,6 +50,8 @@ function parsePayload(
 
 const SIMPLE_BATTLE_ACTIONS: Readonly<Record<string, GameAction | undefined>> = {
   BATTLE_END_TURN: { type: 'BATTLE_END_TURN' },
+  BATTLE_STEP_AI: { type: 'BATTLE_STEP_AI' },
+  BATTLE_SKIP_AI_TURN: { type: 'BATTLE_SKIP_AI_TURN' },
   BATTLE_WAIT: { type: 'BATTLE_WAIT' },
   BATTLE_CAPTURE: { type: 'BATTLE_CAPTURE' },
   BATTLE_TOGGLE_SUBMERGE: { type: 'BATTLE_TOGGLE_SUBMERGE' },
@@ -114,21 +117,78 @@ function parseDispatchAction(rawType: string, rawPayload: string | undefined): G
   return buildActionForType(type, parsed.value);
 }
 
+function runAiDebugCommand(
+  args: readonly string[],
+  ctx: Parameters<DebugCommandDef['run']>[1]
+): DebugCommandResult {
+  const sub = (args[0] ?? 'status').toLowerCase();
+  if (sub === 'step') {
+    ctx.dispatch({ type: 'BATTLE_STEP_AI' });
+    return { ok: true, output: 'Stepped AI FSM by 1 command.' };
+  }
+  if (sub === 'skip') {
+    ctx.dispatch({ type: 'BATTLE_SKIP_AI_TURN' });
+    return { ok: true, output: 'Resolved active AI turn.' };
+  }
+  if (sub === 'speed') {
+    const speed = args[1]?.toLowerCase() === 'fast' ? 'fast' : 'normal';
+    ctx.dispatch({ type: 'BATTLE_SET_AI_SPEED', payload: { speed } });
+    return { ok: true, output: `AI speed set to ${speed}.` };
+  }
+  if (sub === 'set') {
+    const playerId = lookup(VALID_PLAYERS, (args[1] ?? '').toLowerCase());
+    const mode = (args[2] ?? '').toLowerCase();
+    if (!playerId)
+      return {
+        ok: false,
+        output:
+          'Usage: ai set <p1..p4> <human|balanced|blitz|fortress> [recruit|tactical|commander]',
+      };
+    if (mode === 'human') {
+      ctx.dispatch({
+        type: 'BATTLE_SET_CONTROLLER',
+        payload: { playerId, controller: { kind: 'human' } },
+      });
+      return { ok: true, output: `Set ${playerId} to Human.` };
+    }
+    const strategy = isAiStrategyId(mode) ? mode : 'balanced';
+    const rawDiff = (args[3] ?? 'tactical').toLowerCase();
+    const difficulty = isAiDifficultyId(rawDiff) ? rawDiff : 'tactical';
+    ctx.dispatch({
+      type: 'BATTLE_SET_CONTROLLER',
+      payload: { playerId, controller: { kind: 'ai', strategy, difficulty } },
+    });
+    return { ok: true, output: `Set ${playerId} to AI (${strategy} / ${difficulty}).` };
+  }
+  const active = ctx.state.battle.tactical.activePlayerId;
+  const ctrl = ctx.state.battle.controllers[active];
+  const mem = ctx.state.battle.aiMemories[active];
+  const rememberedCount = Object.keys(mem.lastSeenEnemies).length;
+  return {
+    ok: true,
+    output: `Active ${active}: ${ctrl.kind === 'human' ? 'human' : `${ctrl.strategy}/${ctrl.difficulty}`} | FSM phase=${ctx.state.battle.aiFsm.phase} | rememberedEnemies=${rememberedCount}`,
+  };
+}
+
 function createTacticalDebugCommands(): readonly DebugCommandDef[] {
   return [
     {
-      name: 'firedup',
-      usage: 'firedup [player|faction] [on|off]',
-      description: 'Toggle Fired Up CO sheen & sparks for a faction.',
+      name: 'ai',
+      usage: 'ai [status|step|skip|speed|set]',
+      description: 'Inspect or control the standalone AI FSMs and per-faction controllers.',
+      run: runAiDebugCommand,
+    },
+    {
+      name: 'highlight',
+      usage: 'highlight [unitId...|clear]',
+      description: 'Toggle golden objective highlight FX on one or more unit IDs.',
       run: (args, ctx) => {
-        const activePlayer = ctx.state.battle.tactical.activePlayerId;
-        const rawPlayer = (args[0] ?? activePlayer).toLowerCase();
-        const playerId = lookup(VALID_PLAYERS, rawPlayer) ?? activePlayer;
-        const flagArg = args[1]?.toLowerCase();
-        const currentlyOn = ctx.state.battle.tactical.activeCoTier[playerId] !== 'none';
-        const active = flagArg === 'off' ? false : flagArg === 'on' ? true : !currentlyOn;
-        ctx.dispatch({ type: 'BATTLE_DEBUG_FIRED_UP', payload: { playerId, active } });
-        return { ok: true, output: `Fired Up ${active ? 'enabled' : 'disabled'} for ${playerId}.` };
+        if (args.length === 0 || args[0]?.toLowerCase() === 'clear') {
+          ctx.dispatch({ type: 'BATTLE_SET_HIGHLIGHTS', payload: { unitIds: [] } });
+          return { ok: true, output: 'Cleared unit highlights.' };
+        }
+        ctx.dispatch({ type: 'BATTLE_SET_HIGHLIGHTS', payload: { unitIds: args } });
+        return { ok: true, output: `Highlighted: ${args.join(', ')}` };
       },
     },
     {

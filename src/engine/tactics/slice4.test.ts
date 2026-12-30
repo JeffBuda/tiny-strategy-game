@@ -826,12 +826,6 @@ describe('Slice 4: Lossless state serialization & portable match replay bundles'
     ).toBe(false);
     expect(
       deserializeGameState(
-        forge({ ...baseObj, activeCoTier: { p1: 'ultra', p2: 'none', p3: 'none', p4: 'none' } }),
-        CONFIG
-      ).ok
-    ).toBe(false);
-    expect(
-      deserializeGameState(
         forge({ ...baseObj, turn: 0, phase: 'BAD', weather: 'blizzard', playerOrder: ['p1'] }),
         CONFIG
       ).ok

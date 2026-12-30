@@ -242,8 +242,8 @@ function renderTacticalOverlayLayer(
   }
 }
 
-/** Layer 4 helper: Fired Up sheen sweep & rising golden sparks. */
-function renderFiredUpFx(
+/** Layer 4 helper: Tutorial / objective focus sheen sweep & rising golden sparks. */
+function renderObjectiveHighlightFx(
   ctx: CanvasRenderingContext2D,
   unit: BattleUnit,
   dx: number,
@@ -253,9 +253,10 @@ function renderFiredUpFx(
   nowMs: number
 ): void {
   const phaseMs =
-    (nowMs + (unit.position.x * 137 + unit.position.y * 251)) % STATE_VISUALS.firedUpSheenPeriodMs;
-  if (phaseMs < STATE_VISUALS.firedUpSheenDurationMs) {
-    const t = phaseMs / STATE_VISUALS.firedUpSheenDurationMs;
+    (nowMs + (unit.position.x * 137 + unit.position.y * 251)) %
+    STATE_VISUALS.highlightSheenPeriodMs;
+  if (phaseMs < STATE_VISUALS.highlightSheenDurationMs) {
+    const t = phaseMs / STATE_VISUALS.highlightSheenDurationMs;
     const bandX = dx + Math.round((t * 1.4 - 0.2) * tilePx);
     ctx.save();
     ctx.beginPath();
@@ -276,7 +277,7 @@ function renderFiredUpFx(
     const cycle = ((nowMs + i * 380 + unit.position.x * 91) % 1100) / 1100;
     const sx = dx + Math.round((6 + ((i * 11 + unit.position.y * 5) % 20)) * scale);
     const sy = dy + Math.round((27 - cycle * 24) * scale);
-    ctx.fillStyle = STATE_VISUALS.firedUpSparkColors[i % 3] ?? '#FFF05A';
+    ctx.fillStyle = STATE_VISUALS.highlightSparkColors[i % 3] ?? '#FFF05A';
     ctx.fillRect(sx, sy, 2 * scale, 2 * scale);
   }
 }
@@ -363,12 +364,12 @@ function renderUnitStatusLayer(
   tilePx: number,
   scale: ZoomScale,
   nowMs: number,
-  firedUp: boolean
+  highlighted: boolean
 ): void {
   const visualHp = toVisualHp(unit.hp, getTacticalConfig());
 
-  if (firedUp) {
-    renderFiredUpFx(ctx, unit, dx, dy, tilePx, scale, nowMs);
+  if (highlighted) {
+    renderObjectiveHighlightFx(ctx, unit, dx, dy, tilePx, scale, nowMs);
   }
 
   if (visualHp <= STATE_VISUALS.lowHpThreshold) {
@@ -505,8 +506,8 @@ function renderUnitsLayer(
 
     drawAtlasFrame(ctx, atlas, source, frameKey, dx, dy, tilePx, mirror);
 
-    const firedUp = battle.tactical.activeCoTier[unit.owner] !== 'none';
-    renderUnitStatusLayer(ctx, battle, unit, atlas, dx, dy, tilePx, scale, nowMs, firedUp);
+    const highlighted = battle.highlightedUnitIds.includes(unit.id);
+    renderUnitStatusLayer(ctx, battle, unit, atlas, dx, dy, tilePx, scale, nowMs, highlighted);
   }
 }
 
