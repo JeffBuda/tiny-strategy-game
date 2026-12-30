@@ -8,6 +8,7 @@ import type {
   TacticalUnit,
   UnitTypeId,
 } from './types';
+import { manhattanDistance } from './visibility';
 
 function makeEvent(
   seq: number,
@@ -150,6 +151,53 @@ function shouldDestroyOnZeroFuel(
   return false;
 }
 
+/**
+ * Pure helper shared by `TURN_START` auto-supply and manual `SUPPLY_ADJACENT`.
+ * Refills fuel & ammo of all orthogonally adjacent friendly units matching `resupplyDomains`.
+ */
+export function resupplyAdjacentUnits(
+  units: Readonly<Record<string, TacticalUnit | undefined>>,
+  supplier: TacticalUnit,
+  config: TacticalGameConfig
+): {
+  readonly units: Readonly<Record<string, TacticalUnit | undefined>>;
+  readonly suppliedIds: readonly string[];
+} {
+  const supplierSpec = config.units[supplier.type];
+  if (!supplierSpec?.canSupply || supplierSpec.resupplyDomains.length === 0) {
+    return { units, suppliedIds: [] };
+  }
+  const candidateIds = Object.keys(units).toSorted((a, b) => a.localeCompare(b));
+  return candidateIds.reduce<{
+    readonly units: Readonly<Record<string, TacticalUnit | undefined>>;
+    readonly suppliedIds: readonly string[];
+  }>(
+    (acc, id) => {
+      const target = acc.units[id];
+      if (!target || target.id === supplier.id || target.isLoaded) return acc;
+      if (target.owner !== supplier.owner) return acc;
+      if (manhattanDistance(supplier.position, target.position) !== 1) return acc;
+      const targetSpec = config.units[target.type];
+      if (!targetSpec || !supplierSpec.resupplyDomains.includes(targetSpec.domain)) return acc;
+
+      const needsFuel = target.fuel < targetSpec.maxFuel;
+      const needsAmmo = targetSpec.maxAmmo > 0 && target.ammo < targetSpec.maxAmmo;
+      if (!needsFuel && !needsAmmo) return acc;
+
+      const refilled: TacticalUnit = {
+        ...target,
+        fuel: targetSpec.maxFuel,
+        ammo: targetSpec.maxAmmo > 0 ? targetSpec.maxAmmo : target.ammo,
+      };
+      return {
+        units: { ...acc.units, [id]: refilled },
+        suppliedIds: [...acc.suppliedIds, id],
+      };
+    },
+    { units, suppliedIds: [] }
+  );
+}
+
 export function resolveTurnStartEconomy(
   state: TacticalGameState,
   playerId: PlayerId,
@@ -164,6 +212,8 @@ export function resolveTurnStartEconomy(
     totalFunds: fundsAfterIncome,
   });
 
+  const fuelMult = config.weather[state.weather]?.fuelBurnMultiplier ?? 1;
+
   // Pass 1: Fuel upkeep & 0-fuel crashes/sinkings (including nested cargo of destroyed transports)
   const upkeep = Object.values(state.units).reduce<{
     readonly updated: Readonly<Record<string, TacticalUnit | undefined>>;
@@ -177,11 +227,12 @@ export function resolveTurnStartEconomy(
       const spec = config.units[unit.type];
       if (!spec) return { ...acc, updated: { ...acc.updated, [unit.id]: unit } };
       // Loaded cargo does not burn independent fuel while stowed inside a carrier
-      const burn = unit.isLoaded
+      const baseBurn = unit.isLoaded
         ? 0
         : unit.isSubmerged || unit.isStealthed
           ? Math.max(spec.dailyFuelBurn, spec.stealthFuelBurn)
           : spec.dailyFuelBurn;
+      const burn = baseBurn > 0 ? Math.max(1, Math.round(baseBurn * fuelMult)) : 0;
       const nextFuel = Math.max(0, unit.fuel - burn);
       const nextUnit: TacticalUnit = { ...unit, fuel: nextFuel, hasActed: false };
       if (
@@ -258,23 +309,57 @@ export function resolveTurnStartEconomy(
     { units: survivingUnits, funds: fundsAfterIncome, repairedIds: [] }
   );
 
+  // Pass 3: Automatic start-of-turn adjacent resupply from friendly supply units
+  const autoSupplyPass = sortedIds.reduce<{
+    readonly units: Readonly<Record<string, TacticalUnit | undefined>>;
+    readonly supplyRecords: readonly {
+      readonly supplierId: string;
+      readonly suppliedIds: readonly string[];
+    }[];
+  }>(
+    (acc, id) => {
+      const supplier = acc.units[id];
+      if (supplier?.owner !== playerId || supplier.isLoaded) return acc;
+      const res = resupplyAdjacentUnits(acc.units, supplier, config);
+      if (res.suppliedIds.length === 0) return acc;
+      return {
+        units: res.units,
+        supplyRecords: [...acc.supplyRecords, { supplierId: id, suppliedIds: res.suppliedIds }],
+      };
+    },
+    { units: repairPass.units, supplyRecords: [] }
+  );
+
   const destroyEvents = [...destroyedSet]
     .toSorted((a, b) => a.localeCompare(b))
     .map((unitId, idx) =>
       makeEvent(seq, 2 + idx, 'UNIT_DESTROYED', { unitId, reason: 'out_of_fuel' })
     );
 
-  const upkeepEvent = makeEvent(seq, 2 + destroyEvents.length, 'UPKEEP_RESOLVED', {
-    playerId,
-    destroyedCount: destroyedSet.size,
-    repairedUnitIds: repairPass.repairedIds,
-    remainingFunds: repairPass.funds,
-  });
+  const supplyEvents = autoSupplyPass.supplyRecords.map((rec, idx) =>
+    makeEvent(seq, 2 + destroyEvents.length + idx, 'UNITS_SUPPLIED', {
+      supplierId: rec.supplierId,
+      suppliedUnitIds: rec.suppliedIds,
+      source: 'auto',
+    })
+  );
+
+  const upkeepEvent = makeEvent(
+    seq,
+    2 + destroyEvents.length + supplyEvents.length,
+    'UPKEEP_RESOLVED',
+    {
+      playerId,
+      destroyedCount: destroyedSet.size,
+      repairedUnitIds: repairPass.repairedIds,
+      remainingFunds: repairPass.funds,
+    }
+  );
 
   return {
-    units: repairPass.units,
+    units: autoSupplyPass.units,
     funds: { ...state.funds, [playerId]: repairPass.funds },
-    events: [incomeEvent, ...destroyEvents, upkeepEvent],
+    events: [incomeEvent, ...destroyEvents, ...supplyEvents, upkeepEvent],
   };
 }
 

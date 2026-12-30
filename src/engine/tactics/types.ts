@@ -9,6 +9,8 @@ export type UnitTypeId = string;
 export type TerrainTypeId = string;
 export type MoveType = string;
 export type TransportClass = string;
+export type WeatherId = string;
+export type FuelCostMode = 'terrainCost' | 'perTile';
 export type DomainKind = 'ground' | 'air' | 'sea';
 export type TurnPhase = 'TURN_START' | 'ORDERS' | 'RESOLVING' | 'GAME_OVER';
 
@@ -52,6 +54,10 @@ export interface TacticalRulesConfig {
   readonly defaultPropertyIncome: number;
   readonly startingFunds: number;
   readonly maxCarryNestingDepth: number;
+  readonly fuelCostMode: FuelCostMode;
+  readonly unloadedUnitCanAct: boolean;
+  readonly airPassesOverSurfaceEnemies: boolean;
+  readonly minVision: number;
   readonly outOfFuelDestroyDomains: readonly DomainKind[];
   readonly outOfFuelDestroyWhenSubmerged: boolean;
   readonly outOfFuelDestroyWhenStealthed: boolean;
@@ -77,8 +83,22 @@ export interface UnitArchetypeConfig {
   readonly canSupply: boolean;
   readonly canSubmerge: boolean;
   readonly canStealth: boolean;
+  readonly canMoveAndFire: boolean;
+  readonly resupplyDomains: readonly DomainKind[];
   readonly carryCapacity: number;
   readonly canCarry: readonly TransportClass[];
+  readonly unloadTerrainAllowlist: readonly TerrainTypeId[] | null;
+}
+
+export interface WeatherArchetypeConfig {
+  readonly id: WeatherId;
+  readonly label: string;
+  readonly visionModifier: number;
+  readonly fuelBurnMultiplier: number;
+  readonly moveCostMultipliers: Readonly<Record<MoveType, number | undefined>>;
+  readonly terrainMoveOverrides: Readonly<
+    Record<TerrainTypeId, Readonly<Record<MoveType, number | undefined>> | undefined>
+  >;
 }
 
 export interface TerrainArchetypeConfig {
@@ -137,6 +157,9 @@ export interface TacticalGameConfig {
     Record<UnitTypeId, Readonly<Record<UnitTypeId, number | undefined>> | undefined>
   >;
   readonly factions: readonly FactionConfig[];
+  readonly defaultWeather: WeatherId;
+  readonly weather: Readonly<Record<WeatherId, WeatherArchetypeConfig | undefined>>;
+  readonly weatherIds: readonly WeatherId[];
   readonly configHash: string;
 }
 
@@ -175,12 +198,24 @@ export interface WinState {
   readonly winner: PlayerId | null;
 }
 
+export interface PendingUnitAction {
+  readonly unitId: string;
+  readonly from: Coordinates;
+  readonly path: readonly Coordinates[];
+  readonly fuelSpent: number;
+  readonly moved: boolean;
+  readonly canUndo: boolean;
+}
+
 export interface TacticalGameState {
   readonly turn: number;
   readonly playerOrder: readonly PlayerId[];
   readonly eliminatedPlayers: readonly PlayerId[];
   readonly activePlayerId: PlayerId;
   readonly phase: TurnPhase;
+  readonly fogOfWar: boolean;
+  readonly weather: WeatherId;
+  readonly pendingAction: PendingUnitAction | null;
   readonly rngState: PRNGState;
   readonly configHash: string;
   readonly map: TacticalMap;
@@ -206,6 +241,7 @@ export type TacticalCommand =
       readonly unitId: string;
       readonly path: readonly Coordinates[];
     }
+  | { readonly type: 'UNDO_MOVE' }
   | { readonly type: 'WAIT_UNIT'; readonly unitId: string }
   | {
       readonly type: 'ATTACK_UNIT';
@@ -222,6 +258,7 @@ export type TacticalCommand =
       readonly type: 'LOAD_UNIT';
       readonly cargoUnitId: string;
       readonly transportId: string;
+      readonly path?: readonly Coordinates[];
     }
   | {
       readonly type: 'UNLOAD_UNIT';
@@ -233,9 +270,13 @@ export type TacticalCommand =
       readonly type: 'JOIN_UNITS';
       readonly sourceUnitId: string;
       readonly targetUnitId: string;
+      readonly path?: readonly Coordinates[];
     }
   | { readonly type: 'SUBMERGE_UNIT'; readonly unitId: string }
   | { readonly type: 'SURFACE_UNIT'; readonly unitId: string }
+  | { readonly type: 'ENABLE_STEALTH'; readonly unitId: string }
+  | { readonly type: 'DISABLE_STEALTH'; readonly unitId: string }
+  | { readonly type: 'SET_WEATHER'; readonly weather: WeatherId }
   | {
       readonly type: 'FIRE_SILO';
       readonly unitId: string;

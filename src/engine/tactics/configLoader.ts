@@ -3,15 +3,18 @@ import factionsData from '../../../config/factions.json';
 import rulesData from '../../../config/rules.json';
 import terrainData from '../../../config/terrain.json';
 import unitsData from '../../../config/units.json';
+import weatherData from '../../../config/weather.json';
 import { canonicalJson, sha256Hex } from './sha256';
 import type {
   DomainKind,
   FactionConfig,
+  FuelCostMode,
   PlayerId,
   TacticalGameConfig,
   TacticalRulesConfig,
   TerrainArchetypeConfig,
   UnitArchetypeConfig,
+  WeatherArchetypeConfig,
 } from './types';
 
 export interface RawGameConfigInput {
@@ -20,6 +23,7 @@ export interface RawGameConfigInput {
   readonly terrain: unknown;
   readonly damageMatrix: unknown;
   readonly factions: unknown;
+  readonly weather?: unknown;
 }
 
 export type ConfigValidationResult =
@@ -56,6 +60,33 @@ function deepFreeze<T>(value: T): T {
     deepFreeze(prop);
   }
   return value;
+}
+
+function buildCoEnergyRules(
+  co: Readonly<Record<string, unknown>>
+): TacticalRulesConfig['coEnergy'] {
+  return {
+    powerThreshold: Number(co.powerThreshold),
+    superThreshold: Number(co.superThreshold),
+    damageDealtMultiplier: isNonNegNum(co.damageDealtMultiplier) ? co.damageDealtMultiplier : 0.5,
+    damageTakenMultiplier: isNonNegNum(co.damageTakenMultiplier) ? co.damageTakenMultiplier : 1,
+    powerAttackMultiplier: isPosNum(co.powerAttackMultiplier) ? co.powerAttackMultiplier : 1.15,
+    powerDefenseMultiplier: isPosNum(co.powerDefenseMultiplier) ? co.powerDefenseMultiplier : 1.1,
+    superAttackMultiplier: isPosNum(co.superAttackMultiplier) ? co.superAttackMultiplier : 1.3,
+    superDefenseMultiplier: isPosNum(co.superDefenseMultiplier) ? co.superDefenseMultiplier : 1.2,
+  };
+}
+
+function buildCombatRules(cb: Readonly<Record<string, unknown>>): TacticalRulesConfig['combat'] {
+  return {
+    luckMin: Number(cb.luckMin),
+    luckMax: Number(cb.luckMax),
+    terrainDefensePerStar: isNonNegNum(cb.terrainDefensePerStar) ? cb.terrainDefensePerStar : 10,
+    minDefenseMultiplier: isPosNum(cb.minDefenseMultiplier) ? cb.minDefenseMultiplier : 0.25,
+    maxDefenseMultiplier: isPosNum(cb.maxDefenseMultiplier) ? cb.maxDefenseMultiplier : 1.1,
+    siloDamageHp: isNonNegNum(cb.siloDamageHp) ? cb.siloDamageHp : 30,
+    siloRadius: isNonNegNum(cb.siloRadius) ? cb.siloRadius : 2,
+  };
 }
 
 function validateRules(raw: unknown): {
@@ -96,6 +127,7 @@ function validateRules(raw: unknown): {
   const errors = checks.filter(([, ok]) => !ok).map(([msg]) => `rules.json invalid: ${msg}`);
   if (errors.length > 0) return { value: null, errors };
 
+  const fuelMode: FuelCostMode = raw.fuelCostMode === 'perTile' ? 'perTile' : 'terrainCost';
   const rules: TacticalRulesConfig = {
     schemaVersion: isPosNum(raw.schemaVersion) ? raw.schemaVersion : 1,
     hpMax: Number(raw.hpMax),
@@ -105,28 +137,17 @@ function validateRules(raw: unknown): {
     defaultPropertyIncome: Number(raw.defaultPropertyIncome),
     startingFunds: Number(raw.startingFunds),
     maxCarryNestingDepth: Math.trunc(Number(raw.maxCarryNestingDepth)),
+    fuelCostMode: fuelMode,
+    unloadedUnitCanAct:
+      typeof raw.unloadedUnitCanAct === 'boolean' ? raw.unloadedUnitCanAct : false,
+    airPassesOverSurfaceEnemies:
+      typeof raw.airPassesOverSurfaceEnemies === 'boolean' ? raw.airPassesOverSurfaceEnemies : true,
+    minVision: isPosNum(raw.minVision) ? Math.trunc(raw.minVision) : 1,
     outOfFuelDestroyDomains: oDomains,
     outOfFuelDestroyWhenSubmerged: Boolean(raw.outOfFuelDestroyWhenSubmerged),
     outOfFuelDestroyWhenStealthed: Boolean(raw.outOfFuelDestroyWhenStealthed),
-    coEnergy: {
-      powerThreshold: Number(co.powerThreshold),
-      superThreshold: Number(co.superThreshold),
-      damageDealtMultiplier: isNonNegNum(co.damageDealtMultiplier) ? co.damageDealtMultiplier : 0.5,
-      damageTakenMultiplier: isNonNegNum(co.damageTakenMultiplier) ? co.damageTakenMultiplier : 1,
-      powerAttackMultiplier: isPosNum(co.powerAttackMultiplier) ? co.powerAttackMultiplier : 1.15,
-      powerDefenseMultiplier: isPosNum(co.powerDefenseMultiplier) ? co.powerDefenseMultiplier : 1.1,
-      superAttackMultiplier: isPosNum(co.superAttackMultiplier) ? co.superAttackMultiplier : 1.3,
-      superDefenseMultiplier: isPosNum(co.superDefenseMultiplier) ? co.superDefenseMultiplier : 1.2,
-    },
-    combat: {
-      luckMin: Number(cb.luckMin),
-      luckMax: Number(cb.luckMax),
-      terrainDefensePerStar: isNonNegNum(cb.terrainDefensePerStar) ? cb.terrainDefensePerStar : 10,
-      minDefenseMultiplier: isPosNum(cb.minDefenseMultiplier) ? cb.minDefenseMultiplier : 0.25,
-      maxDefenseMultiplier: isPosNum(cb.maxDefenseMultiplier) ? cb.maxDefenseMultiplier : 1.1,
-      siloDamageHp: isNonNegNum(cb.siloDamageHp) ? cb.siloDamageHp : 30,
-      siloRadius: isNonNegNum(cb.siloRadius) ? cb.siloRadius : 2,
-    },
+    coEnergy: buildCoEnergyRules(co),
+    combat: buildCombatRules(cb),
   };
   return { value: rules, errors: [] };
 }
@@ -148,11 +169,27 @@ function parseOptionalNonNeg(value: unknown, fallback: number): number {
   return isNonNegNum(value) ? value : fallback;
 }
 
-function parseUnitEntry(
-  entry: unknown,
-  index: number
-): { readonly unit: UnitArchetypeConfig | null; readonly errors: readonly string[] } {
-  if (!isObj(entry)) return { unit: null, errors: [`units[${index}] must be an object`] };
+function parseStringArrayOrNull(value: unknown): {
+  readonly ok: boolean;
+  readonly value: readonly string[] | null;
+} {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+    return { ok: true, value };
+  }
+  return { ok: false, value: null };
+}
+
+function parseOptionalDomains(value: unknown): readonly DomainKind[] {
+  return Array.isArray(value) ? value.filter(isDomain) : [];
+}
+
+function parseUnitIdentity(entry: Readonly<Record<string, unknown>>): {
+  readonly id: string;
+  readonly domain: DomainKind;
+  readonly moveType: string;
+  readonly transportClass: string;
+} | null {
   const id = typeof entry.id === 'string' && entry.id.trim().length > 0 ? entry.id.trim() : null;
   if (
     !id ||
@@ -160,6 +197,23 @@ function parseUnitEntry(
     typeof entry.moveType !== 'string' ||
     typeof entry.transportClass !== 'string'
   ) {
+    return null;
+  }
+  return {
+    id,
+    domain: entry.domain,
+    moveType: entry.moveType,
+    transportClass: entry.transportClass,
+  };
+}
+
+function parseUnitEntry(
+  entry: unknown,
+  index: number
+): { readonly unit: UnitArchetypeConfig | null; readonly errors: readonly string[] } {
+  if (!isObj(entry)) return { unit: null, errors: [`units[${index}] must be an object`] };
+  const identity = parseUnitIdentity(entry);
+  if (!identity) {
     return { unit: null, errors: [`units[${index}] invalid id/domain/moveType/transportClass`] };
   }
   const rangeRes = parseUnitRange(entry.range);
@@ -167,21 +221,21 @@ function parseUnitEntry(
     Array.isArray(entry.canCarry) && entry.canCarry.every((c) => typeof c === 'string')
       ? entry.canCarry
       : null;
+  const allowRes = parseStringArrayOrNull(entry.unloadTerrainAllowlist);
   if (
     !rangeRes.ok ||
     !canCarry ||
+    !allowRes.ok ||
     !isNonNegNum(entry.move) ||
     !isNonNegNum(entry.cost) ||
     !isNonNegNum(entry.maxFuel)
   ) {
-    return { unit: null, errors: [`units[${id}] invalid stats or range/canCarry`] };
+    return { unit: null, errors: [`units[${identity.id}] invalid stats or range/canCarry`] };
   }
+  const defaultMoveAndFire = rangeRes.range?.[0] === 1;
   return {
     unit: {
-      id,
-      domain: entry.domain,
-      moveType: entry.moveType,
-      transportClass: entry.transportClass,
+      ...identity,
       move: entry.move,
       cost: entry.cost,
       maxFuel: entry.maxFuel,
@@ -196,8 +250,12 @@ function parseUnitEntry(
       canSupply: Boolean(entry.canSupply),
       canSubmerge: Boolean(entry.canSubmerge),
       canStealth: Boolean(entry.canStealth),
+      canMoveAndFire:
+        typeof entry.canMoveAndFire === 'boolean' ? entry.canMoveAndFire : defaultMoveAndFire,
+      resupplyDomains: parseOptionalDomains(entry.resupplyDomains),
       carryCapacity: Math.trunc(parseOptionalNonNeg(entry.carryCapacity, 0)),
       canCarry,
+      unloadTerrainAllowlist: allowRes.value,
     },
     errors: [],
   };
@@ -394,16 +452,92 @@ function validateFactions(raw: unknown): {
   );
 }
 
+function parsePosNumberMap(raw: unknown): Readonly<Record<string, number | undefined>> {
+  if (!isObj(raw)) return {};
+  return Object.entries(raw).reduce<Readonly<Record<string, number | undefined>>>(
+    (acc, [k, v]) => (isPosNum(v) ? { ...acc, [k]: v } : acc),
+    {}
+  );
+}
+
+function parseTerrainMoveOverrides(
+  raw: unknown
+): Readonly<Record<string, Readonly<Record<string, number | undefined>> | undefined>> {
+  if (!isObj(raw)) return {};
+  return Object.entries(raw).reduce<
+    Readonly<Record<string, Readonly<Record<string, number | undefined>> | undefined>>
+  >((acc, [tId, table]) => ({ ...acc, [tId]: parsePosNumberMap(table) }), {});
+}
+
+function validateWeather(raw: unknown): {
+  readonly defaultWeather: string;
+  readonly weather: Readonly<Record<string, WeatherArchetypeConfig | undefined>>;
+  readonly weatherIds: readonly string[];
+  readonly errors: readonly string[];
+} {
+  if (!isObj(raw) || typeof raw.defaultWeather !== 'string' || !isObj(raw.weather)) {
+    return {
+      defaultWeather: '',
+      weather: {},
+      weatherIds: [],
+      errors: ['weather.json must contain defaultWeather and weather map'],
+    };
+  }
+  const parsed = Object.entries(raw.weather).reduce<{
+    readonly weather: Readonly<Record<string, WeatherArchetypeConfig | undefined>>;
+    readonly weatherIds: readonly string[];
+    readonly errors: readonly string[];
+  }>(
+    (acc, [id, entry]) => {
+      if (!isObj(entry) || !isPosNum(entry.fuelBurnMultiplier)) {
+        return {
+          ...acc,
+          errors: [...acc.errors, `weather[${id}] invalid fuelBurnMultiplier`],
+        };
+      }
+      const spec: WeatherArchetypeConfig = {
+        id,
+        label: typeof entry.label === 'string' ? entry.label : id,
+        visionModifier:
+          typeof entry.visionModifier === 'number' && Number.isFinite(entry.visionModifier)
+            ? Math.trunc(entry.visionModifier)
+            : 0,
+        fuelBurnMultiplier: entry.fuelBurnMultiplier,
+        moveCostMultipliers: parsePosNumberMap(entry.moveCostMultipliers),
+        terrainMoveOverrides: parseTerrainMoveOverrides(entry.terrainMoveOverrides),
+      };
+      return {
+        weather: { ...acc.weather, [id]: spec },
+        weatherIds: [...acc.weatherIds, id],
+        errors: acc.errors,
+      };
+    },
+    { weather: {}, weatherIds: [], errors: [] }
+  );
+  const missingDefault =
+    parsed.weather[raw.defaultWeather] === undefined
+      ? [`weather.json defaultWeather "${raw.defaultWeather}" not found in weather map`]
+      : [];
+  return {
+    defaultWeather: raw.defaultWeather,
+    weather: parsed.weather,
+    weatherIds: parsed.weatherIds,
+    errors: [...parsed.errors, ...missingDefault],
+  };
+}
+
 function crossCheckConfig(
   units: Readonly<Record<string, UnitArchetypeConfig | undefined>>,
   unitIds: readonly string[],
   terrain: Readonly<Record<string, TerrainArchetypeConfig | undefined>>,
-  terrainIds: readonly string[]
+  terrainIds: readonly string[],
+  weather: Readonly<Record<string, WeatherArchetypeConfig | undefined>>,
+  weatherIds: readonly string[]
 ): readonly string[] {
   const moveTypes = new Set(
     unitIds.map((id) => units[id]?.moveType).filter((m): m is string => m !== undefined)
   );
-  return terrainIds.reduce<readonly string[]>((errs, tId) => {
+  const terrainErrors = terrainIds.reduce<readonly string[]>((errs, tId) => {
     const tSpec = terrain[tId];
     if (!tSpec) return errs;
     const missing = [...moveTypes].filter(
@@ -411,6 +545,27 @@ function crossCheckConfig(
     );
     return [...errs, ...missing.map((mt) => `terrain[${tId}].moveCosts missing moveType "${mt}"`)];
   }, []);
+  const allowlistErrors = unitIds.reduce<readonly string[]>((errs, uId) => {
+    const allow = units[uId]?.unloadTerrainAllowlist;
+    if (!allow) return errs;
+    const bad = allow.filter((tId) => terrain[tId] === undefined);
+    return [
+      ...errs,
+      ...bad.map((tId) => `units[${uId}].unloadTerrainAllowlist unknown terrain "${tId}"`),
+    ];
+  }, []);
+  const weatherErrors = weatherIds.reduce<readonly string[]>((errs, wId) => {
+    const wSpec = weather[wId];
+    if (!wSpec) return errs;
+    const badTerrains = Object.keys(wSpec.terrainMoveOverrides).filter(
+      (tId) => terrain[tId] === undefined
+    );
+    return [
+      ...errs,
+      ...badTerrains.map((tId) => `weather[${wId}].terrainMoveOverrides unknown terrain "${tId}"`),
+    ];
+  }, []);
+  return [...terrainErrors, ...allowlistErrors, ...weatherErrors];
 }
 
 export function validateGameConfig(raw: RawGameConfigInput): ConfigValidationResult {
@@ -419,11 +574,14 @@ export function validateGameConfig(raw: RawGameConfigInput): ConfigValidationRes
   const terrainRes = validateTerrain(raw.terrain);
   const dmgRes = validateDamageMatrix(raw.damageMatrix, unitsRes.units);
   const facRes = validateFactions(raw.factions);
+  const weatherRes = validateWeather(raw.weather === undefined ? weatherData : raw.weather);
   const crossErrors = crossCheckConfig(
     unitsRes.units,
     unitsRes.unitIds,
     terrainRes.terrain,
-    terrainRes.terrainIds
+    terrainRes.terrainIds,
+    weatherRes.weather,
+    weatherRes.weatherIds
   );
 
   const errors = [
@@ -432,6 +590,7 @@ export function validateGameConfig(raw: RawGameConfigInput): ConfigValidationRes
     ...terrainRes.errors,
     ...dmgRes.errors,
     ...facRes.errors,
+    ...weatherRes.errors,
     ...crossErrors,
   ];
   if (errors.length > 0 || !rulesRes.value) {
@@ -444,6 +603,8 @@ export function validateGameConfig(raw: RawGameConfigInput): ConfigValidationRes
     terrain: terrainRes.terrain,
     damageMatrix: dmgRes.damageMatrix,
     factions: facRes.factions,
+    defaultWeather: weatherRes.defaultWeather,
+    weather: weatherRes.weather,
   };
   const configHash = sha256Hex(canonicalJson(hashPayload));
 
@@ -451,6 +612,7 @@ export function validateGameConfig(raw: RawGameConfigInput): ConfigValidationRes
     ...hashPayload,
     unitIds: unitsRes.unitIds,
     terrainIds: terrainRes.terrainIds,
+    weatherIds: weatherRes.weatherIds,
     configHash,
   });
   return { ok: true, config };
@@ -462,6 +624,7 @@ const DEFAULT_CONFIG_RESULT = validateGameConfig({
   terrain: terrainData,
   damageMatrix: damageMatrixData,
   factions: factionsData,
+  weather: weatherData,
 });
 
 export function loadDefaultConfig(): TacticalGameConfig {
