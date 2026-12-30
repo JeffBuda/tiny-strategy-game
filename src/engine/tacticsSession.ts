@@ -290,6 +290,23 @@ function executeLoadOrJoin(
   return null;
 }
 
+function shouldAutoWaitAndSwitchTarget(
+  session: BattleState,
+  pendingUnitId: string,
+  unitAt: BattleUnit | null,
+  coord: GridCoord,
+  config: TacticalGameConfig
+): boolean {
+  if (unitAt && unitAt.id !== pendingUnitId && isReadyActiveUnit(session.tactical, unitAt)) {
+    return true;
+  }
+  if (unitAt) return false;
+  const prop = findPropertyAtCoord(session.tactical, coord);
+  return (
+    prop !== null && getProducibleUnitsForProperty(session.tactical, prop.id, config).length > 0
+  );
+}
+
 function handleTapWhilePending(
   session: BattleState,
   coord: GridCoord,
@@ -325,10 +342,22 @@ function handleTapWhilePending(
     }
   }
 
+  if (shouldAutoWaitAndSwitchTarget(session, pending.unitId, unitAt, coord, config)) {
+    const waited = handleBattleWait(session);
+    if (waited.tactical.pendingAction === null) {
+      return handleTapUnselectedTile(waited, coord, config);
+    }
+  }
+
+  const pendingUnit = session.tactical.units[pending.unitId];
+  const pendingLabel = pendingUnit
+    ? getUnitChrome(session.themeId, pendingUnit.type).shortName
+    : 'Unit';
+
   return {
     ...session,
     cursor: coord,
-    statusMessage: 'Choose an action (Fire, Capture, Unload, Wait) or Undo move.',
+    statusMessage: `${pendingLabel} moved — Choose an action or Undo, or tap another ready unit.`,
   };
 }
 

@@ -646,4 +646,55 @@ describe('tacticsSession + curated JSON maps + live adapter', () => {
     expect(limitMatch.battle.tactical.winState.isGameOver).toBe(true);
     expect(limitMatch.battle.victoryReason).not.toBeNull();
   });
+
+  it('auto-commits pending Wait when tapping another ready unit or owned factory while preserving Undo on terrain taps', () => {
+    const config = getTacticalConfig();
+    let state = createInitialGameState('starter-seed-1');
+
+    // Unit 1: move Abrams (3,2) -> (7,2) and attack enemy tank at (8,2)
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 2 } });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 7, y: 2 } });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 8, y: 2 } });
+    expect(state.battle.tactical.pendingAction).toBeNull();
+    expect(state.battle.tactical.units['p1-tank-1']?.hasActed).toBe(true);
+
+    // Unit 2: move Bradley IFV (2,4) -> (6,6) -> enters pendingAction with no attack targets
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 4 } });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 6, y: 6 } });
+    expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-ifv-1');
+
+    // Tapping an already-acted friendly unit or empty terrain keeps pendingAction so Undo still works
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 7, y: 2 } });
+    expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-ifv-1');
+    expect(state.battle.statusMessage).toContain('Bradley moved');
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 0, y: 0 } });
+    expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-ifv-1');
+
+    // Tapping another ready friendly unit (Infantry at 2,3) auto-commits Wait on Bradley and selects Infantry
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 3 } });
+    expect(state.battle.tactical.pendingAction).toBeNull();
+    expect(state.battle.tactical.units['p1-ifv-1']?.hasActed).toBe(true);
+    expect(state.battle.selectedUnitId).toBe('p1-inf-1');
+    expect(deriveBattleView(state.battle).reachableCoords.length).toBeGreaterThan(0);
+
+    // Unit 3 (Infantry) can now immediately move to (1,3)
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 1, y: 3 } });
+    expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-inf-1');
+
+    // Tapping owned empty Factory (0,3) while Infantry is pending auto-commits Wait and opens production
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 0, y: 3 } });
+    expect(state.battle.tactical.pendingAction).toBeNull();
+    expect(state.battle.tactical.units['p1-inf-1']?.hasActed).toBe(true);
+    expect(state.battle.productionPropertyId).toBe('p1-fac-n');
+
+    // Verify full replay determinism across auto-committed WAIT_UNIT commands
+    const replayJson = exportBattleReplayJson(state.battle);
+    const parsedReplay = deserializeReplay(replayJson, config);
+    expect(parsedReplay.ok).toBe(true);
+    if (parsedReplay.ok) {
+      const replayed = replay(parsedReplay.initialState, parsedReplay.commands, config);
+      expect(replayed.isValid).toBe(true);
+      expect(replayed.finalHash).toBe(computeBattleStateHash(state.battle));
+    }
+  });
 });

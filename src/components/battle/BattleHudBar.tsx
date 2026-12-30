@@ -61,7 +61,13 @@ function TerrainInfoCard({ derived }: { readonly derived: BattleDerivedView }) {
   );
 }
 
-function UnitInfoCard({ derived }: { readonly derived: BattleDerivedView }) {
+function UnitInfoCard({
+  derived,
+  pendingUnitId,
+}: {
+  readonly derived: BattleDerivedView;
+  readonly pendingUnitId: string | null;
+}) {
   const unit = derived.inspectedUnit;
   if (!unit) {
     return (
@@ -83,6 +89,11 @@ function UnitInfoCard({ derived }: { readonly derived: BattleDerivedView }) {
       <span className="shrink-0 font-mono text-muted-foreground">
         {`HP${unit.visualHp} · F${unit.fuel}${ammoText}`}
       </span>
+      {pendingUnitId === unit.id ? (
+        <StatusBadge tone="caution" compact testId="hud-unit-moved-badge">
+          Moved
+        </StatusBadge>
+      ) : null}
       {unit.hasActed ? (
         <StatusBadge tone="neutral" compact>
           Wait
@@ -277,8 +288,19 @@ function AiTurnButtons({
   );
 }
 
+function shouldEmphasizeWait(battle: BattleState, derived: BattleDerivedView): boolean {
+  return (
+    battle.tactical.pendingAction !== null &&
+    !derived.canFire &&
+    !derived.canCapture &&
+    !derived.canFireSilo &&
+    !derived.canConfirmSilo
+  );
+}
+
 function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
   const isGameOver = battle.tactical.winState.isGameOver;
+  const emphasizeWait = shouldEmphasizeWait(battle, derived);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <AiTurnButtons derived={derived} isGameOver={isGameOver} onDispatch={onDispatch} />
@@ -302,7 +324,7 @@ function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
       {derived.canWait ? (
         <ActionButton
           size="sm"
-          variant="secondary"
+          variant={emphasizeWait ? 'default' : 'secondary'}
           data-testid="btn-battle-wait"
           className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_WAIT' })}
@@ -349,7 +371,10 @@ export function BattleHudBar({ battle, derived, onDispatch }: BattleHudBarProps)
         <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2">
             <TerrainInfoCard derived={derived} />
-            <UnitInfoCard derived={derived} />
+            <UnitInfoCard
+              derived={derived}
+              pendingUnitId={battle.tactical.pendingAction?.unitId ?? null}
+            />
           </div>
           <TacticalActions battle={battle} derived={derived} onDispatch={onDispatch} />
         </div>

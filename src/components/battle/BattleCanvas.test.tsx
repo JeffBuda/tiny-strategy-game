@@ -108,11 +108,13 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
     fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 4 * 64 + 16, clientY: 2 * 64 + 16 });
     view.rerenderCurrent();
     expect(view.getState().battle.tactical.pendingAction?.unitId).toBe('p1-tank-1');
+    expect(screen.getByTestId('hud-unit-moved-badge')).toHaveTextContent('Moved');
 
     // Undo move via HUD button
     await user.click(screen.getByTestId('btn-battle-cancel'));
     view.rerenderCurrent();
     expect(view.getState().battle.tactical.pendingAction).toBeNull();
+    expect(screen.queryByTestId('hud-unit-moved-badge')).not.toBeInTheDocument();
 
     // Wait via HUD button
     await user.click(screen.getByTestId('btn-battle-wait'));
