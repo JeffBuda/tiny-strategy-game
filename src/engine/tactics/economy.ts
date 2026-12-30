@@ -36,7 +36,7 @@ function propertyAtCoord(
 }
 
 /** Collect a unit ID and all recursively nested cargo unit IDs (for deep transport destruction). */
-function collectNestedCargoIds(
+export function collectNestedCargoIds(
   units: Readonly<Record<string, TacticalUnit | undefined>>,
   rootId: string,
   visited: readonly string[] = []

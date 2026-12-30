@@ -9,6 +9,7 @@ import type {
   DomainKind,
   FactionConfig,
   FuelCostMode,
+  HpScalingMode,
   PlayerId,
   TacticalGameConfig,
   TacticalRulesConfig,
@@ -68,6 +69,7 @@ function buildCoEnergyRules(
   return {
     powerThreshold: Number(co.powerThreshold),
     superThreshold: Number(co.superThreshold),
+    fundsPerEnergyPoint: isPosNum(co.fundsPerEnergyPoint) ? co.fundsPerEnergyPoint : 900,
     damageDealtMultiplier: isNonNegNum(co.damageDealtMultiplier) ? co.damageDealtMultiplier : 0.5,
     damageTakenMultiplier: isNonNegNum(co.damageTakenMultiplier) ? co.damageTakenMultiplier : 1,
     powerAttackMultiplier: isPosNum(co.powerAttackMultiplier) ? co.powerAttackMultiplier : 1.15,
@@ -78,14 +80,25 @@ function buildCoEnergyRules(
 }
 
 function buildCombatRules(cb: Readonly<Record<string, unknown>>): TacticalRulesConfig['combat'] {
+  const hpScalingMode: HpScalingMode = cb.hpScalingMode === 'exact' ? 'exact' : 'visual';
+  const domains =
+    Array.isArray(cb.terrainDefenseAppliesToDomains) &&
+    cb.terrainDefenseAppliesToDomains.every(isDomain)
+      ? cb.terrainDefenseAppliesToDomains
+      : (['ground', 'sea'] as const);
   return {
     luckMin: Number(cb.luckMin),
     luckMax: Number(cb.luckMax),
+    hpScalingMode,
+    terrainDefenseScalesWithHp:
+      typeof cb.terrainDefenseScalesWithHp === 'boolean' ? cb.terrainDefenseScalesWithHp : true,
+    terrainDefenseAppliesToDomains: domains,
     terrainDefensePerStar: isNonNegNum(cb.terrainDefensePerStar) ? cb.terrainDefensePerStar : 10,
     minDefenseMultiplier: isPosNum(cb.minDefenseMultiplier) ? cb.minDefenseMultiplier : 0.25,
     maxDefenseMultiplier: isPosNum(cb.maxDefenseMultiplier) ? cb.maxDefenseMultiplier : 1.1,
     siloDamageHp: isNonNegNum(cb.siloDamageHp) ? cb.siloDamageHp : 30,
     siloRadius: isNonNegNum(cb.siloRadius) ? cb.siloRadius : 2,
+    siloMinRemainingHp: isNonNegNum(cb.siloMinRemainingHp) ? cb.siloMinRemainingHp : 10,
   };
 }
 
@@ -250,6 +263,8 @@ function parseUnitEntry(
       canSupply: Boolean(entry.canSupply),
       canSubmerge: Boolean(entry.canSubmerge),
       canStealth: Boolean(entry.canStealth),
+      canTargetSubmerged: Boolean(entry.canTargetSubmerged),
+      canTargetStealthed: Boolean(entry.canTargetStealthed),
       canMoveAndFire:
         typeof entry.canMoveAndFire === 'boolean' ? entry.canMoveAndFire : defaultMoveAndFire,
       resupplyDomains: parseOptionalDomains(entry.resupplyDomains),
@@ -344,30 +359,31 @@ function validateTerrain(raw: unknown): {
   );
 }
 
-function validateDamageMatrix(
-  raw: unknown,
+function validateSingleDamageTable(
+  rawTable: unknown,
+  label: string,
   units: Readonly<Record<string, UnitArchetypeConfig | undefined>>
 ): {
-  readonly damageMatrix: Readonly<
+  readonly table: Readonly<
     Record<string, Readonly<Record<string, number | undefined>> | undefined>
   >;
   readonly errors: readonly string[];
 } {
-  if (!isObj(raw) || !isObj(raw.damageMatrix)) {
-    return { damageMatrix: {}, errors: ['damageMatrix.json must contain a damageMatrix object'] };
+  if (!isObj(rawTable)) {
+    return { table: {}, errors: [`${label} must be an object`] };
   }
-  return Object.entries(raw.damageMatrix).reduce<{
-    readonly damageMatrix: Readonly<
+  return Object.entries(rawTable).reduce<{
+    readonly table: Readonly<
       Record<string, Readonly<Record<string, number | undefined>> | undefined>
     >;
     readonly errors: readonly string[];
   }>(
     (acc, [attackerId, row]) => {
       if (units[attackerId] === undefined) {
-        return { ...acc, errors: [...acc.errors, `damageMatrix unknown attacker "${attackerId}"`] };
+        return { ...acc, errors: [...acc.errors, `${label} unknown attacker "${attackerId}"`] };
       }
       if (!isObj(row)) {
-        return { ...acc, errors: [...acc.errors, `damageMatrix[${attackerId}] must be an object`] };
+        return { ...acc, errors: [...acc.errors, `${label}[${attackerId}] must be an object`] };
       }
       const rowRes = Object.entries(row).reduce<{
         readonly map: Readonly<Record<string, number | undefined>>;
@@ -377,13 +393,13 @@ function validateDamageMatrix(
           if (units[defId] === undefined) {
             return {
               ...rAcc,
-              errors: [...rAcc.errors, `damageMatrix[${attackerId}] unknown defender "${defId}"`],
+              errors: [...rAcc.errors, `${label}[${attackerId}] unknown defender "${defId}"`],
             };
           }
           if (!isNonNegNum(dmg)) {
             return {
               ...rAcc,
-              errors: [...rAcc.errors, `damageMatrix[${attackerId}][${defId}] must be >= 0`],
+              errors: [...rAcc.errors, `${label}[${attackerId}][${defId}] must be >= 0`],
             };
           }
           return { map: { ...rAcc.map, [defId]: dmg }, errors: rAcc.errors };
@@ -391,12 +407,51 @@ function validateDamageMatrix(
         { map: {}, errors: [] }
       );
       return {
-        damageMatrix: { ...acc.damageMatrix, [attackerId]: rowRes.map },
+        table: { ...acc.table, [attackerId]: rowRes.map },
         errors: [...acc.errors, ...rowRes.errors],
       };
     },
-    { damageMatrix: {}, errors: [] }
+    { table: {}, errors: [] }
   );
+}
+
+function validateDamageMatrix(
+  raw: unknown,
+  units: Readonly<Record<string, UnitArchetypeConfig | undefined>>
+): {
+  readonly damageMatrix: Readonly<
+    Record<string, Readonly<Record<string, number | undefined>> | undefined>
+  >;
+  readonly secondaryDamageMatrix: Readonly<
+    Record<string, Readonly<Record<string, number | undefined>> | undefined>
+  >;
+  readonly errors: readonly string[];
+} {
+  if (!isObj(raw) || !isObj(raw.damageMatrix)) {
+    return {
+      damageMatrix: {},
+      secondaryDamageMatrix: {},
+      errors: ['damageMatrix.json must contain a damageMatrix object'],
+    };
+  }
+  const primaryRes = validateSingleDamageTable(raw.damageMatrix, 'damageMatrix', units);
+  if (raw.secondaryDamageMatrix === undefined) {
+    return {
+      damageMatrix: primaryRes.table,
+      secondaryDamageMatrix: {},
+      errors: primaryRes.errors,
+    };
+  }
+  const secondaryRes = validateSingleDamageTable(
+    raw.secondaryDamageMatrix,
+    'secondaryDamageMatrix',
+    units
+  );
+  return {
+    damageMatrix: primaryRes.table,
+    secondaryDamageMatrix: secondaryRes.table,
+    errors: [...primaryRes.errors, ...secondaryRes.errors],
+  };
 }
 
 function validateFactions(raw: unknown): {
@@ -503,6 +558,13 @@ function validateWeather(raw: unknown): {
             ? Math.trunc(entry.visionModifier)
             : 0,
         fuelBurnMultiplier: entry.fuelBurnMultiplier,
+        attackMultiplier: isPosNum(entry.attackMultiplier) ? entry.attackMultiplier : 1,
+        defenseMultiplier: isPosNum(entry.defenseMultiplier) ? entry.defenseMultiplier : 1,
+        indirectRangeModifier:
+          typeof entry.indirectRangeModifier === 'number' &&
+          Number.isFinite(entry.indirectRangeModifier)
+            ? Math.trunc(entry.indirectRangeModifier)
+            : 0,
         moveCostMultipliers: parsePosNumberMap(entry.moveCostMultipliers),
         terrainMoveOverrides: parseTerrainMoveOverrides(entry.terrainMoveOverrides),
       };
@@ -602,6 +664,7 @@ export function validateGameConfig(raw: RawGameConfigInput): ConfigValidationRes
     units: unitsRes.units,
     terrain: terrainRes.terrain,
     damageMatrix: dmgRes.damageMatrix,
+    secondaryDamageMatrix: dmgRes.secondaryDamageMatrix,
     factions: facRes.factions,
     defaultWeather: weatherRes.defaultWeather,
     weather: weatherRes.weather,

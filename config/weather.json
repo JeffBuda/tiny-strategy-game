@@ -5,6 +5,9 @@
       "label": "Clear",
       "visionModifier": 0,
       "fuelBurnMultiplier": 1,
+      "attackMultiplier": 1,
+      "defenseMultiplier": 1,
+      "indirectRangeModifier": 0,
       "moveCostMultipliers": {},
       "terrainMoveOverrides": {}
     },
@@ -12,6 +15,9 @@
       "label": "Rain",
       "visionModifier": -1,
       "fuelBurnMultiplier": 1,
+      "attackMultiplier": 1,
+      "defenseMultiplier": 1,
+      "indirectRangeModifier": 0,
       "moveCostMultipliers": {},
       "terrainMoveOverrides": {
         "plain": { "tires": 3, "treads": 2 },
@@ -22,6 +28,9 @@
       "label": "Snow",
       "visionModifier": -1,
       "fuelBurnMultiplier": 2,
+      "attackMultiplier": 1,
+      "defenseMultiplier": 1,
+      "indirectRangeModifier": 0,
       "moveCostMultipliers": {
         "foot": 2,
         "tires": 2,

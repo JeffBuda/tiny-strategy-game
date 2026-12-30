@@ -22,7 +22,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "anti_armor_squad",
@@ -46,7 +48,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "scout_car",
@@ -70,7 +74,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "supply_truck",
@@ -94,7 +100,9 @@
       "canCarry": ["foot", "mech"],
       "canMoveAndFire": false,
       "resupplyDomains": ["ground"],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "ifv",
@@ -118,7 +126,9 @@
       "canCarry": ["foot", "mech"],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "main_battle_tank",
@@ -142,7 +152,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "heavy_tank",
@@ -166,7 +178,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "sp_artillery",
@@ -190,7 +204,9 @@
       "canCarry": [],
       "canMoveAndFire": false,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "rocket_artillery",
@@ -214,7 +230,9 @@
       "canCarry": [],
       "canMoveAndFire": false,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "mobile_aa",
@@ -238,7 +256,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": true
     },
     {
       "id": "sam_battery",
@@ -262,7 +282,9 @@
       "canCarry": [],
       "canMoveAndFire": false,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": true
     },
     {
       "id": "utility_copter",
@@ -286,7 +308,9 @@
       "canCarry": ["foot", "mech"],
       "canMoveAndFire": false,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "heavy_tiltrotor",
@@ -310,7 +334,9 @@
       "canCarry": ["foot", "mech", "light_vehicle"],
       "canMoveAndFire": false,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "attack_copter",
@@ -334,7 +360,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "strike_uav",
@@ -358,7 +386,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "attack_jet",
@@ -382,7 +412,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "air_superiority_fighter",
@@ -406,7 +438,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": true
     },
     {
       "id": "stealth_multirole",
@@ -430,7 +464,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": true
     },
     {
       "id": "tactical_airlifter",
@@ -454,7 +490,9 @@
       "canCarry": ["foot", "mech", "light_vehicle"],
       "canMoveAndFire": false,
       "resupplyDomains": ["ground", "air"],
-      "unloadTerrainAllowlist": ["plain", "road", "city", "factory", "airport", "hq"]
+      "unloadTerrainAllowlist": ["plain", "road", "city", "factory", "airport", "hq"],
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "strategic_airlifter",
@@ -478,7 +516,9 @@
       "canCarry": ["foot", "mech", "light_vehicle", "heavy_vehicle"],
       "canMoveAndFire": false,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": ["airport", "road"]
+      "unloadTerrainAllowlist": ["airport", "road"],
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     },
     {
       "id": "guided_destroyer",
@@ -502,7 +542,9 @@
       "canCarry": ["copter"],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": true,
+      "canTargetStealthed": false
     },
     {
       "id": "missile_cruiser",
@@ -526,7 +568,9 @@
       "canCarry": [],
       "canMoveAndFire": false,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": true,
+      "canTargetStealthed": false
     },
     {
       "id": "attack_submarine",
@@ -550,7 +594,9 @@
       "canCarry": [],
       "canMoveAndFire": true,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": true,
+      "canTargetStealthed": false
     },
     {
       "id": "amphibious_lander",
@@ -574,7 +620,9 @@
       "canCarry": ["foot", "mech", "light_vehicle", "heavy_vehicle"],
       "canMoveAndFire": false,
       "resupplyDomains": [],
-      "unloadTerrainAllowlist": null
+      "unloadTerrainAllowlist": null,
+      "canTargetSubmerged": false,
+      "canTargetStealthed": false
     }
   ]
 }

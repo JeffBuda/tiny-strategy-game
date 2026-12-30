@@ -17,6 +17,7 @@
   "coEnergy": {
     "powerThreshold": 100,
     "superThreshold": 200,
+    "fundsPerEnergyPoint": 900,
     "damageDealtMultiplier": 0.5,
     "damageTakenMultiplier": 1.0,
     "powerAttackMultiplier": 1.15,
@@ -27,10 +28,14 @@
   "combat": {
     "luckMin": 0,
     "luckMax": 9,
+    "hpScalingMode": "visual",
+    "terrainDefenseScalesWithHp": true,
+    "terrainDefenseAppliesToDomains": ["ground", "sea"],
     "terrainDefensePerStar": 10,
     "minDefenseMultiplier": 0.25,
     "maxDefenseMultiplier": 1.1,
     "siloDamageHp": 30,
-    "siloRadius": 2
+    "siloRadius": 2,
+    "siloMinRemainingHp": 10
   }
 }
