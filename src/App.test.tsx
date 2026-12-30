@@ -16,15 +16,15 @@ describe('App integration (Tiny Strategy Battle, Diagnostics Hub, Console, Logs,
     render(<App />);
 
     expect(screen.getByTestId('hud-title')).toHaveTextContent('Island Strait Skirmish');
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '768'); // 12 * 32 * 2x
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('height', '576'); // 9 * 32 * 2x
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '1536'); // 12 * 64 * 2x
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('height', '1152'); // 9 * 64 * 2x
     expect(screen.getByTestId('battle-faction-badge')).toHaveTextContent('Day 1 · Crimson');
 
     // Switch integer zoom to 1x and 3x
     await user.click(screen.getByTestId('btn-zoom-1x'));
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '384');
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '768');
     await user.click(screen.getByTestId('btn-zoom-3x'));
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '1152');
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '2304');
     await user.click(screen.getByTestId('btn-zoom-2x'));
 
     // Trigger weather change via debug console and verify HUD badge

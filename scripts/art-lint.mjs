@@ -2,6 +2,7 @@
 /**
  * 10-Rule Programmatic Art Linter (CI & pre-commit gate).
  * Decodes dist/tsg-spritesheet-1x.png + dist/tsg-spritesheet-atlas.json +
+ * dist/tsg-autotiles-1x.png + dist/tsg-autotiles-atlas.json +
  * palette.json + assets.manifest.json and enforces Rules 1–10 (plus extruded PoT atlas integrity).
  */
 import { readFileSync } from 'node:fs';
@@ -13,6 +14,8 @@ const palette = JSON.parse(readFileSync(path.resolve('palette.json'), 'utf8'));
 const manifest = JSON.parse(readFileSync(path.resolve('assets.manifest.json'), 'utf8'));
 const atlas = JSON.parse(readFileSync(path.resolve('dist/tsg-spritesheet-atlas.json'), 'utf8'));
 const png = decodePng(readFileSync(path.resolve('dist/tsg-spritesheet-1x.png')));
+const autoAtlas = JSON.parse(readFileSync(path.resolve('dist/tsg-autotiles-atlas.json'), 'utf8'));
+const autoPng = decodePng(readFileSync(path.resolve('dist/tsg-autotiles-1x.png')));
 
 const TILE = manifest.tileSize;
 const MAX_FRAMES = manifest.maxFramesPerRow;
@@ -45,7 +48,7 @@ function toHex(r, g, b) {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1).toUpperCase()}`;
 }
 
-function readTile(rowIdx, frameIdx) {
+function readTileFrom(targetPng, rowIdx, frameIdx) {
   const ox = frameIdx * TILE;
   const oy = rowIdx * TILE;
   const keys = Array.from({ length: TILE }, () => Array(TILE).fill('.'));
@@ -58,11 +61,11 @@ function readTile(rowIdx, frameIdx) {
 
   for (let y = 0; y < TILE; y += 1) {
     for (let x = 0; x < TILE; x += 1) {
-      const idx = ((oy + y) * png.width + (ox + x)) * 4;
-      const r = png.rgba[idx];
-      const g = png.rgba[idx + 1];
-      const b = png.rgba[idx + 2];
-      const a = png.rgba[idx + 3];
+      const idx = ((oy + y) * targetPng.width + (ox + x)) * 4;
+      const r = targetPng.rgba[idx];
+      const g = targetPng.rgba[idx + 1];
+      const b = targetPng.rgba[idx + 2];
+      const a = targetPng.rgba[idx + 3];
 
       if (a !== 0 && a !== 255) {
         softAlphaCount += 1;
@@ -96,6 +99,10 @@ function readTile(rowIdx, frameIdx) {
   };
 }
 
+function readTile(rowIdx, frameIdx) {
+  return readTileFrom(png, rowIdx, frameIdx);
+}
+
 // Rule 1: Exact Geometry
 const expectedRows =
   manifest.terrain.length +
@@ -112,7 +119,16 @@ if (atlas.rows.length !== expectedRows) {
   fail(1, `Atlas row count mismatch: got ${atlas.rows.length}, expected ${expectedRows}`);
 }
 
-// Also verify extruded PoT runtime atlas integrity
+const expectedAutoW = MAX_FRAMES * TILE;
+const expectedAutoH = autoAtlas.rows.length * TILE;
+if (autoPng.width !== expectedAutoW || autoPng.height !== expectedAutoH) {
+  fail(
+    1,
+    `Autotile geometry mismatch: got ${autoPng.width}x${autoPng.height}, expected ${expectedAutoW}x${expectedAutoH}`
+  );
+}
+
+// Verify extruded PoT runtime atlas integrity
 const extrudedMeta = JSON.parse(
   readFileSync(path.resolve('public/art/tsg-atlas-extruded.json'), 'utf8')
 );
@@ -121,19 +137,37 @@ const isPow2 = (n) => n > 0 && (n & (n - 1)) === 0;
 if (
   !isPow2(extrudedPng.width) ||
   !isPow2(extrudedPng.height) ||
-  extrudedPng.width > 1024 ||
-  extrudedPng.height > 1024
+  extrudedPng.width > 2048 ||
+  extrudedPng.height > 2048
 ) {
   fail(
     1,
-    `Extruded atlas must be power-of-two <= 1024x1024, got ${extrudedPng.width}x${extrudedPng.height}`
+    `Extruded atlas must be power-of-two <= 2048x2048, got ${extrudedPng.width}x${extrudedPng.height}`
   );
 }
-if (extrudedMeta.extrudeBorderPx !== 1 || extrudedMeta.cellSize !== 34) {
+const expectedCell = TILE + 2;
+if (extrudedMeta.extrudeBorderPx !== 1 || extrudedMeta.cellSize !== expectedCell) {
   fail(
     1,
-    `Extruded atlas must use 1px extruded borders (34x34 cells), got cellSize=${extrudedMeta.cellSize}`
+    `Extruded atlas must use 1px extruded borders (${expectedCell}x${expectedCell} cells), got cellSize=${extrudedMeta.cellSize}`
   );
+}
+
+// Lint all autotiles & smooth transitions for Rules 2 & 3 (strict palette + hard alpha)
+for (const row of autoAtlas.rows) {
+  for (let f = 0; f < row.frameCount; f += 1) {
+    const tile = readTileFrom(autoPng, row.index, f);
+    const label = `${row.key}[f${f}]`;
+    if (tile.badPaletteCount > 0) {
+      fail(2, `${label} has ${tile.badPaletteCount} pixel(s) outside palette.json`);
+    }
+    if (RULES.hardAlphaOnly && tile.softAlphaCount > 0) {
+      fail(3, `${label} has ${tile.softAlphaCount} anti-aliased fringe pixel(s)`);
+    }
+    if (tile.opaqueCount === 0) {
+      fail(1, `${label} is completely empty`);
+    }
+  }
 }
 
 // Cache terrain tiles for Rule 10
@@ -192,7 +226,6 @@ for (const row of atlas.rows) {
             return nx < 0 || ny < 0 || nx >= TILE || ny >= TILE || tile.keys[ny][nx] === '.';
           });
           if (!touchesTransparent) continue;
-          // Non-FX perimeter check (skip post-outline wakes/rotors/muzzle/smoke FX)
           if (FX_PERIMETER_EXEMPT.has(k)) continue;
           perimeter += 1;
           if (OUTLINE_KEYS.has(k)) darkPerimeter += 1;
@@ -364,5 +397,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  `art:lint PASSED: all 10 rules verified across ${atlas.rows.length} rows (${png.width}x${png.height}) and extruded PoT atlas (${extrudedPng.width}x${extrudedPng.height}).`
+  `art:lint PASSED: all 10 rules verified across ${atlas.rows.length} manifest rows (${png.width}x${png.height}), ${autoAtlas.rows.length} autotile/transition rows, and extruded PoT atlas (${extrudedPng.width}x${extrudedPng.height}).`
 );

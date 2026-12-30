@@ -47,6 +47,7 @@ interface SpriteTileCanvasProps {
 
 function SpriteTileCanvas({ grid, faction, exhausted, scale, label }: SpriteTileCanvasProps) {
   const pxSize = STATE_VISUALS.tileSize * scale;
+  const cssSize = STATE_VISUALS.displayTileSize * scale;
   const paintRef = useCallback(
     (canvas: HTMLCanvasElement | null) => {
       if (!canvas) return;
@@ -64,7 +65,7 @@ function SpriteTileCanvas({ grid, faction, exhausted, scale, label }: SpriteTile
       height={pxSize}
       role="img"
       aria-label={label}
-      style={{ width: `${pxSize}px`, height: `${pxSize}px` }}
+      style={{ width: `${cssSize}px`, height: `${cssSize}px` }}
       className="pixelated-canvas block shrink-0"
     />
   );
@@ -201,7 +202,7 @@ function RosterControlBar({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-1">
           <h2 className="text-title font-bold text-foreground">
-            32×32 Programmatic Sprite &amp; Terrain Roster
+            64×64 Programmatic Sprite &amp; Terrain Roster
           </h2>
           <p className="text-label text-muted-foreground">
             {`${ROSTER_UNITS.length} unit archetypes · ${ROSTER_TERRAINS.length} terrain variants · Chrome: ${ROSTER_THEME_LABEL}`}

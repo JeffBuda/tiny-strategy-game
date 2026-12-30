@@ -1,4 +1,4 @@
-import { PixelGrid } from './pixel-grid.ts';
+import { PixelGrid, upscalePixelArt2x } from './pixel-grid.ts';
 
 export type FxTileId =
   | 'arrow_tail'
@@ -184,32 +184,47 @@ export const FX_TILE_IDS: readonly FxTileId[] = [
 ];
 
 export function buildFxTile(id: FxTileId): string[] {
+  let raw32: string[];
   switch (id) {
     case 'arrow_tail':
-      return makeArrowTail();
+      raw32 = makeArrowTail();
+      break;
     case 'arrow_straight':
-      return makeArrowStraight();
+      raw32 = makeArrowStraight();
+      break;
     case 'arrow_corner':
-      return makeArrowCorner();
+      raw32 = makeArrowCorner();
+      break;
     case 'arrow_head':
-      return makeArrowHead();
+      raw32 = makeArrowHead();
+      break;
     case 'explosion_0':
-      return makeExplosion(0);
+      raw32 = makeExplosion(0);
+      break;
     case 'explosion_1':
-      return makeExplosion(1);
+      raw32 = makeExplosion(1);
+      break;
     case 'explosion_2':
-      return makeExplosion(2);
+      raw32 = makeExplosion(2);
+      break;
     case 'explosion_3':
-      return makeExplosion(3);
+      raw32 = makeExplosion(3);
+      break;
     case 'explosion_4':
-      return makeExplosion(4);
+      raw32 = makeExplosion(4);
+      break;
     case 'badge_capture':
-      return makeMicroBadge('capture');
+      raw32 = makeMicroBadge('capture');
+      break;
     case 'badge_repair':
-      return makeMicroBadge('repair');
+      raw32 = makeMicroBadge('repair');
+      break;
     case 'badge_low_supply':
-      return makeMicroBadge('low_supply');
+      raw32 = makeMicroBadge('low_supply');
+      break;
     case 'badge_dive':
-      return makeMicroBadge('dive');
+      raw32 = makeMicroBadge('dive');
+      break;
   }
+  return upscalePixelArt2x(raw32, true);
 }

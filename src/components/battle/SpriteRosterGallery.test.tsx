@@ -32,7 +32,7 @@ describe('SpriteRosterGallery & spriteRosterData', () => {
     expect(tank ? resolveUnitFrames(tank, 'attack').activeState : null).toBe('attack');
   });
 
-  it('paints a 32x32 pixel grid onto a 2D canvas context with integer scaling', () => {
+  it('paints a 64x64 pixel grid onto a 2D canvas context with integer scaling', () => {
     const clearRect = vi.fn();
     const fillRect = vi.fn();
     const fakeCtx = {
@@ -44,7 +44,7 @@ describe('SpriteRosterGallery & spriteRosterData', () => {
     const grid = ROSTER_UNITS[0]?.states.idle?.[0] ?? [];
     paintPixelGrid(fakeCtx, grid, 'cobalt', false, 2);
     expect(fakeCtx.imageSmoothingEnabled).toBe(false);
-    expect(clearRect).toHaveBeenCalledWith(0, 0, 64, 64);
+    expect(clearRect).toHaveBeenCalledWith(0, 0, 128, 128);
     expect(fillRect).toHaveBeenCalled();
   });
 

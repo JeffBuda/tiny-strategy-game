@@ -24,6 +24,7 @@ const FACTION_RAMP_KEYS: readonly FactionRampKey[] = ['1', '2', '3', '4'];
 function buildVariantCanvas(
   baseImage: CanvasImageSource,
   size: number,
+  usedHeight: number,
   faction: FactionId,
   exhausted: boolean,
   solidFlash = false
@@ -38,7 +39,8 @@ function buildVariantCanvas(
 
   if (faction === 'crimson' && !exhausted && !solidFlash) return canvas;
 
-  const imgData = ctx.getImageData(0, 0, size, size);
+  const scanHeight = Math.max(1, Math.min(size, usedHeight));
+  const imgData = ctx.getImageData(0, 0, size, scanHeight);
   const data = imgData.data;
 
   // Map canonical crimson ramp RGB -> target faction RGB
@@ -126,19 +128,27 @@ async function loadAtlasOnce(): Promise<void> {
       typeof createImageBitmap === 'function' ? await createImageBitmap(blob) : null;
     if (!baseBitmap) throw new Error('createImageBitmap unavailable');
 
+    const usedHeight = rawMeta.usedHeight ?? rawMeta.atlasSize;
     const readyEntries = await Promise.all(
       FACTION_IDS.map(async (f) => {
-        const canvas = buildVariantCanvas(baseBitmap, rawMeta.atlasSize, f, false);
+        const canvas = buildVariantCanvas(baseBitmap, rawMeta.atlasSize, usedHeight, f, false);
         return [f, await toBitmapOrCanvas(canvas)] as const;
       })
     );
     const exhaustedEntries = await Promise.all(
       FACTION_IDS.map(async (f) => {
-        const canvas = buildVariantCanvas(baseBitmap, rawMeta.atlasSize, f, true);
+        const canvas = buildVariantCanvas(baseBitmap, rawMeta.atlasSize, usedHeight, f, true);
         return [f, await toBitmapOrCanvas(canvas)] as const;
       })
     );
-    const flashCanvas = buildVariantCanvas(baseBitmap, rawMeta.atlasSize, 'crimson', false, true);
+    const flashCanvas = buildVariantCanvas(
+      baseBitmap,
+      rawMeta.atlasSize,
+      usedHeight,
+      'crimson',
+      false,
+      true
+    );
     const hitFlash = await toBitmapOrCanvas(flashCanvas);
 
     const byFaction = (

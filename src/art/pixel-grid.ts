@@ -2,18 +2,21 @@ import type { PaletteKey } from './palette.ts';
 
 export type { PaletteKey };
 
+export const NATIVE_TILE_SIZE = 64;
+
 export class PixelGrid {
-  readonly size = 32;
+  readonly size: number;
   readonly data: PaletteKey[][];
 
-  constructor(fill: PaletteKey = '.') {
-    this.data = Array.from({ length: 32 }, () => Array<PaletteKey>(32).fill(fill));
+  constructor(fill: PaletteKey = '.', size = 32) {
+    this.size = size;
+    this.data = Array.from({ length: size }, () => Array<PaletteKey>(size).fill(fill));
   }
 
   px(x: number, y: number, ch: PaletteKey): void {
     const ix = Math.round(x);
     const iy = Math.round(y);
-    if (iy >= 0 && iy < 32 && ix >= 0 && ix < 32) {
+    if (iy >= 0 && iy < this.size && ix >= 0 && ix < this.size) {
       const row = this.data.at(iy);
       if (row) row[ix] = ch;
     }
@@ -22,7 +25,7 @@ export class PixelGrid {
   get(x: number, y: number): PaletteKey {
     const ix = Math.round(x);
     const iy = Math.round(y);
-    if (iy < 0 || iy >= 32 || ix < 0 || ix >= 32) return '.';
+    if (iy < 0 || iy >= this.size || ix < 0 || ix >= this.size) return '.';
     return this.data.at(iy)?.at(ix) ?? '.';
   }
 
@@ -47,6 +50,7 @@ export class PixelGrid {
   }
 
   ellipse(cx: number, cy: number, rx: number, ry: number, ch: PaletteKey): void {
+    if (rx <= 0 || ry <= 0) return;
     for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y += 1) {
       for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x += 1) {
         if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) {
@@ -57,13 +61,14 @@ export class PixelGrid {
   }
 
   poly(pts: readonly (readonly [number, number])[], ch: PaletteKey): void {
-    let minY = 32;
+    let minY = this.size;
     let maxY = 0;
     for (const [, y] of pts) {
       minY = Math.min(minY, Math.floor(y));
       maxY = Math.max(maxY, Math.ceil(y));
     }
-    for (let y = Math.max(0, minY); y <= Math.min(31, maxY); y += 1) {
+    const maxCoord = this.size - 1;
+    for (let y = Math.max(0, minY); y <= Math.min(maxCoord, maxY); y += 1) {
       const nodes: number[] = [];
       for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
         const pi = pts.at(i);
@@ -81,7 +86,7 @@ export class PixelGrid {
         const right = nodes.at(k + 1);
         if (left === undefined || right === undefined) continue;
         const startX = Math.max(0, Math.ceil(left - 0.5));
-        const endX = Math.min(31, Math.floor(right + 0.5));
+        const endX = Math.min(maxCoord, Math.floor(right + 0.5));
         for (let x = startX; x <= endX; x += 1) {
           this.px(x, y, ch);
         }
@@ -97,13 +102,13 @@ export class PixelGrid {
       [0, -1],
       [0, 1],
     ];
-    for (let y = 0; y < 32; y += 1) {
-      for (let x = 0; x < 32; x += 1) {
+    for (let y = 0; y < this.size; y += 1) {
+      for (let x = 0; x < this.size; x += 1) {
         if (snap.at(y)?.at(x) !== '.') continue;
         const touches = dirs.some(([dx, dy]) => {
           const nx = x + dx;
           const ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= 32 || ny >= 32) return false;
+          if (nx < 0 || ny < 0 || nx >= this.size || ny >= this.size) return false;
           const v = snap.at(ny)?.at(nx);
           return v !== undefined && v !== '.' && !skip?.has(v);
         });
@@ -133,4 +138,69 @@ export class PixelGrid {
   toRows(): string[] {
     return this.data.map((r) => r.join(''));
   }
+}
+
+export function createTileGrid(fill: PaletteKey = '.'): PixelGrid {
+  return new PixelGrid(fill, NATIVE_TILE_SIZE);
+}
+
+const OUTLINE_SAFE_KEYS = new Set<string>(['K', 'X', '4', 'F']);
+
+function expandEpxQuad(
+  p: string,
+  a: string,
+  b: string,
+  c: string,
+  d: string,
+  preserveOutline: boolean
+): readonly [string, string, string, string] {
+  const e0 = c === a && c !== d && a !== b ? a : p;
+  const e1 = a === b && a !== c && b !== d ? b : p;
+  const e2 = d === c && d !== b && c !== a ? c : p;
+  const e3 = b === d && b !== a && d !== c ? d : p;
+  if (!preserveOutline || !OUTLINE_SAFE_KEYS.has(p)) {
+    return [e0, e1, e2, e3];
+  }
+  return [e0 === '.' ? p : e0, e1 === '.' ? p : e1, e2 === '.' ? p : e2, e3 === '.' ? p : e3];
+}
+
+/**
+ * Palette-preserving Scale2x (EPX) pixel-art upscaler (32x32 -> 64x64).
+ * Smooths diagonal silhouettes while preserving hard alpha, exact palette keys,
+ * and dark outline containment around non-transparent pixels.
+ */
+export function upscalePixelArt2x(rows: readonly string[], preserveOutline = true): string[] {
+  const srcH = rows.length;
+  const srcW = rows[0]?.length ?? 0;
+  const dstH = srcH * 2;
+  const dstW = srcW * 2;
+  const out: string[][] = Array.from({ length: dstH }, () => Array<string>(dstW).fill('.'));
+
+  const at = (x: number, y: number): string => {
+    if (y < 0 || y >= srcH || x < 0 || x >= srcW) return '.';
+    return rows[y]?.charAt(x) ?? '.';
+  };
+
+  for (let y = 0; y < srcH; y += 1) {
+    for (let x = 0; x < srcW; x += 1) {
+      const [e0, e1, e2, e3] = expandEpxQuad(
+        at(x, y),
+        at(x, y - 1),
+        at(x + 1, y),
+        at(x - 1, y),
+        at(x, y + 1),
+        preserveOutline
+      );
+      const r0 = out.at(y * 2);
+      const r1 = out.at(y * 2 + 1);
+      if (r0 && r1) {
+        r0[x * 2] = e0;
+        r0[x * 2 + 1] = e1;
+        r1[x * 2] = e2;
+        r1[x * 2 + 1] = e3;
+      }
+    }
+  }
+
+  return out.map((r) => r.join(''));
 }

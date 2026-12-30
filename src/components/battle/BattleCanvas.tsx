@@ -120,8 +120,11 @@ function renderSnapshotFrame(
 
 export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: BattleCanvasProps) {
   const tilePx = STATE_VISUALS.tileSize * scale;
+  const cssTilePx = STATE_VISUALS.displayTileSize * scale;
   const canvasW = derived.mapWidth * tilePx;
   const canvasH = derived.mapHeight * tilePx;
+  const cssW = derived.mapWidth * cssTilePx;
+  const cssH = derived.mapHeight * cssTilePx;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
@@ -254,7 +257,7 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
           width={canvasW}
           height={canvasH}
           data-testid="battle-canvas"
-          style={{ width: `${canvasW}px`, height: `${canvasH}px` }}
+          style={{ width: `${cssW}px`, height: `${cssH}px` }}
           className="pixelated-canvas block select-none"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}

@@ -31,6 +31,7 @@ export function SpritePreviewBadge({
 }: SpritePreviewBadgeProps) {
   const grid = kind === 'unit' ? UNIT_GRID_BY_ID[id] : TERRAIN_GRID_BY_ID[id];
   const pxSize = STATE_VISUALS.tileSize * scale;
+  const cssSize = STATE_VISUALS.displayTileSize * scale;
 
   const paintRef = useCallback(
     (canvas: HTMLCanvasElement | null) => {
@@ -51,7 +52,7 @@ export function SpritePreviewBadge({
       height={pxSize}
       role="img"
       aria-label={label ?? id}
-      style={{ width: `${pxSize}px`, height: `${pxSize}px` }}
+      style={{ width: `${cssSize}px`, height: `${cssSize}px` }}
       className="pixelated-canvas block shrink-0 rounded border border-border/60 bg-background/70"
     />
   );

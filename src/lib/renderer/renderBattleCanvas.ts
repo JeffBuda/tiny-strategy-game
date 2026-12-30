@@ -11,6 +11,7 @@ import { isUnitVisibleToPlayer, type CombatPreview } from '@/engine/tactics/inde
 import type { AtlasImageSource, LoadedAtlasSet } from './atlasTypes';
 import { classifyPathTile, evaluateCombatVisuals, type ActiveStrikeVisual } from './combatTimeline';
 import { drawPixelText, measurePixelText } from './pixelFont';
+import { resolveTerrainRenderLayers } from './terrainAutotile';
 
 export interface LockedTargetForecast {
   readonly attackerId: string;
@@ -41,16 +42,6 @@ const ROTOR_UNITS: Readonly<Record<string, true | undefined>> = {
   attack_copter: true,
 };
 
-const ROAD_CONNECTORS: Readonly<Record<string, true | undefined>> = {
-  road: true,
-  bridge: true,
-  city: true,
-  factory: true,
-  airport: true,
-  port: true,
-  hq: true,
-};
-
 function drawAtlasFrame(
   ctx: CanvasRenderingContext2D,
   atlas: LoadedAtlasSet,
@@ -74,38 +65,7 @@ function drawAtlasFrame(
   ctx.restore();
 }
 
-function resolveRoadFrameId(
-  tiles: readonly (readonly string[])[],
-  x: number,
-  y: number
-): 'road_h' | 'road_v' {
-  const north = Boolean(ROAD_CONNECTORS[tiles[y - 1]?.[x] ?? '']);
-  const south = Boolean(ROAD_CONNECTORS[tiles[y + 1]?.[x] ?? '']);
-  const east = Boolean(ROAD_CONNECTORS[tiles[y]?.[x + 1] ?? '']);
-  const west = Boolean(ROAD_CONNECTORS[tiles[y]?.[x - 1] ?? '']);
-  const vert = (north ? 1 : 0) + (south ? 1 : 0);
-  const horiz = (east ? 1 : 0) + (west ? 1 : 0);
-  return vert > horiz ? 'road_v' : 'road_h';
-}
-
-function resolveTerrainFrameKey(
-  terrain: string,
-  prop: BattleProperty | undefined,
-  tiles: readonly (readonly string[])[],
-  x: number,
-  y: number,
-  baseTick: number
-): string {
-  if (terrain === 'plain') return 'terrain:plains:0';
-  if (terrain === 'road') return `terrain:${resolveRoadFrameId(tiles, x, y)}:0`;
-  if (terrain === 'bridge') return `terrain:bridge_h:${baseTick % 3}`;
-  if (terrain === 'sea' || terrain === 'shoal') return `terrain:${terrain}:${baseTick % 3}`;
-  if (terrain === 'city' || terrain === 'hq') return `terrain:${terrain}:${baseTick % 2}`;
-  if (terrain === 'silo') return prop?.siloSpent ? 'terrain:silo_spent:0' : 'terrain:silo:0';
-  return `terrain:${terrain}:0`;
-}
-
-/** Layer 1: Terrain & Animated Properties (5.5 FPS cadence). */
+/** Layer 1: High-res 64x64 auto-tiled terrain, smooth terrain transitions, & animated properties. */
 function renderTerrainLayer(
   ctx: CanvasRenderingContext2D,
   input: BattleRenderInput,
@@ -125,9 +85,22 @@ function renderTerrainLayer(
     for (let x = 0; x < map.width; x += 1) {
       const terrain = row.at(x) ?? 'plain';
       const prop = propByKey.get(`${x},${y}`);
-      const frameKey = resolveTerrainFrameKey(terrain, prop, map.tiles, x, y, baseTick);
+      const layers = resolveTerrainRenderLayers(
+        terrain,
+        map.tiles,
+        x,
+        y,
+        Boolean(prop?.siloSpent),
+        baseTick
+      );
       const faction = getFactionAtlasKey(prop?.owner ?? null);
-      drawAtlasFrame(ctx, atlas, atlas.ready[faction], frameKey, x * tilePx, y * tilePx, tilePx);
+      const baseKey = atlas.manifest.frames[layers.baseKey] ? layers.baseKey : layers.fallbackKey;
+      const dx = x * tilePx;
+      const dy = y * tilePx;
+      drawAtlasFrame(ctx, atlas, atlas.ready[faction], baseKey, dx, dy, tilePx);
+      for (const overlayKey of layers.overlays) {
+        drawAtlasFrame(ctx, atlas, atlas.ready.crimson, overlayKey, dx, dy, tilePx);
+      }
     }
   }
 }
@@ -136,7 +109,7 @@ function drawHighlightedTiles(
   ctx: CanvasRenderingContext2D,
   coords: readonly GridCoord[],
   tilePx: number,
-  scale: ZoomScale,
+  scale: number,
   fill: string,
   stroke: string,
   dashed = false
@@ -159,9 +132,10 @@ function drawHighlightedTiles(
 function renderTacticalOverlayLayer(
   ctx: CanvasRenderingContext2D,
   input: BattleRenderInput,
-  tilePx: number
+  tilePx: number,
+  scale: number
 ): void {
-  const { battle, atlas, scale, nowMs } = input;
+  const { battle, atlas, nowMs } = input;
 
   drawHighlightedTiles(
     ctx,
@@ -249,7 +223,7 @@ function renderObjectiveHighlightFx(
   dx: number,
   dy: number,
   tilePx: number,
-  scale: ZoomScale,
+  scale: number,
   nowMs: number
 ): void {
   const phaseMs =
@@ -290,7 +264,7 @@ function renderUnitBadgesAndHp(
   dx: number,
   dy: number,
   tilePx: number,
-  scale: ZoomScale,
+  scale: number,
   nowMs: number,
   visualHp: number
 ): void {
@@ -362,7 +336,7 @@ function renderUnitStatusLayer(
   dx: number,
   dy: number,
   tilePx: number,
-  scale: ZoomScale,
+  scale: number,
   nowMs: number,
   highlighted: boolean
 ): void {
@@ -438,9 +412,10 @@ function renderUnitsLayer(
   input: BattleRenderInput,
   baseTick: number,
   tilePx: number,
+  scale: number,
   activeStrikes: readonly ActiveStrikeVisual[]
 ): void {
-  const { battle, atlas, scale, nowMs } = input;
+  const { battle, atlas, nowMs } = input;
   const config = getTacticalConfig();
   const tac = asTacticalState(battle.tactical);
   const viewerId = battle.tactical.activePlayerId;
@@ -526,9 +501,10 @@ function renderCombatAndTargetingLayer(
   ctx: CanvasRenderingContext2D,
   input: BattleRenderInput,
   tilePx: number,
+  scale: number,
   activeStrikes: readonly ActiveStrikeVisual[]
 ): void {
-  const { battle, atlas, scale, nowMs, lockedForecast } = input;
+  const { battle, atlas, nowMs, lockedForecast } = input;
 
   if (lockedForecast) {
     const att = battle.tactical.units[lockedForecast.attackerId];
@@ -666,10 +642,11 @@ function renderFogAndWeatherLayer(
   ctx: CanvasRenderingContext2D,
   input: BattleRenderInput,
   tilePx: number,
+  scale: number,
   widthPx: number,
   heightPx: number
 ): void {
-  const { battle, visibilityGrid, scale, nowMs } = input;
+  const { battle, visibilityGrid, nowMs } = input;
 
   if (visibilityGrid) {
     ctx.fillStyle = 'rgba(15, 20, 34, 0.56)';
@@ -709,9 +686,10 @@ function renderFogAndWeatherLayer(
 function renderCursorLayer(
   ctx: CanvasRenderingContext2D,
   input: BattleRenderInput,
-  tilePx: number
+  tilePx: number,
+  scale: number
 ): void {
-  const { battle, scale, nowMs } = input;
+  const { battle, nowMs } = input;
   const pulse = Math.round(
     ((Math.sin((nowMs / STATE_VISUALS.cursorPulsePeriodMs) * Math.PI * 2) + 1) / 2) * 2 * scale
   );
@@ -751,6 +729,7 @@ export function renderBattleCanvas(
   input: BattleRenderInput
 ): boolean {
   const tilePx = STATE_VISUALS.tileSize * input.scale;
+  const uiScale = tilePx / STATE_VISUALS.displayTileSize;
   const widthPx = input.battle.tactical.map.width * tilePx;
   const heightPx = input.battle.tactical.map.height * tilePx;
 
@@ -762,11 +741,11 @@ export function renderBattleCanvas(
   const combat = evaluateCombatVisuals(input.battle.lastCombatEvent, combatElapsed);
 
   renderTerrainLayer(ctx, input, baseTick, tilePx);
-  renderTacticalOverlayLayer(ctx, input, tilePx);
-  renderUnitsLayer(ctx, input, baseTick, tilePx, combat.strikes);
-  renderCombatAndTargetingLayer(ctx, input, tilePx, combat.strikes);
-  renderFogAndWeatherLayer(ctx, input, tilePx, widthPx, heightPx);
-  renderCursorLayer(ctx, input, tilePx);
+  renderTacticalOverlayLayer(ctx, input, tilePx, uiScale);
+  renderUnitsLayer(ctx, input, baseTick, tilePx, uiScale, combat.strikes);
+  renderCombatAndTargetingLayer(ctx, input, tilePx, uiScale, combat.strikes);
+  renderFogAndWeatherLayer(ctx, input, tilePx, uiScale, widthPx, heightPx);
+  renderCursorLayer(ctx, input, tilePx, uiScale);
 
   return combat.active;
 }

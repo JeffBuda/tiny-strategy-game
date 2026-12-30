@@ -42,6 +42,8 @@ export function MapEditorCanvas({
 
   const widthPx = draft.width * STATE_VISUALS.tileSize * scale;
   const heightPx = draft.height * STATE_VISUALS.tileSize * scale;
+  const cssWidthPx = draft.width * STATE_VISUALS.displayTileSize * scale;
+  const cssHeightPx = draft.height * STATE_VISUALS.displayTileSize * scale;
 
   const paintRef = useCallback(
     (canvas: HTMLCanvasElement | null) => {
@@ -93,7 +95,7 @@ export function MapEditorCanvas({
           height={heightPx}
           role="application"
           aria-label={`Map editor grid ${draft.width} by ${draft.height}`}
-          style={{ width: `${widthPx}px`, height: `${heightPx}px`, touchAction: 'none' }}
+          style={{ width: `${cssWidthPx}px`, height: `${cssHeightPx}px`, touchAction: 'none' }}
           className="pixelated-canvas block cursor-crosshair rounded-lg select-none"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}

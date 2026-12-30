@@ -10,6 +10,7 @@ export interface AtlasFrameRect {
 export interface ExtrudedAtlasManifest {
   readonly version: string;
   readonly atlasSize: number;
+  readonly usedHeight?: number;
   readonly tileSize: number;
   readonly extrudeBorderPx: number;
   readonly cellSize: number;

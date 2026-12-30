@@ -1,24 +1,32 @@
 #!/usr/bin/env node
 /**
- * Deterministic 32x32 pixel-art atlas compiler.
+ * Deterministic 64x64 pixel-art atlas compiler.
  * Emits:
- *  - dist/tsg-spritesheet-1x.png          Exact (maxFramesPerRow*32) x (rows*32) RGBA PNG for art:lint
+ *  - dist/tsg-spritesheet-1x.png          Exact (maxFramesPerRow*64) x (rows*64) RGBA PNG for art:lint
  *  - dist/tsg-spritesheet-atlas.json      Manifest metadata for 1x sheet
- *  - dist/tsg-spritesheet-preview.png     2x visual inspection preview across all 4 factions + Wait
- *  - public/art/tsg-atlas-extruded.png    Power-of-two (512x512) atlas with 1px extruded borders (34x34 stored)
+ *  - dist/tsg-autotiles-1x.png            1x sheet of every autotile permutation & smooth transition for art:lint
+ *  - dist/tsg-autotiles-atlas.json        Metadata for autotiles & transitions sheet
+ *  - dist/tsg-spritesheet-preview.png     Visual inspection preview across all 4 factions + Wait
+ *  - public/art/tsg-atlas-extruded.png    Power-of-two (2048x2048) atlas with 1px extruded borders (66x66 stored)
  *  - public/art/tsg-atlas-extruded.json   Runtime atlas coordinates for Canvas renderer
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ASSETS_MANIFEST, buildFxCatalog, buildManifestRows } from '../src/art/catalog.ts';
+import {
+  ASSETS_MANIFEST,
+  buildFxCatalog,
+  buildManifestRows,
+  buildTerrainAutotiles,
+  buildTerrainTransitions,
+} from '../src/art/catalog.ts';
 import { FACTION_IDS, resolvePaletteRgb } from '../src/art/palette.ts';
 import { encodePng } from './png-codec.mjs';
 
-const TILE = ASSETS_MANIFEST.tileSize;
+const TILE = ASSETS_MANIFEST.tileSize; // 64
 const MAX_FRAMES = ASSETS_MANIFEST.maxFramesPerRow;
 const EXTRUDE = 1;
-const CELL = TILE + EXTRUDE * 2; // 34x34 stored, 32x32 sampled
-const EXTRUDED_ATLAS_SIZE = 1024; // power-of-two <= 1024x1024 (30x30 = 900 tile slots)
+const CELL = TILE + EXTRUDE * 2; // 66x66 stored, 64x64 sampled
+const EXTRUDED_ATLAS_SIZE = 2048; // power-of-two (31x31 = 961 tile slots)
 
 function putPixel(buf, width, x, y, r, g, b, a) {
   const idx = (y * width + x) * 4;
@@ -44,7 +52,7 @@ function blitTile(buf, width, ox, oy, rows, faction = 'crimson', exhausted = fal
   }
 }
 
-/** Blit a 32x32 tile into a 34x34 extruded slot, duplicating edge pixels into the 1px border. */
+/** Blit a 64x64 tile into a 66x66 extruded slot, duplicating edge pixels into the 1px border. */
 function blitExtrudedTile(buf, width, cellX, cellY, rows) {
   const innerX = cellX + EXTRUDE;
   const innerY = cellY + EXTRUDE;
@@ -73,9 +81,11 @@ function blitExtrudedTile(buf, width, cellX, cellY, rows) {
 
 function buildSpritesheets() {
   const manifestRows = buildManifestRows();
+  const autotileRows = buildTerrainAutotiles();
+  const transitionRows = buildTerrainTransitions();
   const fxTiles = buildFxCatalog();
 
-  // 1) Exact 1x spritesheet for art:lint
+  // 1) Exact 1x spritesheet for art:lint (manifest terrains & units)
   const sheetW = MAX_FRAMES * TILE;
   const sheetH = manifestRows.length * TILE;
   const sheetRgba = new Uint8Array(sheetW * sheetH * 4);
@@ -113,7 +123,39 @@ function buildSpritesheets() {
     }),
   };
 
-  // 2) Power-of-two extruded atlas (512x512, 34x34 cells, 32x32 sampled)
+  // 1b) Exact 1x autotiles + transitions sheet for art:lint
+  const extraRows = [...autotileRows, ...transitionRows];
+  const autoW = MAX_FRAMES * TILE;
+  const autoH = extraRows.length * TILE;
+  const autoRgba = new Uint8Array(autoW * autoH * 4);
+  const autoAtlas = {
+    tileSize: TILE,
+    maxFramesPerRow: MAX_FRAMES,
+    width: autoW,
+    height: autoH,
+    rows: extraRows.map((row, rowIndex) => {
+      row.frames.forEach((frameRows, frameIndex) => {
+        blitTile(
+          autoRgba,
+          autoW,
+          frameIndex * TILE,
+          rowIndex * TILE,
+          frameRows,
+          'crimson',
+          false,
+          1
+        );
+      });
+      return {
+        index: rowIndex,
+        key: row.key,
+        id: row.id,
+        frameCount: row.frames.length,
+      };
+    }),
+  };
+
+  // 2) Power-of-two extruded atlas (2048x2048, 66x66 cells, 64x64 sampled)
   const cols = Math.floor(EXTRUDED_ATLAS_SIZE / CELL);
   const extrudedRgba = new Uint8Array(EXTRUDED_ATLAS_SIZE * EXTRUDED_ATLAS_SIZE * 4);
   const framesMap = {};
@@ -142,11 +184,21 @@ function buildSpritesheets() {
       pack(`${row.key}:${frameIdx}`, frameRows);
     });
   }
+  for (const row of autotileRows) {
+    row.frames.forEach((frameRows, frameIdx) => {
+      pack(`${row.key}:${frameIdx}`, frameRows);
+    });
+  }
+  for (const row of transitionRows) {
+    row.frames.forEach((frameRows, frameIdx) => {
+      pack(`${row.key}:${frameIdx}`, frameRows);
+    });
+  }
   for (const fx of fxTiles) {
     pack(`fx:${fx.id}`, fx.rows);
   }
 
-  // Backward-compatible frame aliases for the existing POC skirmish canvas (zero extra atlas pixels)
+  // Backward-compatible frame aliases (zero extra atlas pixels)
   const UNIT_ALIASES = {
     infantry: 'infantry_squad',
     tank: 'main_battle_tank',
@@ -178,9 +230,13 @@ function buildSpritesheets() {
     }
   }
 
+  const usedRows = Math.ceil(slot / cols);
+  const usedHeight = Math.min(EXTRUDED_ATLAS_SIZE, usedRows * CELL);
+
   const extrudedAtlas = {
-    version: '1.0.0',
+    version: '2.0.0',
     atlasSize: EXTRUDED_ATLAS_SIZE,
+    usedHeight,
     tileSize: TILE,
     extrudeBorderPx: EXTRUDE,
     cellSize: CELL,
@@ -188,14 +244,13 @@ function buildSpritesheets() {
     frames: framesMap,
   };
 
-  // 3) 2x visual preview sheet (all rows x [4 factions + Wait + frames])
-  const previewCols = FACTION_IDS.length + 1; // 5 factions + crimson Wait
-  const previewTile = TILE * 2;
+  // 3) 1x visual preview sheet (all manifest rows x [5 factions + crimson Wait])
+  const previewCols = FACTION_IDS.length + 1;
+  const previewTile = TILE;
   const previewPad = 4;
   const previewW = previewCols * (previewTile + previewPad) + previewPad;
   const previewH = manifestRows.length * (previewTile + previewPad) + previewPad;
   const previewRgba = new Uint8Array(previewW * previewH * 4);
-  // Dark slate backdrop (#1B1E2E)
   for (let i = 0; i < previewRgba.length; i += 4) {
     previewRgba[i] = 0x1b;
     previewRgba[i + 1] = 0x1e;
@@ -207,11 +262,11 @@ function buildSpritesheets() {
     FACTION_IDS.forEach((faction, c) => {
       const ox = previewPad + c * (previewTile + previewPad);
       const oy = previewPad + r * (previewTile + previewPad);
-      blitTile(previewRgba, previewW, ox, oy, baseFrame, faction, false, 2);
+      blitTile(previewRgba, previewW, ox, oy, baseFrame, faction, false, 1);
     });
     const waitX = previewPad + FACTION_IDS.length * (previewTile + previewPad);
     const waitY = previewPad + r * (previewTile + previewPad);
-    blitTile(previewRgba, previewW, waitX, waitY, baseFrame, 'crimson', true, 2);
+    blitTile(previewRgba, previewW, waitX, waitY, baseFrame, 'crimson', true, 1);
   });
 
   mkdirSync(path.resolve('dist'), { recursive: true });
@@ -221,6 +276,11 @@ function buildSpritesheets() {
   writeFileSync(
     path.resolve('dist/tsg-spritesheet-atlas.json'),
     `${JSON.stringify(sheetAtlas, null, 2)}\n`
+  );
+  writeFileSync(path.resolve('dist/tsg-autotiles-1x.png'), encodePng(autoW, autoH, autoRgba));
+  writeFileSync(
+    path.resolve('dist/tsg-autotiles-atlas.json'),
+    `${JSON.stringify(autoAtlas, null, 2)}\n`
   );
   writeFileSync(
     path.resolve('dist/tsg-spritesheet-preview.png'),
@@ -236,7 +296,7 @@ function buildSpritesheets() {
   );
 
   console.log(
-    `Built TSG spritesheets: 1x (${sheetW}x${sheetH}, ${manifestRows.length} rows), extruded (${EXTRUDED_ATLAS_SIZE}x${EXTRUDED_ATLAS_SIZE}, ${slot} tiles), preview (${previewW}x${previewH}).`
+    `Built TSG 64x64 spritesheets: 1x (${sheetW}x${sheetH}, ${manifestRows.length} rows), autotiles+transitions (${autoW}x${autoH}, ${extraRows.length} rows), extruded (${EXTRUDED_ATLAS_SIZE}x${EXTRUDED_ATLAS_SIZE}, ${slot} tiles, usedHeight=${usedHeight}), preview (${previewW}x${previewH}).`
   );
 }
 

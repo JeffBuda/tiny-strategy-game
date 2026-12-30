@@ -49,12 +49,15 @@ function makeMockCtx() {
 }
 
 function makeStubAtlas(): LoadedAtlasSet {
-  const rect = { x: 1, y: 1, w: 32, h: 32 };
+  const rect = { x: 1, y: 1, w: 64, h: 64 };
   const frames: Record<
     string,
     { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   > = {
     'terrain:plains:0': rect,
+    'terrain:plains_1:0': rect,
+    'terrain:plains_2:0': rect,
+    'terrain:plains_3:0': rect,
     'terrain:forest:0': rect,
     'terrain:mountain:0': rect,
     'terrain:road_h:0': rect,
@@ -63,6 +66,10 @@ function makeStubAtlas(): LoadedAtlasSet {
     'terrain:bridge_h:0': rect,
     'terrain:bridge_h:1': rect,
     'terrain:bridge_h:2': rect,
+    'terrain:bridge_h_sea:0': rect,
+    'terrain:bridge_h_sea:1': rect,
+    'terrain:bridge_h_sea:2': rect,
+    'terrain:bridge_h_river:0': rect,
     'terrain:sea:0': rect,
     'terrain:sea:1': rect,
     'terrain:sea:2': rect,
@@ -73,12 +80,18 @@ function makeStubAtlas(): LoadedAtlasSet {
     'terrain:city:0': rect,
     'terrain:city:1': rect,
     'terrain:factory:0': rect,
+    'terrain:factory:1': rect,
     'terrain:airport:0': rect,
+    'terrain:airport:1': rect,
     'terrain:port:0': rect,
+    'terrain:port:1': rect,
     'terrain:hq:0': rect,
     'terrain:hq:1': rect,
     'terrain:silo:0': rect,
     'terrain:silo_spent:0': rect,
+    'trans:coast_n:0': rect,
+    'trans:road_apron_e:0': rect,
+    'trans:forest_edge_n:0': rect,
     'unit:infantry_squad:idle:0': rect,
     'unit:ifv:idle:0': rect,
     'unit:main_battle_tank:idle:0': rect,
@@ -111,11 +124,12 @@ function makeStubAtlas(): LoadedAtlasSet {
   const img = {} as unknown as ImageBitmap;
   return {
     manifest: {
-      version: '1.0.0',
-      atlasSize: 1024,
-      tileSize: 32,
+      version: '2.0.0',
+      atlasSize: 2048,
+      usedHeight: 1122,
+      tileSize: 64,
       extrudeBorderPx: 1,
-      cellSize: 34,
+      cellSize: 66,
       totalSprites: Object.keys(frames).length,
       frames,
     },
