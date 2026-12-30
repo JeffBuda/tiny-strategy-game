@@ -1,16 +1,25 @@
 import { useCallback, useRef } from 'react';
+import { Minus, Plus } from 'lucide-react';
 import { STATE_VISUALS, type ZoomScale } from '@/art/state-visuals.config';
+import { ActionButton } from '@/components/elements/ActionButton';
 import type { BattleState, GridCoord } from '@/engine/battle.types';
 import type { GameAction } from '@/engine/gameStateMachine.types';
 import type { BattleDerivedView } from '@/hooks/useBattleDerived';
 import type { LoadedAtlasSet } from '@/lib/renderer/atlasTypes';
 import { renderBattleCanvas } from '@/lib/renderer/renderBattleCanvas';
 
+export interface MapFocusRequest {
+  readonly coord: GridCoord;
+  readonly seq: number;
+}
+
 export interface BattleCanvasProps {
   readonly battle: BattleState;
   readonly derived: BattleDerivedView;
   readonly atlas: LoadedAtlasSet | null;
   readonly scale: ZoomScale;
+  readonly onScaleChange: (next: ZoomScale) => void;
+  readonly focusRequest?: MapFocusRequest | null;
   readonly onDispatch: (action: GameAction) => void;
 }
 
@@ -32,12 +41,39 @@ interface DragGesture {
   readonly path: readonly GridCoord[];
 }
 
+interface PointerPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+interface PinchGesture {
+  readonly startDist: number;
+}
+
 const KEY_DELTAS: Readonly<Record<string, GridCoord | undefined>> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
 };
+
+const PINCH_ZOOM_IN_RATIO = 1.3;
+const PINCH_ZOOM_OUT_RATIO = 0.76;
+
+function stepZoomScale(current: ZoomScale, delta: -1 | 1): ZoomScale {
+  const scales = STATE_VISUALS.allowedScales;
+  const idx = scales.indexOf(current);
+  const nextIdx = Math.max(0, Math.min(scales.length - 1, idx + delta));
+  return scales[nextIdx] ?? current;
+}
+
+function getTwoPointerDistance(pointers: ReadonlyMap<number, PointerPoint>): number | null {
+  const iter = pointers.values();
+  const a = iter.next();
+  const b = iter.next();
+  if (a.done || b.done) return null;
+  return Math.max(1, Math.hypot(a.value.x - b.value.x, a.value.y - b.value.y));
+}
 
 function tileFromPointer(
   canvas: HTMLCanvasElement,
@@ -94,6 +130,49 @@ function advanceDragGesture(
   return drag;
 }
 
+function updatePinchZoom(
+  pinch: PinchGesture,
+  currentDist: number,
+  canvas: HTMLCanvasElement,
+  scaleRef: React.RefObject<ZoomScale>,
+  onScaleChange: (next: ZoomScale) => void
+): PinchGesture {
+  const ratio = currentDist / pinch.startDist;
+  const delta: -1 | 1 | 0 =
+    ratio >= PINCH_ZOOM_IN_RATIO ? 1 : ratio <= PINCH_ZOOM_OUT_RATIO ? -1 : 0;
+
+  if (delta !== 0) {
+    const next = stepZoomScale(scaleRef.current, delta);
+    if (next !== scaleRef.current) {
+      onScaleChange(next);
+      scaleRef.current = next;
+    }
+    canvas.style.transform = '';
+    return { startDist: currentDist };
+  }
+
+  const clamped = Math.max(0.82, Math.min(1.22, ratio));
+  canvas.style.transform = `scale(${clamped.toFixed(3)})`;
+  return pinch;
+}
+
+function finishSinglePointerDrag(
+  drag: DragGesture,
+  e: React.PointerEvent<HTMLCanvasElement>,
+  canvas: HTMLCanvasElement,
+  derived: BattleDerivedView,
+  onDispatch: (action: GameAction) => void
+): void {
+  const dest = drag.path.at(-1);
+  if (drag.mode === 'path' && drag.path.length >= 2 && dest) {
+    onDispatch({ type: 'BATTLE_MOVE_UNIT', payload: { to: dest, path: drag.path } });
+    return;
+  }
+  if (drag.moved) return;
+  const coord = tileFromPointer(canvas, e.clientX, e.clientY, derived.mapWidth, derived.mapHeight);
+  if (coord) onDispatch({ type: 'BATTLE_SELECT_TILE', payload: coord });
+}
+
 function renderSnapshotFrame(
   canvas: HTMLCanvasElement,
   snap: RenderFrameSnapshot,
@@ -118,24 +197,233 @@ function renderSnapshotFrame(
   });
 }
 
-export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: BattleCanvasProps) {
+function centerTileInViewport(viewport: HTMLDivElement, coord: GridCoord, tilePx: number): void {
+  const targetX = Math.max(0, (coord.x + 0.5) * tilePx - viewport.clientWidth / 2);
+  const targetY = Math.max(0, (coord.y + 0.5) * tilePx - viewport.clientHeight / 2);
+  if (typeof viewport.scrollTo === 'function') {
+    viewport.scrollTo({ left: targetX, top: targetY, behavior: 'smooth' });
+    return;
+  }
+  viewport.scrollLeft = targetX;
+  viewport.scrollTop = targetY;
+}
+
+function FloatingZoomControls({
+  scale,
+  onScaleChange,
+}: {
+  readonly scale: ZoomScale;
+  readonly onScaleChange: (next: ZoomScale) => void;
+}) {
+  const minScale = STATE_VISUALS.allowedScales[0];
+  const maxScale = STATE_VISUALS.allowedScales[STATE_VISUALS.allowedScales.length - 1];
+
+  return (
+    <div
+      role="group"
+      aria-label="Map zoom controls"
+      data-testid="map-zoom-controls"
+      className="pointer-events-auto absolute top-2 right-2 z-20 flex items-center gap-1 rounded-full border border-border/90 bg-card/90 p-1 shadow-md backdrop-blur-xs"
+    >
+      <ActionButton
+        size="sm"
+        variant="ghost"
+        data-testid="btn-zoom-out"
+        aria-label="Zoom out"
+        disabled={scale <= minScale}
+        className="h-8 min-h-0 w-8 rounded-full p-0"
+        onClick={() => onScaleChange(stepZoomScale(scale, -1))}
+      >
+        <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+      </ActionButton>
+      {STATE_VISUALS.allowedScales.map((z) => (
+        <ActionButton
+          key={z}
+          size="sm"
+          variant={scale === z ? 'default' : 'ghost'}
+          data-testid={`btn-zoom-${z}x`}
+          aria-pressed={scale === z}
+          className="h-8 min-h-0 rounded-full px-2.5 font-mono text-label"
+          onClick={() => onScaleChange(z)}
+        >
+          {`${z}×`}
+        </ActionButton>
+      ))}
+      <ActionButton
+        size="sm"
+        variant="ghost"
+        data-testid="btn-zoom-in"
+        aria-label="Zoom in"
+        disabled={scale >= maxScale}
+        className="h-8 min-h-0 w-8 rounded-full p-0"
+        onClick={() => onScaleChange(stepZoomScale(scale, 1))}
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+      </ActionButton>
+    </div>
+  );
+}
+
+function useBattlePointerGestures({
+  battle,
+  derived,
+  canvasElRef,
+  viewportRef,
+  scaleRef,
+  onScaleChangeRef,
+  onDispatch,
+}: {
+  readonly battle: BattleState;
+  readonly derived: BattleDerivedView;
+  readonly canvasElRef: React.RefObject<HTMLCanvasElement | null>;
+  readonly viewportRef: React.RefObject<HTMLDivElement | null>;
+  readonly scaleRef: React.RefObject<ZoomScale>;
+  readonly onScaleChangeRef: React.RefObject<(next: ZoomScale) => void>;
+  readonly onDispatch: (action: GameAction) => void;
+}) {
+  const dragRef = useRef<DragGesture | null>(null);
+  const activePointersRef = useRef<Map<number, PointerPoint>>(new Map());
+  const pinchRef = useRef<PinchGesture | null>(null);
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const canvas = canvasElRef.current;
+      const viewport = viewportRef.current;
+      if (!canvas || !viewport) return;
+
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      canvas.setPointerCapture(e.pointerId);
+
+      const pinchDist = getTwoPointerDistance(activePointersRef.current);
+      if (pinchDist !== null) {
+        dragRef.current = null;
+        pinchRef.current = { startDist: pinchDist };
+        return;
+      }
+
+      const coord = tileFromPointer(
+        canvas,
+        e.clientX,
+        e.clientY,
+        derived.mapWidth,
+        derived.mapHeight
+      );
+      if (!coord) return;
+      const onSel = isPathDragStart(battle, derived, coord);
+      dragRef.current = {
+        mode: onSel ? 'path' : 'pan',
+        pointerId: e.pointerId,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startScrollLeft: viewport.scrollLeft,
+        startScrollTop: viewport.scrollTop,
+        moved: false,
+        path: onSel ? [coord] : [],
+      };
+    },
+    [battle, canvasElRef, derived, viewportRef]
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const canvas = canvasElRef.current;
+      const viewport = viewportRef.current;
+      if (!canvas || !viewport) return;
+
+      if (activePointersRef.current.has(e.pointerId)) {
+        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      const pinchDist = pinchRef.current ? getTwoPointerDistance(activePointersRef.current) : null;
+      if (pinchRef.current && pinchDist !== null) {
+        pinchRef.current = updatePinchZoom(
+          pinchRef.current,
+          pinchDist,
+          canvas,
+          scaleRef,
+          onScaleChangeRef.current
+        );
+        return;
+      }
+
+      const drag = dragRef.current;
+      if (drag?.pointerId !== e.pointerId) return;
+      dragRef.current = advanceDragGesture(drag, e, canvas, viewport, derived, onDispatch);
+    },
+    [canvasElRef, derived, onDispatch, onScaleChangeRef, scaleRef, viewportRef]
+  );
+
+  const releasePointer = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>, commitTap: boolean) => {
+      const canvas = canvasElRef.current;
+      activePointersRef.current.delete(e.pointerId);
+      if (canvas?.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+
+      if (pinchRef.current) {
+        if (activePointersRef.current.size < 2) {
+          pinchRef.current = null;
+          if (canvas) canvas.style.transform = '';
+        }
+        dragRef.current = null;
+        return;
+      }
+
+      const drag = dragRef.current;
+      dragRef.current = null;
+      if (commitTap && drag && canvas) {
+        finishSinglePointerDrag(drag, e, canvas, derived, onDispatch);
+      }
+    },
+    [canvasElRef, derived, onDispatch]
+  );
+
+  return { handlePointerDown, handlePointerMove, releasePointer };
+}
+
+export function BattleCanvas({
+  battle,
+  derived,
+  atlas,
+  scale,
+  onScaleChange,
+  focusRequest = null,
+  onDispatch,
+}: BattleCanvasProps) {
   const tilePx = STATE_VISUALS.tileSize * scale;
   const canvasW = derived.mapWidth * tilePx;
   const canvasH = derived.mapHeight * tilePx;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
-  const dragRef = useRef<DragGesture | null>(null);
+  const lastFocusSeqRef = useRef<number>(0);
   const lastEventIdRef = useRef<number>(battle.lastCombatEvent?.eventId ?? 0);
   const combatStartMsRef = useRef<number | null>(null);
+  const scaleRef = useRef<ZoomScale>(scale);
+  const onScaleChangeRef = useRef(onScaleChange);
   const snapshotRef = useRef<RenderFrameSnapshot>({ battle, derived, atlas, scale });
 
-  const syncLatestRef = useCallback(
+  const syncViewportRef = useCallback(
     (node: HTMLDivElement | null) => {
       viewportRef.current = node;
+      scaleRef.current = scale;
+      onScaleChangeRef.current = onScaleChange;
       snapshotRef.current = { battle, derived, atlas, scale };
+      if (!node) return;
+
+      if (focusRequest && focusRequest.seq !== lastFocusSeqRef.current) {
+        lastFocusSeqRef.current = focusRequest.seq;
+        centerTileInViewport(node, focusRequest.coord, tilePx);
+      }
+
+      const handleWheel = (event: WheelEvent): void => {
+        if (!event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        const next = stepZoomScale(scaleRef.current, event.deltaY < 0 ? 1 : -1);
+        if (next !== scaleRef.current) onScaleChangeRef.current(next);
+      };
+      node.addEventListener('wheel', handleWheel, { passive: false });
+      return () => node.removeEventListener('wheel', handleWheel);
     },
-    [atlas, battle, derived, scale]
+    [atlas, battle, derived, focusRequest, onScaleChange, scale, tilePx]
   );
 
   // React 19 ref callback with cleanup drives the rAF loop with zero useEffect calls.
@@ -157,70 +445,15 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent<HTMLCanvasElement>) => {
-      const canvas = canvasElRef.current;
-      const viewport = viewportRef.current;
-      if (!canvas || !viewport) return;
-      const coord = tileFromPointer(
-        canvas,
-        e.clientX,
-        e.clientY,
-        derived.mapWidth,
-        derived.mapHeight
-      );
-      if (!coord) return;
-      const onSel = isPathDragStart(battle, derived, coord);
-      canvas.setPointerCapture(e.pointerId);
-      dragRef.current = {
-        mode: onSel ? 'path' : 'pan',
-        pointerId: e.pointerId,
-        startClientX: e.clientX,
-        startClientY: e.clientY,
-        startScrollLeft: viewport.scrollLeft,
-        startScrollTop: viewport.scrollTop,
-        moved: false,
-        path: onSel ? [coord] : [],
-      };
-    },
-    [battle, derived]
-  );
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<HTMLCanvasElement>) => {
-      const drag = dragRef.current;
-      const canvas = canvasElRef.current;
-      const viewport = viewportRef.current;
-      if (drag?.pointerId !== e.pointerId || !canvas || !viewport) return;
-      dragRef.current = advanceDragGesture(drag, e, canvas, viewport, derived, onDispatch);
-    },
-    [derived, onDispatch]
-  );
-
-  const handlePointerUp = useCallback(
-    (e: React.PointerEvent<HTMLCanvasElement>) => {
-      const drag = dragRef.current;
-      const canvas = canvasElRef.current;
-      dragRef.current = null;
-      if (!drag || !canvas) return;
-      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
-      const dest = drag.path.at(-1);
-      if (drag.mode === 'path' && drag.path.length >= 2 && dest) {
-        onDispatch({ type: 'BATTLE_MOVE_UNIT', payload: { to: dest, path: drag.path } });
-        return;
-      }
-      if (drag.moved) return;
-      const coord = tileFromPointer(
-        canvas,
-        e.clientX,
-        e.clientY,
-        derived.mapWidth,
-        derived.mapHeight
-      );
-      if (coord) onDispatch({ type: 'BATTLE_SELECT_TILE', payload: coord });
-    },
-    [derived.mapHeight, derived.mapWidth, onDispatch]
-  );
+  const { handlePointerDown, handlePointerMove, releasePointer } = useBattlePointerGestures({
+    battle,
+    derived,
+    canvasElRef,
+    viewportRef,
+    scaleRef,
+    onScaleChangeRef,
+    onDispatch,
+  });
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -239,30 +472,31 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
   );
 
   return (
-    <div
-      ref={syncLatestRef}
-      tabIndex={0}
-      role="application"
-      aria-label="Tiny Strategy Game tactical battle map"
-      data-testid="battle-viewport"
-      onKeyDown={handleKeyDown}
-      className="relative w-full overflow-auto rounded-xl border border-border bg-[#1B1E2E] shadow-inner focus:ring-2 focus:ring-ring focus:outline-hidden"
-    >
-      <div className="flex min-w-fit items-center justify-center p-1">
-        <canvas
-          ref={bindCanvasLoop}
-          width={canvasW}
-          height={canvasH}
-          data-testid="battle-canvas"
-          style={{ width: `${canvasW}px`, height: `${canvasH}px` }}
-          className="pixelated-canvas block select-none"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={() => {
-            dragRef.current = null;
-          }}
-        />
+    <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[#1B1E2E]">
+      <FloatingZoomControls scale={scale} onScaleChange={onScaleChange} />
+      <div
+        ref={syncViewportRef}
+        tabIndex={0}
+        role="application"
+        aria-label="Tiny Strategy Game tactical battle map"
+        data-testid="battle-viewport"
+        onKeyDown={handleKeyDown}
+        className="h-full w-full overflow-auto focus:ring-2 focus:ring-ring focus:outline-hidden focus:ring-inset"
+      >
+        <div className="flex min-h-full min-w-full items-center justify-center p-4">
+          <canvas
+            ref={bindCanvasLoop}
+            width={canvasW}
+            height={canvasH}
+            data-testid="battle-canvas"
+            style={{ width: `${canvasW}px`, height: `${canvasH}px` }}
+            className="pixelated-canvas block origin-center transition-transform duration-75 select-none"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={(e) => releasePointer(e, true)}
+            onPointerCancel={(e) => releasePointer(e, false)}
+          />
+        </div>
       </div>
     </div>
   );

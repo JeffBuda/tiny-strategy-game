@@ -13,13 +13,17 @@ function BattleHarness({ initial }: { readonly initial?: GameState }) {
   return <BattleScreen state={state} showWipFeatures={false} onDispatch={dispatch} />;
 }
 
-describe('Tutorial Campaign UI, Contextual Popups, and Top-Right HUD Help Pill', () => {
-  it('shows first-visit welcome banner, opens top-right Context Help modal with all tabs, and launches Mission 1', () => {
+describe('Tutorial Campaign UI, Collapsible Objective Pill, and Top-Right HUD Help Pill', () => {
+  it('shows first-visit welcome pill, opens top-right Context Help modal with all tabs, and runs collapsible Mission 1 pill', () => {
     render(<BattleHarness />);
 
-    // First-visit welcome strip is visible on default Island Strait Skirmish
+    // First-visit welcome pill is visible on default Island Strait Skirmish
     expect(screen.getByTestId('tutorial-welcome-banner')).toBeTruthy();
+
+    // Verify Tutorial button inside Game drawer tab
+    fireEvent.click(screen.getByTestId('drawer-tab-game'));
     expect(screen.getByTestId('btn-open-tutorial').textContent).toContain('Tutorial (0/7)');
+    fireEvent.click(screen.getByTestId('btn-drawer-collapse'));
 
     // Open top-right Help pill and verify Context, Rules, Units (24), and Terrain (15) tabs
     fireEvent.click(screen.getByTestId('btn-battle-help'));
@@ -44,13 +48,18 @@ describe('Tutorial Campaign UI, Contextual Popups, and Top-Right HUD Help Pill',
     expect(screen.getByTestId('tutorial-briefing-modal')).toBeTruthy();
     expect(screen.queryByTestId('tutorial-welcome-banner')).toBeNull();
 
-    // Deploy forces -> Briefing closes, live Objective Bar appears
+    // Deploy forces -> Briefing closes, compact collapsible Objective Pill appears collapsed by default
     fireEvent.click(screen.getByTestId('btn-tutorial-deploy'));
     expect(screen.queryByTestId('tutorial-briefing-modal')).toBeNull();
     expect(screen.getByTestId('tutorial-objective-bar')).toBeTruthy();
-    expect(screen.getByTestId('tutorial-mission-badge').textContent).toContain('Mission 1/7');
+    expect(screen.getByTestId('tutorial-mission-badge').textContent).toContain('M1/7');
+    expect(screen.queryByTestId('tutorial-objective-details')).toBeNull();
 
-    // Re-open Briefing via Objective Bar, then exit back to skirmish
+    // Expand Objective Pill -> checklist, Briefing, and Exit controls appear
+    fireEvent.click(screen.getByTestId('btn-tutorial-pill-toggle'));
+    expect(screen.getByTestId('tutorial-objective-details')).toBeTruthy();
+
+    // Re-open Briefing via expanded Objective Pill, then exit back to skirmish
     fireEvent.click(screen.getByTestId('btn-tutorial-briefing'));
     expect(screen.getByTestId('tutorial-briefing-modal')).toBeTruthy();
     fireEvent.click(screen.getByTestId('btn-tutorial-deploy'));
@@ -87,11 +96,11 @@ describe('Tutorial Campaign UI, Contextual Popups, and Top-Right HUD Help Pill',
     const nextBtn = screen.getByTestId('btn-tutorial-next');
     expect(nextBtn).toBeTruthy();
     fireEvent.click(nextBtn);
-    expect(screen.getByTestId('tutorial-mission-badge').textContent).toContain('Mission 2/7');
+    expect(screen.getByTestId('tutorial-mission-badge').textContent).toContain('M2/7');
     unmount();
   });
 
-  it('allows dismissing the first-visit welcome banner cleanly', () => {
+  it('allows dismissing the first-visit welcome pill cleanly', () => {
     render(<BattleHarness />);
     expect(screen.getByTestId('tutorial-welcome-banner')).toBeTruthy();
     fireEvent.click(screen.getByTestId('btn-welcome-dismiss'));

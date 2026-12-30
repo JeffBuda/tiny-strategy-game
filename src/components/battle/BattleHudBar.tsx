@@ -1,10 +1,12 @@
 import {
   Crosshair,
   EyeOff,
+  FastForward,
   Flag,
   Package,
   Rocket,
   Shield,
+  SkipForward,
   Undo2,
   Waves,
   Wrench,
@@ -43,19 +45,17 @@ function TerrainInfoCard({ derived }: { readonly derived: BattleDerivedView }) {
   return (
     <div
       data-testid="hud-terrain-card"
-      className="rounded-xl border border-border bg-muted/60 px-3 py-2"
+      className="flex min-w-0 items-center gap-1.5 rounded-lg border border-border bg-muted/60 px-2 py-1 text-label"
     >
-      <div className="flex items-center gap-1.5 text-label font-semibold text-foreground">
-        <Shield className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-        <span>{derived.cursorTerrainLabel}</span>
-      </div>
-      <p className="font-mono text-label text-warning">
-        {`DEF ${renderDefenseStars(derived.cursorDefenseStars)}`}
-      </p>
+      <Shield className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+      <span className="truncate font-semibold text-foreground">{derived.cursorTerrainLabel}</span>
+      <span className="shrink-0 font-mono text-warning">
+        {renderDefenseStars(derived.cursorDefenseStars)}
+      </span>
       {derived.cursorCapturable && derived.cursorCapturePoints !== null ? (
-        <p className="text-label text-muted-foreground">
-          {`CAP ${derived.cursorCapturePoints}/${derived.cursorCaptureMax}`}
-        </p>
+        <span className="shrink-0 font-mono text-muted-foreground">
+          {`${derived.cursorCapturePoints}/${derived.cursorCaptureMax}`}
+        </span>
       ) : null}
     </div>
   );
@@ -67,40 +67,37 @@ function UnitInfoCard({ derived }: { readonly derived: BattleDerivedView }) {
     return (
       <div
         data-testid="hud-unit-card"
-        className="rounded-xl border border-border bg-muted/60 px-3 py-2"
+        className="flex min-w-0 items-center gap-1.5 rounded-lg border border-border bg-muted/60 px-2 py-1 text-label"
       >
-        <p className="text-label font-semibold text-foreground">No Unit</p>
-        <p className="text-label text-muted-foreground">Tap a unit or facility</p>
+        <span className="truncate font-semibold text-muted-foreground">Tap unit or facility</span>
       </div>
     );
   }
-  const ammoText = unit.maxAmmo > 0 ? ` · A ${unit.ammo}/${unit.maxAmmo}` : '';
+  const ammoText = unit.maxAmmo > 0 ? ` · A${unit.ammo}` : '';
   return (
     <div
       data-testid="hud-unit-card"
-      className="rounded-xl border border-border bg-muted/60 px-3 py-2"
+      className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border bg-muted/60 px-2 py-1 text-label"
     >
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-label font-semibold text-foreground">{unit.name}</span>
-        {unit.hasActed ? (
-          <StatusBadge tone="neutral" compact>
-            Wait
-          </StatusBadge>
-        ) : null}
-        {unit.isSubmerged ? (
-          <StatusBadge tone="action" compact>
-            Submerged
-          </StatusBadge>
-        ) : null}
-        {unit.isStealthed ? (
-          <StatusBadge tone="caution" compact>
-            Stealth
-          </StatusBadge>
-        ) : null}
-      </div>
-      <p className="font-mono text-label text-muted-foreground">
-        {`HP ${unit.visualHp}/10 · F ${unit.fuel}/${unit.maxFuel}${ammoText}`}
-      </p>
+      <span className="truncate font-semibold text-foreground">{unit.name}</span>
+      <span className="shrink-0 font-mono text-muted-foreground">
+        {`HP${unit.visualHp} · F${unit.fuel}${ammoText}`}
+      </span>
+      {unit.hasActed ? (
+        <StatusBadge tone="neutral" compact>
+          Wait
+        </StatusBadge>
+      ) : null}
+      {unit.isSubmerged ? (
+        <StatusBadge tone="action" compact>
+          Sub
+        </StatusBadge>
+      ) : null}
+      {unit.isStealthed ? (
+        <StatusBadge tone="caution" compact>
+          Stealth
+        </StatusBadge>
+      ) : null}
     </div>
   );
 }
@@ -128,6 +125,7 @@ function CargoUnloadPills({
             variant={p.selectedForUnload ? 'default' : 'outline'}
             disabled={!p.canUnloadNow}
             data-testid={`btn-unload-${p.unitId}`}
+            className="h-9 min-h-[36px]"
             onClick={() =>
               onDispatch({ type: 'BATTLE_START_UNLOAD', payload: { cargoUnitId: p.unitId } })
             }
@@ -151,8 +149,10 @@ function ObjectiveActions({
     <>
       {derived.canCapture ? (
         <ActionButton
+          size="sm"
           variant="default"
           data-testid="btn-battle-capture"
+          className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_CAPTURE' })}
         >
           <Flag className="h-4 w-4" aria-hidden="true" />
@@ -162,8 +162,10 @@ function ObjectiveActions({
 
       {derived.canFireSilo && !derived.isSiloTargeting ? (
         <ActionButton
+          size="sm"
           variant="destructive"
           data-testid="btn-battle-silo"
+          className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_START_SILO' })}
         >
           <Rocket className="h-4 w-4" aria-hidden="true" />
@@ -173,8 +175,10 @@ function ObjectiveActions({
 
       {derived.canConfirmSilo ? (
         <ActionButton
+          size="sm"
           variant="destructive"
           data-testid="btn-battle-confirm-silo"
+          className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_CONFIRM_SILO' })}
         >
           <Rocket className="h-4 w-4" aria-hidden="true" />
@@ -196,8 +200,10 @@ function UtilityActions({
     <>
       {derived.canSupply ? (
         <ActionButton
+          size="sm"
           variant="secondary"
           data-testid="btn-battle-supply"
+          className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_SUPPLY' })}
         >
           <Wrench className="h-4 w-4" aria-hidden="true" />
@@ -207,8 +213,10 @@ function UtilityActions({
 
       {derived.canSubmergeToggle ? (
         <ActionButton
+          size="sm"
           variant="secondary"
           data-testid="btn-battle-dive"
+          className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_TOGGLE_SUBMERGE' })}
         >
           <Waves className="h-4 w-4" aria-hidden="true" />
@@ -218,8 +226,10 @@ function UtilityActions({
 
       {derived.canStealthToggle ? (
         <ActionButton
+          size="sm"
           variant="secondary"
           data-testid="btn-battle-stealth"
+          className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_TOGGLE_STEALTH' })}
         >
           <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -230,13 +240,55 @@ function UtilityActions({
   );
 }
 
-function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
+function AiTurnButtons({
+  derived,
+  isGameOver,
+  onDispatch,
+}: {
+  readonly derived: BattleDerivedView;
+  readonly isGameOver: boolean;
+  readonly onDispatch: (action: GameAction) => void;
+}) {
+  if (!derived.isActivePlayerAi || isGameOver) return null;
+  const nextSpeed = derived.aiSpeed === 'normal' ? 'fast' : 'normal';
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <>
+      <ActionButton
+        size="sm"
+        variant={derived.aiSpeed === 'fast' ? 'default' : 'outline'}
+        data-testid="btn-ai-speed"
+        className="h-9 min-h-[36px]"
+        onClick={() => onDispatch({ type: 'BATTLE_SET_AI_SPEED', payload: { speed: nextSpeed } })}
+      >
+        <FastForward className="h-4 w-4" aria-hidden="true" />
+        <span>{derived.aiSpeed === 'fast' ? '2×' : '1×'}</span>
+      </ActionButton>
+      <ActionButton
+        size="sm"
+        variant="secondary"
+        data-testid="btn-ai-skip"
+        className="h-9 min-h-[36px]"
+        onClick={() => onDispatch({ type: 'BATTLE_SKIP_AI_TURN' })}
+      >
+        <SkipForward className="h-4 w-4" aria-hidden="true" />
+        <span>Skip AI</span>
+      </ActionButton>
+    </>
+  );
+}
+
+function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
+  const isGameOver = battle.tactical.winState.isGameOver;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <AiTurnButtons derived={derived} isGameOver={isGameOver} onDispatch={onDispatch} />
+
       {derived.canFire ? (
         <ActionButton
+          size="sm"
           variant="destructive"
           data-testid="btn-battle-fire"
+          className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_ATTACK' })}
         >
           <Crosshair className="h-4 w-4" aria-hidden="true" />
@@ -249,8 +301,10 @@ function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
 
       {derived.canWait ? (
         <ActionButton
+          size="sm"
           variant="secondary"
           data-testid="btn-battle-wait"
+          className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_WAIT' })}
         >
           Wait
@@ -259,8 +313,10 @@ function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
 
       {derived.canCancel ? (
         <ActionButton
+          size="sm"
           variant="outline"
           data-testid="btn-battle-cancel"
+          className="h-9 min-h-[36px]"
           onClick={() => onDispatch({ type: 'BATTLE_CANCEL' })}
         >
           <Undo2 className="h-4 w-4" aria-hidden="true" />
@@ -269,9 +325,11 @@ function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
       ) : null}
 
       <ActionButton
+        size="sm"
         variant="default"
         data-testid="btn-battle-end-turn"
-        disabled={battle.tactical.winState.isGameOver || derived.isActivePlayerAi}
+        className="ml-auto h-9 min-h-[36px]"
+        disabled={isGameOver || derived.isActivePlayerAi}
         onClick={() => onDispatch({ type: 'BATTLE_END_TURN' })}
       >
         End Turn
@@ -285,29 +343,25 @@ export function BattleHudBar({ battle, derived, onDispatch }: BattleHudBarProps)
     <section
       aria-label="Tactical unit and terrain HUD"
       data-testid="battle-hud-bar"
-      className="rounded-2xl border border-border bg-card/95 p-3 shadow-sm"
-      style={{ paddingBottom: 'calc(var(--sab) + 0.75rem)' }}
+      className="shrink-0 border-t border-border bg-card/95 px-3 py-2 backdrop-blur-xs"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-4">
-          <TerrainInfoCard derived={derived} />
-          <UnitInfoCard derived={derived} />
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2">
+            <TerrainInfoCard derived={derived} />
+            <UnitInfoCard derived={derived} />
+          </div>
+          <TacticalActions battle={battle} derived={derived} onDispatch={onDispatch} />
         </div>
-        <TacticalActions battle={battle} derived={derived} onDispatch={onDispatch} />
-      </div>
 
-      {derived.cargoPassengers.length > 0 ? (
-        <div className="mt-2 border-t border-border pt-2">
+        {derived.cargoPassengers.length > 0 ? (
           <CargoUnloadPills passengers={derived.cargoPassengers} onDispatch={onDispatch} />
-        </div>
-      ) : null}
+        ) : null}
 
-      <p
-        data-testid="battle-status-line"
-        className="mt-2 truncate text-label text-muted-foreground"
-      >
-        {battle.statusMessage}
-      </p>
+        <p data-testid="battle-status-line" className="truncate text-label text-muted-foreground">
+          {battle.statusMessage}
+        </p>
+      </div>
     </section>
   );
 }

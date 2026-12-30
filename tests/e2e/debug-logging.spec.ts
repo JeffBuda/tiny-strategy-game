@@ -5,6 +5,8 @@ test.describe('Debug logging & console buffer persistence', () => {
     page,
   }) => {
     await page.goto('./');
+    await page.getByTestId('drawer-tab-debug').click();
+    await page.getByRole('tab', { name: 'Dev / App' }).click();
     await page.getByTestId('btn-open-diagnostics').click();
 
     await page.getByTestId('btn-emit-debug').click();
@@ -20,6 +22,8 @@ test.describe('Debug logging & console buffer persistence', () => {
     await expect(page.getByTestId('log-tab')).toContainText('Demo warning from Hello World');
 
     await page.reload();
+    await expect(page.getByTestId('hello-greeting')).toBeVisible();
+
     if (await toggle.isVisible()) {
       await toggle.click();
     }

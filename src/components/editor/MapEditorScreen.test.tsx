@@ -28,7 +28,8 @@ describe('Map Editor UI, Library, JSON Import/Export, and Play Now flow', () => 
   it('opens Map Editor, edits terrain & properties with symmetry/undo/redo, saves, imports JSON, and launches Play Now', async () => {
     render(<EditorBattleHarness />);
 
-    // Open Map Editor from BattleScreen top bar
+    // Open Map Editor from Game bottom drawer tab
+    fireEvent.click(screen.getByTestId('drawer-tab-game'));
     fireEvent.click(screen.getByTestId('btn-open-map-editor'));
     expect(screen.getByTestId('map-editor-screen')).toBeTruthy();
     expect(screen.getByTestId('editor-validation-ok')).toBeTruthy();
@@ -133,11 +134,13 @@ describe('Map Editor UI, Library, JSON Import/Export, and Play Now flow', () => 
     });
 
     // Launch saved custom map directly from Match Setup too
+    fireEvent.click(screen.getByTestId('drawer-tab-game'));
     fireEvent.click(screen.getByTestId('btn-match-setup'));
     fireEvent.click(screen.getByTestId('btn-launch-match'));
     expect(screen.getByTestId('battle-canvas')).toBeTruthy();
 
     // Open Editor and return via Back button
+    fireEvent.click(screen.getByTestId('drawer-tab-game'));
     fireEvent.click(screen.getByTestId('btn-open-map-editor'));
     fireEvent.click(screen.getByTestId('btn-editor-back'));
     expect(screen.queryByTestId('map-editor-screen')).toBeNull();
