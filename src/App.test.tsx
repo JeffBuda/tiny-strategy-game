@@ -32,12 +32,11 @@ describe('App integration (Tiny Strategy Battle, Diagnostics Hub, Console, Logs,
     await user.type(input, 'firedup crimson on{enter}');
     expect(screen.getByTestId('battle-firedup-badge')).toHaveTextContent('FIRED UP!');
 
-    // Select Crimson submarine and target Cobalt submarine via console, then click Fire
+    // Select Crimson Virginia submarine via console (auto-locks adjacent Cobalt submarine), then click Fire
     await user.type(input, 'select 5 4{enter}');
-    await user.type(input, 'select 6 4{enter}');
     expect(screen.getByTestId('btn-battle-fire')).toBeInTheDocument();
     await user.click(screen.getByTestId('btn-battle-fire'));
-    expect(screen.getByTestId('battle-status-line')).toHaveTextContent(/Submarine/i);
+    expect(screen.getByTestId('battle-status-line')).toHaveTextContent(/Virginia/i);
 
     // End turn switches to Cobalt
     await user.click(screen.getByTestId('btn-battle-end-turn'));

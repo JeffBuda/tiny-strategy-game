@@ -107,7 +107,21 @@ describe('PWA, versioning, persistence, and utility libs', () => {
     const json = serializeSave(initial, 12345);
     const parsed = parseSaveJson(json);
     expect(parsed?.state.seed).toBe('save-seed');
+    expect(parsed?.state.battle.mapId).toBe('island-strait');
     expect(parsed?.lastTimestampMs).toBe(12345);
+
+    // Stale schemaVersion=1 save migrates shell fields while resetting battle cleanly
+    const legacy = validateAndMigrateState({
+      schemaVersion: 1,
+      seed: 'legacy-seed',
+      rngState: 77,
+      gamePhase: 'HELLO',
+      counter: 9,
+      elapsedSeconds: 12,
+    });
+    expect(legacy?.counter).toBe(9);
+    expect(legacy?.battle.tactical.phase).toBe('ORDERS');
+
     expect(parseSaveJson('not-json')).toBeNull();
     expect(validateAndMigrateState({})).toBeNull();
   });

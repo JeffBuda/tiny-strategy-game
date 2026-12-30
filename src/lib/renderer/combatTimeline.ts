@@ -1,6 +1,6 @@
 import type { FxTileId } from '@/art/fx';
 import { STATE_VISUALS } from '@/art/state-visuals.config';
-import type { CombatEvent, GridCoord, UnitKind } from '@/engine/battle.types';
+import type { CombatEvent, GridCoord } from '@/engine/battle.types';
 
 export type ProjectileStyle = 'tracer' | 'shell' | 'torpedo' | 'missile';
 
@@ -25,12 +25,33 @@ export interface CombatVisualSnapshot {
   readonly strikes: readonly ActiveStrikeVisual[];
 }
 
-export function projectileStyleForUnit(unitType: UnitKind): ProjectileStyle {
-  if (unitType === 'artillery' || unitType === 'battleship' || unitType === 'bomber') {
-    return 'shell';
-  }
-  if (unitType === 'submarine') return 'torpedo';
-  if (unitType === 'fighter' || unitType === 'copter') return 'missile';
+const SHELL_UNITS: Readonly<Record<string, true | undefined>> = {
+  sp_artillery: true,
+  heavy_tank: true,
+  main_battle_tank: true,
+};
+
+const TORPEDO_UNITS: Readonly<Record<string, true | undefined>> = {
+  attack_submarine: true,
+};
+
+const MISSILE_UNITS: Readonly<Record<string, true | undefined>> = {
+  anti_armor_squad: true,
+  rocket_artillery: true,
+  sam_battery: true,
+  attack_copter: true,
+  strike_uav: true,
+  attack_jet: true,
+  air_superiority_fighter: true,
+  stealth_multirole: true,
+  guided_destroyer: true,
+  missile_cruiser: true,
+};
+
+export function projectileStyleForUnit(unitType: string): ProjectileStyle {
+  if (TORPEDO_UNITS[unitType]) return 'torpedo';
+  if (MISSILE_UNITS[unitType]) return 'missile';
+  if (SHELL_UNITS[unitType]) return 'shell';
   return 'tracer';
 }
 
@@ -46,7 +67,7 @@ function evaluateStrike(
   elapsedMs: number,
   attackerId: string,
   defenderId: string,
-  attackerType: UnitKind,
+  attackerType: string,
   from: GridCoord,
   to: GridCoord,
   damageHp: number

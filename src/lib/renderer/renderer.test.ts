@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createInitialBattleState } from '@/engine/battleMap';
 import { createGameReducer, createInitialGameState } from '@/engine/gameStateMachine';
+import { getTacticalConfig } from '@/engine/tacticsCatalog';
+import { createInitialBattleSession } from '@/engine/tacticsSession';
+import {
+  asTacticalState,
+  computeVisibilityGridForActivePlayer,
+  findAttackableEnemies,
+  findUnitReachableTiles,
+} from '@/engine/tacticsSessionHelpers';
+import { previewCombat } from '@/engine/tactics/index';
 import type { LoadedAtlasSet } from './atlasTypes';
 import { classifyPathTile, evaluateCombatVisuals, projectileStyleForUnit } from './combatTimeline';
 import { drawPixelText, measurePixelText } from './pixelFont';
@@ -39,71 +47,78 @@ function makeMockCtx() {
 }
 
 function makeStubAtlas(): LoadedAtlasSet {
+  const rect = { x: 1, y: 1, w: 32, h: 32 };
   const frames: Record<
     string,
     { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   > = {
-    'terrain:plains:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:forest:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:mountain:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:road_h:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:road_v:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:bridge_h:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:bridge_h:1': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:bridge_h:2': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:sea:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:sea:1': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:sea:2': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:shoal:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:shoal:1': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:shoal:2': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:city:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:city:1': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:hq:0': { x: 1, y: 1, w: 32, h: 32 },
-    'terrain:hq:1': { x: 1, y: 1, w: 32, h: 32 },
-    'unit:infantry:idle:0': { x: 1, y: 1, w: 32, h: 32 },
-    'unit:tank:idle:0': { x: 1, y: 1, w: 32, h: 32 },
-    'unit:tank:move:0': { x: 1, y: 1, w: 32, h: 32 },
-    'unit:submarine:idle:0': { x: 1, y: 1, w: 32, h: 32 },
-    'unit:submarine:attack:0': { x: 1, y: 1, w: 32, h: 32 },
-    'unit:submarine:attack:1': { x: 1, y: 1, w: 32, h: 32 },
-    'unit:submarine:submerged:0': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:arrow_tail': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:arrow_straight': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:arrow_corner': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:arrow_head': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:explosion_0': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:explosion_1': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:badge_capture': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:badge_dive': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:badge_repair': { x: 1, y: 1, w: 32, h: 32 },
-    'fx:badge_low_supply': { x: 1, y: 1, w: 32, h: 32 },
+    'terrain:plains:0': rect,
+    'terrain:forest:0': rect,
+    'terrain:mountain:0': rect,
+    'terrain:road_h:0': rect,
+    'terrain:road_v:0': rect,
+    'terrain:river:0': rect,
+    'terrain:bridge_h:0': rect,
+    'terrain:bridge_h:1': rect,
+    'terrain:bridge_h:2': rect,
+    'terrain:sea:0': rect,
+    'terrain:sea:1': rect,
+    'terrain:sea:2': rect,
+    'terrain:shoal:0': rect,
+    'terrain:shoal:1': rect,
+    'terrain:shoal:2': rect,
+    'terrain:reef:0': rect,
+    'terrain:city:0': rect,
+    'terrain:city:1': rect,
+    'terrain:factory:0': rect,
+    'terrain:airport:0': rect,
+    'terrain:port:0': rect,
+    'terrain:hq:0': rect,
+    'terrain:hq:1': rect,
+    'terrain:silo:0': rect,
+    'terrain:silo_spent:0': rect,
+    'unit:infantry_squad:idle:0': rect,
+    'unit:ifv:idle:0': rect,
+    'unit:main_battle_tank:idle:0': rect,
+    'unit:main_battle_tank:move:0': rect,
+    'unit:sp_artillery:idle:0': rect,
+    'unit:heavy_tiltrotor:idle:0': rect,
+    'unit:stealth_multirole:idle:0': rect,
+    'unit:stealth_multirole:stealth:0': rect,
+    'unit:attack_submarine:idle:0': rect,
+    'unit:attack_submarine:attack:0': rect,
+    'unit:attack_submarine:attack:1': rect,
+    'unit:attack_submarine:submerged:0': rect,
+    'unit:guided_destroyer:idle:0': rect,
+    'unit:anti_armor_squad:idle:0': rect,
+    'unit:rocket_artillery:idle:0': rect,
+    'unit:attack_copter:idle:0': rect,
+    'unit:air_superiority_fighter:idle:0': rect,
+    'unit:missile_cruiser:idle:0': rect,
+    'fx:arrow_tail': rect,
+    'fx:arrow_straight': rect,
+    'fx:arrow_corner': rect,
+    'fx:arrow_head': rect,
+    'fx:explosion_0': rect,
+    'fx:explosion_1': rect,
+    'fx:badge_capture': rect,
+    'fx:badge_dive': rect,
+    'fx:badge_repair': rect,
+    'fx:badge_low_supply': rect,
   };
   const img = {} as unknown as ImageBitmap;
   return {
     manifest: {
       version: '1.0.0',
-      atlasSize: 512,
+      atlasSize: 1024,
       tileSize: 32,
       extrudeBorderPx: 1,
       cellSize: 34,
       totalSprites: Object.keys(frames).length,
       frames,
     },
-    ready: {
-      crimson: img,
-      cobalt: img,
-      amber: img,
-      emerald: img,
-      neutral: img,
-    },
-    exhausted: {
-      crimson: img,
-      cobalt: img,
-      amber: img,
-      emerald: img,
-      neutral: img,
-    },
+    ready: { crimson: img, cobalt: img, amber: img, emerald: img, neutral: img },
+    exhausted: { crimson: img, cobalt: img, amber: img, emerald: img, neutral: img },
     hitFlash: img,
   };
 }
@@ -137,16 +152,15 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
     expect(classifyPathTile([{ x: 0, y: 0 }], 0)).toBeNull();
   });
 
-  it('maps projectile styles and evaluates combat strike + counter-attack timeline', () => {
-    expect(projectileStyleForUnit('artillery')).toBe('shell');
-    expect(projectileStyleForUnit('submarine')).toBe('torpedo');
-    expect(projectileStyleForUnit('fighter')).toBe('missile');
-    expect(projectileStyleForUnit('tank')).toBe('tracer');
+  it('maps projectile styles for 24-unit roster and evaluates combat timeline', () => {
+    expect(projectileStyleForUnit('sp_artillery')).toBe('shell');
+    expect(projectileStyleForUnit('attack_submarine')).toBe('torpedo');
+    expect(projectileStyleForUnit('air_superiority_fighter')).toBe('missile');
+    expect(projectileStyleForUnit('infantry_squad')).toBe('tracer');
 
     const reduce = createGameReducer();
     let state = createInitialGameState('render-combat-seed');
     state = reduce(state, { type: 'BATTLE_SELECT_TILE', payload: { x: 5, y: 4 } });
-    state = reduce(state, { type: 'BATTLE_SELECT_TILE', payload: { x: 6, y: 4 } });
     state = reduce(state, { type: 'BATTLE_ATTACK' });
     const event = state.battle.lastCombatEvent;
     expect(event).not.toBeNull();
@@ -166,20 +180,33 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
     expect(afterDone.active).toBe(false);
   });
 
-  it('renders all 6 layers including overlays, Fired Up FX, Low-HP smoke, targeting, and combat', () => {
+  it('renders all 6 layers including overlays, FoW shroud, weather, Fired Up FX, Low-HP smoke, and combat', () => {
     const reduce = createGameReducer();
     let state = createInitialGameState('render-full');
     state = reduce(state, {
       type: 'BATTLE_DEBUG_FIRED_UP',
-      payload: { faction: 'crimson', active: true },
+      payload: { playerId: 'p1', active: true },
     });
     state = reduce(state, {
       type: 'BATTLE_DEBUG_SET_HP',
-      payload: { unitId: 'os-tank-1', hp: 3 },
+      payload: { unitId: 'p1-tank-1', hp: 3 },
     });
+    state = reduce(state, { type: 'BATTLE_SET_WEATHER', payload: { weather: 'rain' } });
+    state = reduce(state, { type: 'BATTLE_DEBUG_SET_FOW', payload: { enabled: true } });
     state = reduce(state, { type: 'BATTLE_SELECT_TILE', payload: { x: 5, y: 4 } });
-    state = reduce(state, { type: 'BATTLE_SELECT_TILE', payload: { x: 6, y: 4 } });
 
+    const config = getTacticalConfig();
+    const reachableCoords = findUnitReachableTiles(state.battle.tactical, 'p1-sub-1', config);
+    const attackRangeCoords = findAttackableEnemies(state.battle.tactical, 'p1-sub-1', config).map(
+      (a) => a.unit.position
+    );
+    const visibilityGrid = computeVisibilityGridForActivePlayer(state.battle.tactical, config);
+    const preview = previewCombat(
+      asTacticalState(state.battle.tactical),
+      config,
+      'p1-sub-1',
+      'p2-sub-1'
+    );
     const { ctx } = makeMockCtx();
     const atlas = makeStubAtlas();
     const activeBefore = renderBattleCanvas(ctx, {
@@ -190,21 +217,22 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
           { x: 4, y: 2 },
           { x: 5, y: 2 },
         ],
-        pendingMove: null,
       },
       atlas,
       scale: 2,
       nowMs: 300,
-      reachableCoords: [{ x: 4, y: 2 }],
-      attackRangeCoords: [{ x: 6, y: 4 }],
+      reachableCoords,
+      loadJoinCoords: [{ x: 2, y: 4 }],
+      unloadCoords: [{ x: 1, y: 4 }],
+      attackRangeCoords,
+      siloBlastCoords: [{ x: 8, y: 2 }],
+      visibilityGrid,
       lockedForecast: {
-        attackerId: 'os-sub-1',
-        defenderId: 'bm-sub-1',
-        damagePercent: 62,
-        damageHp: 6,
-        counterPercent: 25,
-        counterHp: 3,
+        attackerId: 'p1-sub-1',
+        defenderId: 'p2-sub-1',
+        preview,
         isIndirect: false,
+        luckEnabled: true,
       },
       combatStartMs: null,
     });
@@ -212,7 +240,8 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
     expect(ctx.imageSmoothingEnabled).toBe(false);
     expect(ctx.drawImage).toHaveBeenCalled();
 
-    // Now trigger attack and render mid-combat frame
+    // Trigger attack and render mid-combat frame in Snow weather
+    state = reduce(state, { type: 'BATTLE_SET_WEATHER', payload: { weather: 'snow' } });
     state = reduce(state, { type: 'BATTLE_ATTACK' });
     const activeMid = renderBattleCanvas(ctx, {
       battle: state.battle,
@@ -220,20 +249,28 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
       scale: 2,
       nowMs: 1295,
       reachableCoords: [],
+      loadJoinCoords: [],
+      unloadCoords: [],
       attackRangeCoords: [],
+      siloBlastCoords: [],
+      visibilityGrid: null,
       lockedForecast: null,
       combatStartMs: 1000,
     });
     expect(activeMid).toBe(true);
 
-    // Also render default initial board cleanly
+    // Render default initial board cleanly
     const activeDefault = renderBattleCanvas(ctx, {
-      battle: createInitialBattleState(),
+      battle: createInitialBattleSession('default-render'),
       atlas,
       scale: 1,
       nowMs: 0,
       reachableCoords: [],
+      loadJoinCoords: [],
+      unloadCoords: [],
       attackRangeCoords: [],
+      siloBlastCoords: [],
+      visibilityGrid: null,
       lockedForecast: null,
       combatStartMs: null,
     });

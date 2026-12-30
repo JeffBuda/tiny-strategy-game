@@ -1,6 +1,8 @@
-import type { PlayableFactionKind, UnitKind } from '@/engine/battle.types';
+import type { BattlePlayerId } from '@/engine/battle.types';
 import { COMMANDS, isCommandType } from '@/engine/commands';
 import type { GameAction, GamePhase } from '@/engine/gameStateMachine.types';
+import { getTacticalConfig } from '@/engine/tacticsCatalog';
+import { computeBattleStateHash, exportBattleReplayJson } from '@/engine/tacticsSession';
 import type { DebugLogCategory } from '@/lib/debugLog';
 import { isRecord, lookup } from '@/lib/records';
 import type { DebugCommandDef, DebugCommandResult } from './types';
@@ -11,31 +13,19 @@ const VALID_PHASES: Readonly<Record<string, GamePhase>> = {
   playground: 'PLAYGROUND',
 };
 
-const VALID_FACTIONS: Readonly<Record<string, PlayableFactionKind>> = {
-  crimson: 'crimson',
-  red: 'crimson',
-  p1: 'crimson',
-  cobalt: 'cobalt',
-  blue: 'cobalt',
-  p2: 'cobalt',
-  amber: 'amber',
-  yellow: 'amber',
-  p3: 'amber',
-  emerald: 'emerald',
-  green: 'emerald',
-  p4: 'emerald',
-};
-
-const VALID_UNITS: Readonly<Record<string, UnitKind>> = {
-  infantry: 'infantry',
-  tank: 'tank',
-  artillery: 'artillery',
-  battleship: 'battleship',
-  submarine: 'submarine',
-  lander: 'lander',
-  copter: 'copter',
-  fighter: 'fighter',
-  bomber: 'bomber',
+const VALID_PLAYERS: Readonly<Record<string, BattlePlayerId>> = {
+  p1: 'p1',
+  crimson: 'p1',
+  red: 'p1',
+  p2: 'p2',
+  cobalt: 'p2',
+  blue: 'p2',
+  p3: 'p3',
+  amber: 'p3',
+  yellow: 'p3',
+  p4: 'p4',
+  emerald: 'p4',
+  green: 'p4',
 };
 
 const VALID_LOG_CATEGORIES: Readonly<Record<string, DebugLogCategory>> = {
@@ -61,9 +51,12 @@ const SIMPLE_BATTLE_ACTIONS: Readonly<Record<string, GameAction | undefined>> = 
   BATTLE_END_TURN: { type: 'BATTLE_END_TURN' },
   BATTLE_WAIT: { type: 'BATTLE_WAIT' },
   BATTLE_CAPTURE: { type: 'BATTLE_CAPTURE' },
+  BATTLE_TOGGLE_SUBMERGE: { type: 'BATTLE_TOGGLE_SUBMERGE' },
+  BATTLE_TOGGLE_STEALTH: { type: 'BATTLE_TOGGLE_STEALTH' },
+  BATTLE_SUPPLY: { type: 'BATTLE_SUPPLY' },
   BATTLE_CANCEL: { type: 'BATTLE_CANCEL' },
+  BATTLE_SURRENDER: { type: 'BATTLE_SURRENDER' },
   BATTLE_RESET: { type: 'BATTLE_RESET' },
-  BATTLE_ACTIVATE_CO_POWER: { type: 'BATTLE_ACTIVATE_CO_POWER' },
 };
 
 function buildActionForType(type: GameAction['type'], parsed: unknown): GameAction | string {
@@ -125,26 +118,23 @@ function createTacticalDebugCommands(): readonly DebugCommandDef[] {
   return [
     {
       name: 'firedup',
-      usage: 'firedup [faction] [on|off]',
-      description: 'Toggle Fired Up CO Power sheen & sparks for a faction.',
+      usage: 'firedup [player|faction] [on|off]',
+      description: 'Toggle Fired Up CO sheen & sparks for a faction.',
       run: (args, ctx) => {
-        const rawFaction = (args[0] ?? ctx.state.battle.activeFaction).toLowerCase();
-        const faction = lookup(VALID_FACTIONS, rawFaction) ?? ctx.state.battle.activeFaction;
+        const activePlayer = ctx.state.battle.tactical.activePlayerId;
+        const rawPlayer = (args[0] ?? activePlayer).toLowerCase();
+        const playerId = lookup(VALID_PLAYERS, rawPlayer) ?? activePlayer;
         const flagArg = args[1]?.toLowerCase();
-        const active =
-          flagArg === 'off'
-            ? false
-            : flagArg === 'on'
-              ? true
-              : !ctx.state.battle.economies[faction].coPowerActive;
-        ctx.dispatch({ type: 'BATTLE_DEBUG_FIRED_UP', payload: { faction, active } });
-        return { ok: true, output: `Fired Up ${active ? 'enabled' : 'disabled'} for ${faction}.` };
+        const currentlyOn = ctx.state.battle.tactical.activeCoTier[playerId] !== 'none';
+        const active = flagArg === 'off' ? false : flagArg === 'on' ? true : !currentlyOn;
+        ctx.dispatch({ type: 'BATTLE_DEBUG_FIRED_UP', payload: { playerId, active } });
+        return { ok: true, output: `Fired Up ${active ? 'enabled' : 'disabled'} for ${playerId}.` };
       },
     },
     {
       name: 'hp',
       usage: 'hp <unitId> <1-10>',
-      description: 'Set a unit HP (e.g. "hp os-tank-1 3" to preview Low-HP smoke & badge).',
+      description: 'Set a unit visual HP (1-10) to preview Low-HP smoke & badge.',
       run: (args, ctx) => {
         const unitId = args[0]?.trim();
         const hp = Number(args[1]);
@@ -159,19 +149,111 @@ function createTacticalDebugCommands(): readonly DebugCommandDef[] {
     },
     {
       name: 'spawn',
-      usage: 'spawn <unit> <faction> <x> <y>',
-      description: 'Spawn any of the 9 units for orange/blue/yellow/green at tile (x,y).',
+      usage: 'spawn <unitId> <player> <x> <y>',
+      description: 'Spawn any of the 24 config unit types at tile (x,y).',
       run: (args, ctx) => {
-        const unitType = lookup(VALID_UNITS, (args[0] ?? '').toLowerCase());
-        const faction = lookup(VALID_FACTIONS, (args[1] ?? '').toLowerCase());
+        const config = getTacticalConfig();
+        const unitType = (args[0] ?? '').toLowerCase();
+        const playerId = lookup(VALID_PLAYERS, (args[1] ?? '').toLowerCase());
         const x = Number(args[2]);
         const y = Number(args[3]);
-        if (!unitType || !faction || !Number.isInteger(x) || !Number.isInteger(y)) {
-          return { ok: false, output: 'Usage: spawn <unit> <orange|blue|yellow|green> <x> <y>' };
+        if (!config.units[unitType] || !playerId || !Number.isInteger(x) || !Number.isInteger(y)) {
+          return {
+            ok: false,
+            output: `Usage: spawn <unitId> <p1|p2|p3|p4|crimson|cobalt|amber|emerald> <x> <y>`,
+          };
         }
-        ctx.dispatch({ type: 'BATTLE_DEBUG_SPAWN', payload: { unitType, faction, x, y } });
-        return { ok: true, output: `Spawned ${faction} ${unitType} at (${x},${y}).` };
+        ctx.dispatch({ type: 'BATTLE_DEBUG_SPAWN', payload: { unitType, playerId, x, y } });
+        return { ok: true, output: `Spawned ${playerId} ${unitType} at (${x},${y}).` };
       },
+    },
+    {
+      name: 'weather',
+      usage: 'weather <clear|rain|snow>',
+      description: 'Switch active battlefield weather.',
+      run: (args, ctx) => {
+        const config = getTacticalConfig();
+        const weather = (args[0] ?? '').toLowerCase();
+        if (!config.weather[weather]) {
+          return { ok: false, output: `Usage: weather <${config.weatherIds.join('|')}>` };
+        }
+        ctx.dispatch({ type: 'BATTLE_SET_WEATHER', payload: { weather } });
+        return { ok: true, output: `Weather set to ${weather}.` };
+      },
+    },
+    {
+      name: 'fow',
+      usage: 'fow <on|off>',
+      description: 'Toggle Fog of War shroud on the active battle.',
+      run: (args, ctx) => {
+        const flag = (args[0] ?? '').toLowerCase();
+        const enabled =
+          flag === 'on' ? true : flag === 'off' ? false : !ctx.state.battle.tactical.fogOfWar;
+        ctx.dispatch({ type: 'BATTLE_DEBUG_SET_FOW', payload: { enabled } });
+        return { ok: true, output: `Fog of War ${enabled ? 'enabled' : 'disabled'}.` };
+      },
+    },
+    {
+      name: 'funds',
+      usage: 'funds <player> <amount>',
+      description: 'Set faction treasury funds.',
+      run: (args, ctx) => {
+        const playerId = lookup(VALID_PLAYERS, (args[0] ?? '').toLowerCase());
+        const amount = Number(args[1]);
+        if (!playerId || !Number.isFinite(amount)) {
+          return { ok: false, output: 'Usage: funds <p1|p2|p3|p4|crimson|cobalt> <amount>' };
+        }
+        ctx.dispatch({ type: 'BATTLE_DEBUG_SET_FUNDS', payload: { playerId, amount } });
+        return {
+          ok: true,
+          output: `Set ${playerId} funds to ${Math.max(0, Math.trunc(amount))}G.`,
+        };
+      },
+    },
+    {
+      name: 'produce',
+      usage: 'produce <unitId> <factoryId>',
+      description: 'Produce a unit at an owned factory, airport, or port.',
+      run: (args, ctx) => {
+        const unitType = (args[0] ?? '').toLowerCase();
+        const factoryId = args[1]?.trim();
+        if (!unitType || !factoryId)
+          return { ok: false, output: 'Usage: produce <unitId> <factoryId>' };
+        ctx.dispatch({ type: 'BATTLE_PRODUCE_UNIT', payload: { factoryId, unitType } });
+        return { ok: true, output: `Dispatched PRODUCE_UNIT ${unitType} at ${factoryId}.` };
+      },
+    },
+    {
+      name: 'silo',
+      usage: 'silo <x> <y>',
+      description: 'Launch Missile Silo with selected capturer at target (x, y).',
+      run: (args, ctx) => {
+        const x = Number(args[0]);
+        const y = Number(args[1]);
+        if (!Number.isInteger(x) || !Number.isInteger(y)) {
+          return { ok: false, output: 'Usage: silo <x> <y>' };
+        }
+        ctx.dispatch({ type: 'BATTLE_CONFIRM_SILO', payload: { targetCoord: { x, y } } });
+        return { ok: true, output: `Dispatched silo strike at (${x},${y}).` };
+      },
+    },
+    {
+      name: 'hash',
+      usage: 'hash',
+      description: 'Print deterministic SHA-256 state hash of the tactical engine.',
+      run: (_args, ctx) => ({
+        ok: true,
+        output: computeBattleStateHash(ctx.state.battle),
+      }),
+    },
+    {
+      name: 'replay',
+      usage: 'replay',
+      description: 'Print portable replay JSON for the current battle.',
+      run: (_args, ctx) => ({
+        ok: true,
+        output: exportBattleReplayJson(ctx.state.battle),
+      }),
     },
     {
       name: 'select',
@@ -199,10 +281,10 @@ function createTacticalDebugCommands(): readonly DebugCommandDef[] {
     {
       name: 'battlereset',
       usage: 'battlereset',
-      description: 'Reset the Island Strait skirmish map to Day 1.',
+      description: 'Reset the active skirmish map to Day 1.',
       run: (_args, ctx) => {
         ctx.dispatch({ type: 'BATTLE_RESET' });
-        return { ok: true, output: 'Reset Island Strait skirmish.' };
+        return { ok: true, output: 'Reset skirmish map.' };
       },
     },
   ];

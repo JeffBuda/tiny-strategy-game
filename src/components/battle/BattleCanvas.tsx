@@ -54,12 +54,23 @@ function tileFromPointer(
   return { x, y };
 }
 
+function isPathDragStart(
+  battle: BattleState,
+  derived: BattleDerivedView,
+  coord: GridCoord
+): boolean {
+  const sel = derived.selectedUnit;
+  if (!sel || battle.tactical.pendingAction !== null || battle.targetMode?.kind === 'silo') {
+    return false;
+  }
+  return sel.position.x === coord.x && sel.position.y === coord.y;
+}
+
 function advanceDragGesture(
   drag: DragGesture,
   e: React.PointerEvent<HTMLCanvasElement>,
   canvas: HTMLCanvasElement,
   viewport: HTMLDivElement,
-  battle: BattleState,
   derived: BattleDerivedView,
   onDispatch: (action: GameAction) => void
 ): DragGesture {
@@ -73,7 +84,7 @@ function advanceDragGesture(
     }
     return drag;
   }
-  const coord = tileFromPointer(canvas, e.clientX, e.clientY, battle.width, battle.height);
+  const coord = tileFromPointer(canvas, e.clientX, e.clientY, derived.mapWidth, derived.mapHeight);
   if (!coord) return drag;
   const nextPath = derived.extendDragPath(drag.path, coord);
   if (nextPath && nextPath !== drag.path) {
@@ -83,10 +94,34 @@ function advanceDragGesture(
   return drag;
 }
 
+function renderSnapshotFrame(
+  canvas: HTMLCanvasElement,
+  snap: RenderFrameSnapshot,
+  nowMs: number,
+  combatStartMs: number | null
+): void {
+  const ctx = snap.atlas ? canvas.getContext('2d') : null;
+  if (!ctx || !snap.atlas) return;
+  renderBattleCanvas(ctx, {
+    battle: snap.battle,
+    atlas: snap.atlas,
+    scale: snap.scale,
+    nowMs,
+    reachableCoords: snap.derived.reachableCoords,
+    loadJoinCoords: snap.derived.loadJoinCoords,
+    unloadCoords: snap.derived.unloadCoords,
+    attackRangeCoords: snap.derived.attackRangeCoords,
+    siloBlastCoords: snap.derived.siloBlastCoords,
+    visibilityGrid: snap.derived.visibilityGrid,
+    lockedForecast: snap.derived.lockedForecast,
+    combatStartMs,
+  });
+}
+
 export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: BattleCanvasProps) {
   const tilePx = STATE_VISUALS.tileSize * scale;
-  const canvasW = battle.width * tilePx;
-  const canvasH = battle.height * tilePx;
+  const canvasW = derived.mapWidth * tilePx;
+  const canvasH = derived.mapHeight * tilePx;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
@@ -115,19 +150,7 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
         lastEventIdRef.current = curEventId;
         combatStartMsRef.current = nowMs;
       }
-      const ctx = snap.atlas ? canvas.getContext('2d') : null;
-      if (ctx && snap.atlas) {
-        renderBattleCanvas(ctx, {
-          battle: snap.battle,
-          atlas: snap.atlas,
-          scale: snap.scale,
-          nowMs,
-          reachableCoords: snap.derived.reachableCoords,
-          attackRangeCoords: snap.derived.attackRangeCoords,
-          lockedForecast: snap.derived.lockedForecast,
-          combatStartMs: combatStartMsRef.current,
-        });
-      }
+      renderSnapshotFrame(canvas, snap, nowMs, combatStartMsRef.current);
       rafId = window.requestAnimationFrame(frame);
     };
     rafId = window.requestAnimationFrame(frame);
@@ -139,11 +162,15 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
       const canvas = canvasElRef.current;
       const viewport = viewportRef.current;
       if (!canvas || !viewport) return;
-      const coord = tileFromPointer(canvas, e.clientX, e.clientY, battle.width, battle.height);
+      const coord = tileFromPointer(
+        canvas,
+        e.clientX,
+        e.clientY,
+        derived.mapWidth,
+        derived.mapHeight
+      );
       if (!coord) return;
-      const sel = derived.selectedUnit;
-      const onSel =
-        sel !== null && battle.pendingMove === null && sel.x === coord.x && sel.y === coord.y;
+      const onSel = isPathDragStart(battle, derived, coord);
       canvas.setPointerCapture(e.pointerId);
       dragRef.current = {
         mode: onSel ? 'path' : 'pan',
@@ -156,7 +183,7 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
         path: onSel ? [coord] : [],
       };
     },
-    [battle.height, battle.pendingMove, battle.width, derived.selectedUnit]
+    [battle, derived]
   );
 
   const handlePointerMove = useCallback(
@@ -165,9 +192,9 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
       const canvas = canvasElRef.current;
       const viewport = viewportRef.current;
       if (drag?.pointerId !== e.pointerId || !canvas || !viewport) return;
-      dragRef.current = advanceDragGesture(drag, e, canvas, viewport, battle, derived, onDispatch);
+      dragRef.current = advanceDragGesture(drag, e, canvas, viewport, derived, onDispatch);
     },
-    [battle, derived, onDispatch]
+    [derived, onDispatch]
   );
 
   const handlePointerUp = useCallback(
@@ -183,10 +210,16 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
         return;
       }
       if (drag.moved) return;
-      const coord = tileFromPointer(canvas, e.clientX, e.clientY, battle.width, battle.height);
+      const coord = tileFromPointer(
+        canvas,
+        e.clientX,
+        e.clientY,
+        derived.mapWidth,
+        derived.mapHeight
+      );
       if (coord) onDispatch({ type: 'BATTLE_SELECT_TILE', payload: coord });
     },
-    [battle.height, battle.width, onDispatch]
+    [derived.mapHeight, derived.mapWidth, onDispatch]
   );
 
   const handleKeyDown = useCallback(
@@ -194,15 +227,15 @@ export function BattleCanvas({ battle, derived, atlas, scale, onDispatch }: Batt
       const delta = KEY_DELTAS[e.key];
       if (delta) {
         e.preventDefault();
-        const nx = Math.max(0, Math.min(battle.width - 1, battle.cursor.x + delta.x));
-        const ny = Math.max(0, Math.min(battle.height - 1, battle.cursor.y + delta.y));
+        const nx = Math.max(0, Math.min(derived.mapWidth - 1, battle.cursor.x + delta.x));
+        const ny = Math.max(0, Math.min(derived.mapHeight - 1, battle.cursor.y + delta.y));
         onDispatch({ type: 'BATTLE_SELECT_TILE', payload: { x: nx, y: ny } });
       } else if (e.key === 'Escape') {
         e.preventDefault();
         onDispatch({ type: 'BATTLE_CANCEL' });
       }
     },
-    [battle.cursor.x, battle.cursor.y, battle.height, battle.width, onDispatch]
+    [battle.cursor.x, battle.cursor.y, derived.mapHeight, derived.mapWidth, onDispatch]
   );
 
   return (

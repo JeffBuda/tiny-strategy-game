@@ -1,19 +1,3 @@
-import { createInitialBattleState } from './battleMap';
-import {
-  handleBattleActivateCoPower,
-  handleBattleAttack,
-  handleBattleCancel,
-  handleBattleCapture,
-  handleBattleDebugFiredUp,
-  handleBattleDebugSetHp,
-  handleBattleDebugSpawn,
-  handleBattleEndTurn,
-  handleBattleMove,
-  handleBattleSelectTile,
-  handleBattleSetPath,
-  handleBattleToggleDive,
-  handleBattleWait,
-} from './battleReducer';
 import {
   DEFAULT_GREETING,
   DEFAULT_SEED,
@@ -25,6 +9,36 @@ import type { GameAction, GameState } from './gameStateMachine.types';
 import type { MinigameRegistry } from './minigames/minigame.types';
 import { normalizeLog } from './minigames/replay';
 import { hashSeed, nextRandomInt } from './prng';
+import {
+  createInitialBattleSession,
+  handleBattleAttack,
+  handleBattleCancel,
+  handleBattleCapture,
+  handleBattleCloseProduction,
+  handleBattleConfirmSilo,
+  handleBattleDebugFiredUp,
+  handleBattleDebugSetFow,
+  handleBattleDebugSetFunds,
+  handleBattleDebugSetHp,
+  handleBattleDebugSpawn,
+  handleBattleDismissPrivacyCurtain,
+  handleBattleEndTurn,
+  handleBattleMove,
+  handleBattleNewMatch,
+  handleBattleProduce,
+  handleBattleSelectTile,
+  handleBattleSetPath,
+  handleBattleSetTheme,
+  handleBattleSetWeather,
+  handleBattleStartSilo,
+  handleBattleStartUnload,
+  handleBattleSupply,
+  handleBattleSurrender,
+  handleBattleToggleStealth,
+  handleBattleToggleSubmerge,
+  handleBattleUnload,
+  handleBattleWait,
+} from './tacticsSession';
 
 export interface EngineEnv {
   readonly minigames: Partial<MinigameRegistry>;
@@ -49,7 +63,7 @@ export function createInitialGameState(seed: string = DEFAULT_SEED): GameState {
       lastOutcome: null,
       completedCount: 0,
     },
-    battle: createInitialBattleState(),
+    battle: createInitialBattleSession(cleanSeed),
   };
 }
 
@@ -68,8 +82,8 @@ function handleTick(state: GameState, deltaSeconds: number): GameState {
 }
 
 function handleIncrement(state: GameState, amount = 1): GameState {
-  const step = Number.isFinite(amount) ? Math.trunc(amount) : 1;
-  return { ...state, counter: state.counter + step };
+  const stepAmt = Number.isFinite(amount) ? Math.trunc(amount) : 1;
+  return { ...state, counter: state.counter + stepAmt };
 }
 
 function handleRoll(state: GameState): GameState {
@@ -140,60 +154,114 @@ function handleDebugSetCounter(state: GameState, value: number): GameState {
   return { ...state, counter: nextValue };
 }
 
-function reduceBattleAction(state: GameState, action: GameAction): GameState | null {
+function withBattle(state: GameState, nextBattle: GameState['battle']): GameState {
+  return nextBattle === state.battle ? state : { ...state, battle: nextBattle };
+}
+
+function reduceBattleUnitAction(state: GameState, action: GameAction): GameState | null {
   switch (action.type) {
     case 'BATTLE_SELECT_TILE':
-      return { ...state, battle: handleBattleSelectTile(state.battle, action.payload) };
+      return withBattle(state, handleBattleSelectTile(state.battle, action.payload));
     case 'BATTLE_SET_PATH':
-      return { ...state, battle: handleBattleSetPath(state.battle, action.payload.path) };
+      return withBattle(state, handleBattleSetPath(state.battle, action.payload.path));
     case 'BATTLE_MOVE_UNIT':
-      return {
-        ...state,
-        battle: handleBattleMove(state.battle, action.payload.to, action.payload.path),
-      };
-    case 'BATTLE_ATTACK': {
-      const res = handleBattleAttack(state.battle, state.rngState, action.payload?.targetId);
-      return { ...state, battle: res.battle, rngState: res.rngState };
-    }
+      return withBattle(
+        state,
+        handleBattleMove(state.battle, action.payload.to, action.payload.path)
+      );
+    case 'BATTLE_ATTACK':
+      return withBattle(state, handleBattleAttack(state.battle, action.payload?.targetId));
     case 'BATTLE_WAIT':
-      return { ...state, battle: handleBattleWait(state.battle) };
+      return withBattle(state, handleBattleWait(state.battle));
     case 'BATTLE_CAPTURE':
-      return { ...state, battle: handleBattleCapture(state.battle) };
-    case 'BATTLE_TOGGLE_DIVE':
-      return { ...state, battle: handleBattleToggleDive(state.battle) };
+      return withBattle(state, handleBattleCapture(state.battle));
+    case 'BATTLE_TOGGLE_SUBMERGE':
+      return withBattle(state, handleBattleToggleSubmerge(state.battle));
+    case 'BATTLE_TOGGLE_STEALTH':
+      return withBattle(state, handleBattleToggleStealth(state.battle));
+    case 'BATTLE_SUPPLY':
+      return withBattle(state, handleBattleSupply(state.battle));
+    case 'BATTLE_START_UNLOAD':
+      return withBattle(state, handleBattleStartUnload(state.battle, action.payload.cargoUnitId));
+    case 'BATTLE_UNLOAD_UNIT':
+      return withBattle(
+        state,
+        handleBattleUnload(state.battle, action.payload.cargoUnitId, action.payload.destination)
+      );
+    case 'BATTLE_START_SILO':
+      return withBattle(state, handleBattleStartSilo(state.battle));
+    case 'BATTLE_CONFIRM_SILO':
+      return withBattle(state, handleBattleConfirmSilo(state.battle, action.payload?.targetCoord));
+    default:
+      return null;
+  }
+}
+
+function reduceBattleMetaAction(state: GameState, action: GameAction): GameState | null {
+  switch (action.type) {
+    case 'BATTLE_PRODUCE_UNIT':
+      return withBattle(
+        state,
+        handleBattleProduce(state.battle, action.payload.factoryId, action.payload.unitType)
+      );
+    case 'BATTLE_CLOSE_PRODUCTION':
+      return withBattle(state, handleBattleCloseProduction(state.battle));
     case 'BATTLE_CANCEL':
-      return { ...state, battle: handleBattleCancel(state.battle) };
-    case 'BATTLE_ACTIVATE_CO_POWER':
-      return { ...state, battle: handleBattleActivateCoPower(state.battle) };
+      return withBattle(state, handleBattleCancel(state.battle));
     case 'BATTLE_END_TURN':
-      return { ...state, battle: handleBattleEndTurn(state.battle) };
+      return withBattle(state, handleBattleEndTurn(state.battle));
+    case 'BATTLE_DISMISS_PRIVACY':
+      return withBattle(state, handleBattleDismissPrivacyCurtain(state.battle));
+    case 'BATTLE_SET_WEATHER':
+      return withBattle(state, handleBattleSetWeather(state.battle, action.payload.weather));
+    case 'BATTLE_SURRENDER':
+      return withBattle(state, handleBattleSurrender(state.battle));
+    case 'BATTLE_SET_THEME':
+      return withBattle(state, handleBattleSetTheme(state.battle, action.payload.themeId));
+    case 'BATTLE_NEW_MATCH':
+      return withBattle(state, handleBattleNewMatch(state.seed, action.payload.options));
     case 'BATTLE_RESET':
-      return { ...state, battle: createInitialBattleState() };
+      return withBattle(
+        state,
+        createInitialBattleSession(state.seed, {
+          mapId: state.battle.mapId,
+          themeId: state.battle.themeId,
+          fogOfWar: state.battle.tactical.fogOfWar,
+          skipPrivacyCurtain: state.battle.skipPrivacyCurtain,
+          luckEnabled: state.battle.tactical.luckEnabled,
+          weather: state.battle.tactical.weather,
+          maxTurns: state.battle.tactical.maxTurns,
+          propertyWinTarget: state.battle.tactical.propertyWinTarget,
+        })
+      );
     case 'BATTLE_DEBUG_FIRED_UP':
-      return {
-        ...state,
-        battle: handleBattleDebugFiredUp(
-          state.battle,
-          action.payload.faction,
-          action.payload.active
-        ),
-      };
+      return withBattle(
+        state,
+        handleBattleDebugFiredUp(state.battle, action.payload.playerId, action.payload.active)
+      );
     case 'BATTLE_DEBUG_SET_HP':
-      return {
-        ...state,
-        battle: handleBattleDebugSetHp(state.battle, action.payload.unitId, action.payload.hp),
-      };
+      return withBattle(
+        state,
+        handleBattleDebugSetHp(state.battle, action.payload.unitId, action.payload.hp)
+      );
     case 'BATTLE_DEBUG_SPAWN':
-      return {
-        ...state,
-        battle: handleBattleDebugSpawn(
+      return withBattle(
+        state,
+        handleBattleDebugSpawn(
           state.battle,
           action.payload.unitType,
-          action.payload.faction,
+          action.payload.playerId,
           action.payload.x,
           action.payload.y
-        ),
-      };
+        )
+      );
+    case 'BATTLE_DEBUG_SET_FUNDS':
+      return withBattle(
+        state,
+        handleBattleDebugSetFunds(state.battle, action.payload.playerId, action.payload.amount)
+      );
+    case 'BATTLE_DEBUG_SET_FOW':
+      return withBattle(state, handleBattleDebugSetFow(state.battle, action.payload.enabled));
     default:
       return null;
   }
@@ -203,8 +271,10 @@ export function createGameReducer(
   env: EngineEnv = EMPTY_ENV
 ): (state: GameState, action: GameAction) => GameState {
   return function gameReducer(state: GameState, action: GameAction): GameState {
-    const battleNext = reduceBattleAction(state, action);
-    if (battleNext !== null) return battleNext;
+    const unitNext = reduceBattleUnitAction(state, action);
+    if (unitNext !== null) return unitNext;
+    const metaNext = reduceBattleMetaAction(state, action);
+    if (metaNext !== null) return metaNext;
 
     switch (action.type) {
       case 'TICK':

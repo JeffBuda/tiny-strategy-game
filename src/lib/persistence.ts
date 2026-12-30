@@ -1,9 +1,22 @@
 /**
- * IndexedDB persistence + JSON save export/import with schema migration hook.
+ * IndexedDB persistence + JSON save export/import with schema migration hook
+ * and SHA-256 verified tactical state serialization.
  * Isolated from Service Worker caches so Force UI Update never loses saves.
  */
+import type { BattleState } from '@/engine/battle.types';
+import { SAVE_SCHEMA_VERSION } from '@/engine/constants';
 import { createInitialGameState } from '@/engine/gameStateMachine';
 import type { GamePhase, GameState } from '@/engine/gameStateMachine.types';
+import {
+  DEFAULT_MAP_ID,
+  DEFAULT_THEME_ID,
+  getBattleMapDefinition,
+  getTacticalConfig,
+  isBattleMapId,
+  isBattleThemeId,
+} from '@/engine/tacticsCatalog';
+import { asBattleEngineState, asTacticalState } from '@/engine/tacticsSessionHelpers';
+import { deserializeGameState, serializeGameState } from '@/engine/tactics/index';
 import { APP_CONFIG } from '@/lib/appConfig';
 import { isRecord } from '@/lib/records';
 import { withStorageNamespace } from '@/lib/storageNamespace';
@@ -38,6 +51,49 @@ function readCompletedCount(raw: Readonly<Record<string, unknown>>): number {
   return Math.max(0, Math.trunc(raw.minigames.completedCount));
 }
 
+function restoreBattleSession(
+  raw: Readonly<Record<string, unknown>>,
+  fallback: BattleState
+): BattleState {
+  if (raw.schemaVersion !== SAVE_SCHEMA_VERSION) return fallback;
+  const envelope = typeof raw.tacticalEnvelope === 'string' ? raw.tacticalEnvelope : null;
+  if (!envelope) return fallback;
+
+  const config = getTacticalConfig();
+  const parsed = deserializeGameState(envelope, config);
+  if (!parsed.ok) return fallback;
+
+  const rawBattle = isRecord(raw.battle) ? raw.battle : null;
+  const mapId =
+    rawBattle && typeof rawBattle.mapId === 'string' && isBattleMapId(rawBattle.mapId)
+      ? rawBattle.mapId
+      : DEFAULT_MAP_ID;
+  const themeId =
+    rawBattle && typeof rawBattle.themeId === 'string' && isBattleThemeId(rawBattle.themeId)
+      ? rawBattle.themeId
+      : DEFAULT_THEME_ID;
+  const mapDef = getBattleMapDefinition(mapId);
+
+  return {
+    ...fallback,
+    mapId,
+    mapName: mapDef.name,
+    themeId,
+    skipPrivacyCurtain:
+      rawBattle && typeof rawBattle.skipPrivacyCurtain === 'boolean'
+        ? rawBattle.skipPrivacyCurtain
+        : fallback.skipPrivacyCurtain,
+    privacyCurtainActive: false,
+    tactical: asBattleEngineState(parsed.state),
+    selectedUnitId: null,
+    plannedPath: [],
+    targetMode: null,
+    productionPropertyId: null,
+    lastCombatEvent: null,
+    statusMessage: `Restored ${mapDef.name} (Day ${parsed.state.turn}).`,
+  };
+}
+
 export function validateAndMigrateState(raw: unknown): GameState | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.seed !== 'string' || !raw.seed.trim()) return null;
@@ -54,6 +110,7 @@ export function validateAndMigrateState(raw: unknown): GameState | null {
 
   return {
     ...base,
+    schemaVersion: SAVE_SCHEMA_VERSION,
     seed: raw.seed.trim(),
     rngState: raw.rngState >>> 0,
     gamePhase: raw.gamePhase === 'MINIGAME' ? 'HELLO' : raw.gamePhase,
@@ -67,11 +124,19 @@ export function validateAndMigrateState(raw: unknown): GameState | null {
       lastOutcome: null,
       completedCount: readCompletedCount(raw),
     },
+    battle: restoreBattleSession(raw, base.battle),
+  };
+}
+
+function buildPersistedStateRecord(state: GameState): Readonly<Record<string, unknown>> {
+  return {
+    ...state,
+    tacticalEnvelope: serializeGameState(asTacticalState(state.battle.tactical)),
   };
 }
 
 export function serializeSave(state: GameState, lastTimestampMs = Date.now()): string {
-  return JSON.stringify({ state, lastTimestampMs }, null, 2);
+  return JSON.stringify({ state: buildPersistedStateRecord(state), lastTimestampMs }, null, 2);
 }
 
 export function parseSaveJson(json: string): PersistedRun | null {
@@ -114,10 +179,11 @@ function openDatabase(): Promise<IDBDatabase | null> {
 export function persistRun(state: GameState, lastTimestampMs = Date.now()): Promise<boolean> {
   return openDatabase().then((db) => {
     if (!db) return false;
+    const record = buildPersistedStateRecord(state);
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
-      const request = store.put({ state, lastTimestampMs }, KEY);
+      const request = store.put({ state: record, lastTimestampMs }, KEY);
       request.onsuccess = () => resolve(true);
       request.onerror = () => reject(request.error ?? new Error('IndexedDB put failed'));
       tx.oncomplete = () => db.close();
