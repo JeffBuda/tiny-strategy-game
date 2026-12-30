@@ -14,6 +14,7 @@ import type {
   CombatEvent,
   GridCoord,
 } from './battle.types';
+import type { CustomMapDocument } from './mapEditor/mapEditor.types';
 import { hashSeed } from './prng';
 import {
   buildInitialFacings,
@@ -211,6 +212,7 @@ export function createInitialBattleSession(
   return {
     mapId,
     mapName: mapDef.name,
+    customMap: null,
     themeId,
     skipPrivacyCurtain: options?.skipPrivacyCurtain ?? false,
     privacyCurtainActive: false,
@@ -936,6 +938,90 @@ export function handleBattleNewMatch(
   options: Partial<BattleMatchOptions>
 ): BattleState {
   return createInitialBattleSession(seed, options);
+}
+
+export function createCustomMapBattleSession(
+  seed: string,
+  doc: CustomMapDocument,
+  options?: Partial<BattleMatchOptions>
+): BattleState {
+  const config = getTacticalConfig();
+  const themeId: BattleThemeId = options?.themeId ?? DEFAULT_THEME_ID;
+  const properties = doc.properties.reduce<
+    Readonly<Record<string, ReturnType<typeof buildMapProperties>[string]>>
+  >(
+    (acc, prop) => ({
+      ...acc,
+      [prop.id]: {
+        id: prop.id,
+        owner: prop.owner,
+        type: prop.type,
+        position: { x: prop.x, y: prop.y },
+        capturePoints: config.rules.capturePointsMax,
+        ...(prop.type === 'silo' ? { siloSpent: false } : {}),
+      },
+    }),
+    {}
+  );
+
+  const initialTac = createTacticalState(
+    {
+      seed: hashSeed(`${seed}:${doc.id}`),
+      playerOrder: doc.playerOrder,
+      fogOfWar: options?.fogOfWar ?? false,
+      luckEnabled: options?.luckEnabled ?? true,
+      weather: options?.weather ?? config.defaultWeather,
+      propertyWinTarget:
+        options?.propertyWinTarget !== undefined
+          ? options.propertyWinTarget
+          : doc.defaultPropertyWinTarget,
+      maxTurns: options?.maxTurns !== undefined ? options.maxTurns : doc.defaultMaxTurns,
+      map: { width: doc.width, height: doc.height, tiles: doc.tiles },
+      properties,
+      units: {},
+      startingFunds: doc.startingFunds,
+    },
+    config
+  );
+
+  const began = step(initialTac, { type: 'BEGIN_TURN' }, config);
+  const activeTac = asBattleEngineState(began.nextState);
+  const firstLabel = getPlayerShortLabel(activeTac.activePlayerId);
+  const controllers = buildDefaultControllers(options?.controllers);
+  const firstProp =
+    doc.properties.find((p) => p.owner === activeTac.activePlayerId && p.type === 'factory') ??
+    doc.properties.find((p) => p.owner === activeTac.activePlayerId) ??
+    doc.properties.at(0);
+  const cursor = firstProp ? { x: firstProp.x, y: firstProp.y } : { x: 0, y: 0 };
+
+  return {
+    mapId: DEFAULT_MAP_ID,
+    mapName: doc.name,
+    customMap: doc,
+    themeId,
+    skipPrivacyCurtain: options?.skipPrivacyCurtain ?? false,
+    privacyCurtainActive: false,
+    controllers,
+    aiMemories: buildInitialAiMemories(),
+    aiFsm: buildFsmForController(controllers[activeTac.activePlayerId]),
+    aiSpeed: 'normal',
+    aiStepAccumulatorSec: 0,
+    highlightedUnitIds: [],
+    tactical: activeTac,
+    initialTactical: asBattleEngineState(initialTac),
+    commandLog: began.ok ? [{ type: 'BEGIN_TURN' }] : [],
+    cursor,
+    selectedUnitId: null,
+    plannedPath: [],
+    targetMode: null,
+    productionPropertyId: null,
+    unitFacing: {},
+    lastCombatEvent: null,
+    lastEliminatedPlayer: null,
+    victoryReason: null,
+    statusMessage: `Day ${activeTac.turn} · ${firstLabel} turn. Tap an owned Factory, Airport, or Port to deploy units.`,
+    nextAnimEventId: 1,
+  };
 }
 
 export function handleBattleSetHighlights(

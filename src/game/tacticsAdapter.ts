@@ -3,6 +3,32 @@
  * never runtime-import `src/engine/tactics/index.ts` directly.
  */
 import { loadAiConfig } from '@/engine/ai/index';
+import {
+  applyEditorToolAt,
+  clearEditorMap,
+  cloneBuiltinMapToCustom,
+  createMapEditorSession,
+  createStarterCustomMap,
+  loadMapEditorConfig,
+  parseCustomMapJson,
+  redoEditor,
+  resizeEditorMap,
+  serializeCustomMapJson,
+  setEditorOwner,
+  setEditorSymmetry,
+  setEditorTerrain,
+  setEditorTool,
+  undoEditor,
+  updateEditorMeta,
+  validateCustomMap,
+  type CustomMapDocument,
+  type EditorPropertyOwner,
+  type EditorSymmetry,
+  type EditorTool,
+  type MapEditorConfig,
+  type MapEditorSession,
+  type MapValidationResult,
+} from '@/engine/mapEditor/index';
 import type {
   BattleAiSpeed,
   BattlePlayerController,
@@ -419,6 +445,42 @@ function formatControllerLabel(ctrl: BattlePlayerController): string {
   const sLabel = aiCfg.strategies[ctrl.strategy].label;
   const dLabel = aiCfg.difficulties[ctrl.difficulty].label;
   return `AI · ${sLabel} (${dLabel})`;
+}
+
+export {
+  applyEditorToolAt,
+  clearEditorMap,
+  cloneBuiltinMapToCustom,
+  createMapEditorSession,
+  createStarterCustomMap,
+  loadMapEditorConfig,
+  redoEditor,
+  resizeEditorMap,
+  serializeCustomMapJson,
+  setEditorOwner,
+  setEditorSymmetry,
+  setEditorTerrain,
+  setEditorTool,
+  undoEditor,
+  updateEditorMeta,
+  type CustomMapDocument,
+  type EditorPropertyOwner,
+  type EditorSymmetry,
+  type EditorTool,
+  type MapEditorConfig,
+  type MapEditorSession,
+  type MapValidationResult,
+};
+
+export function validateCustomMapForUi(doc: CustomMapDocument): MapValidationResult {
+  return validateCustomMap(doc, getTacticalConfig());
+}
+
+export function parseCustomMapJsonForUi(
+  json: string,
+  fallbackId?: string
+): ReturnType<typeof parseCustomMapJson> {
+  return parseCustomMapJson(json, getTacticalConfig(), fallbackId);
 }
 
 export {

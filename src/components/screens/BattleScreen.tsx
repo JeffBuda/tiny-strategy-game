@@ -8,6 +8,7 @@ import {
   GraduationCap,
   Grid2x2,
   HelpCircle,
+  PenTool,
   RotateCcw,
   SkipForward,
   SlidersHorizontal,
@@ -24,6 +25,7 @@ import { SpriteRosterGallery } from '@/components/battle/SpriteRosterGallery';
 import { TutorialCampaignModal } from '@/components/battle/TutorialCampaignModal';
 import { TutorialObjectiveBar } from '@/components/battle/TutorialObjectiveBar';
 import { TutorialBriefingModal, TutorialPopupModal } from '@/components/battle/TutorialOverlays';
+import { MapEditorScreen } from '@/components/editor/MapEditorScreen';
 import { ActionButton } from '@/components/elements/ActionButton';
 import { StatusBadge } from '@/components/elements/StatusBadge';
 import type { GameAction, GameState } from '@/engine/gameStateMachine.types';
@@ -264,6 +266,7 @@ function TopControlBar({
   isInTutorial,
   onScale,
   onOpenTutorial,
+  onOpenMapEditor,
   onOpenSetup,
   onReset,
   onOpenRoster,
@@ -279,6 +282,7 @@ function TopControlBar({
   readonly isInTutorial: boolean;
   readonly onScale: (next: ZoomScale) => void;
   readonly onOpenTutorial: () => void;
+  readonly onOpenMapEditor: () => void;
   readonly onOpenSetup: () => void;
   readonly onReset: () => void;
   readonly onOpenRoster: () => void;
@@ -314,6 +318,17 @@ function TopControlBar({
       >
         <GraduationCap className="h-4 w-4" aria-hidden="true" />
         <span>{`Tutorial (${tutorialCompletedCount}/${tutorialTotalCount})`}</span>
+      </ActionButton>
+
+      <ActionButton
+        size="sm"
+        variant="outline"
+        data-testid="btn-open-map-editor"
+        aria-label="Open Map Editor"
+        onClick={onOpenMapEditor}
+      >
+        <PenTool className="h-4 w-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Editor</span>
       </ActionButton>
 
       <ActionButton
@@ -428,6 +443,9 @@ function BattleScreenModals({
         battle={battle}
         derived={derived}
         onStartMatch={(options) => onDispatch({ type: 'BATTLE_NEW_MATCH', payload: { options } })}
+        onStartCustomMap={(map, options) =>
+          onDispatch({ type: 'BATTLE_START_CUSTOM_MAP', payload: { map, options } })
+        }
         onClose={onCloseSetup}
       />
 
@@ -611,6 +629,7 @@ function BattleStatusBanners({
 export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScreenProps) {
   const [scale, setScale] = useState<ZoomScale>(STATE_VISUALS.defaultScale);
   const [showRoster, setShowRoster] = useState(false);
+  const [showEditor, setShowEditor] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [showCampaign, setShowCampaign] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -634,6 +653,23 @@ export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScree
     return <SpriteRosterGallery onClose={() => setShowRoster(false)} />;
   }
 
+  if (showEditor) {
+    return (
+      <MapEditorScreen
+        themeId={battle.themeId}
+        initialMap={battle.customMap}
+        onPlayCustomMap={(map) => {
+          onDispatch({
+            type: 'BATTLE_START_CUSTOM_MAP',
+            payload: { map, options: { themeId: battle.themeId } },
+          });
+          setShowEditor(false);
+        }}
+        onClose={() => setShowEditor(false)}
+      />
+    );
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
       <section
@@ -650,6 +686,7 @@ export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScree
           isInTutorial={activeMission !== null}
           onScale={setScale}
           onOpenTutorial={() => setShowCampaign(true)}
+          onOpenMapEditor={() => setShowEditor(true)}
           onOpenSetup={() => setShowSetup(true)}
           onReset={() => onDispatch({ type: 'BATTLE_RESET' })}
           onOpenRoster={() => setShowRoster(true)}

@@ -1,0 +1,17 @@
+{
+  "minWidth": 6,
+  "maxWidth": 24,
+  "minHeight": 6,
+  "maxHeight": 16,
+  "defaultWidth": 12,
+  "defaultHeight": 8,
+  "defaultTerrain": "plain",
+  "defaultName": "Custom Skirmish",
+  "defaultDescription": "Player-built tactical map (units deploy from Factories, Airports, and Ports).",
+  "maxHistorySteps": 60,
+  "defaultStartingFunds": 4000,
+  "minStartingFunds": 0,
+  "maxStartingFunds": 50000,
+  "formatTag": "tiny-strategy-custom-map",
+  "formatVersion": 1
+}

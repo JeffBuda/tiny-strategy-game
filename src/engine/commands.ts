@@ -74,6 +74,7 @@ export const COMMANDS: { readonly [K in GameAction['type']]: CommandSpec<K> } = 
   BATTLE_SURRENDER: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
   BATTLE_SET_THEME: { callers: ['ui', 'console'], risk: 'mutate', args: ['themeId'] },
   BATTLE_NEW_MATCH: { callers: ['ui', 'console'], risk: 'reset', args: ['options'] },
+  BATTLE_START_CUSTOM_MAP: { callers: ['ui', 'console'], risk: 'reset', args: ['map', 'options'] },
   BATTLE_RESET: { callers: ['ui', 'console'], risk: 'reset', args: [] },
   BATTLE_DEBUG_SET_HP: { callers: ['console'], risk: 'mutate', args: ['unitId', 'hp'] },
   BATTLE_DEBUG_SPAWN: {
