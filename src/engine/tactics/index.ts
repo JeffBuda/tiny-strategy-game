@@ -8,13 +8,16 @@ export const TACTICS_ENGINE_API_VERSION = 1;
 
 export type {
   CoEnergyRulesConfig,
+  CombatPreview,
   CombatRulesConfig,
   Coordinates,
+  CoPowerTier,
   DomainEvent,
   DomainKind,
   FactionConfig,
   FactionRampConfig,
   FuelCostMode,
+  HpScalingMode,
   MoveType,
   PendingUnitAction,
   PlayerId,
@@ -39,11 +42,13 @@ export type {
   UnitArchetypeConfig,
   UnitChromeEntry,
   UnitTypeId,
+  WeaponSlot,
   WeatherArchetypeConfig,
   WeatherId,
   WinState,
 } from './types';
 
+export { previewCombat } from './combat';
 export {
   loadDefaultConfig,
   validateGameConfig,
@@ -63,6 +68,7 @@ export {
   type MovePathValidationResult,
   type ReachableTile,
 } from './pathfinding';
+export { nextRngFloat, nextRngInt } from './prng';
 export { canonicalJson, sha256Hex } from './sha256';
 export { hashState } from './trace';
 export { createTacticalState, replay, step, type CreateTacticalStateInput } from './turn';

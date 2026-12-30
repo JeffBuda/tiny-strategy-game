@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import appConfig from '../../app.config.json' with { type: 'json' };
 
 test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', () => {
   test('renders integer-scaled canvas, runs combat & turns, and preserves Diagnostics Hub + Minigame', async ({
@@ -28,8 +29,54 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
 
     await page.getByTestId('btn-roll').click();
     const firstRoll = await page.getByTestId('stat-roll').textContent();
-    expect(Number(firstRoll)).toBeGreaterThanOrEqual(1);
-    expect(Number(firstRoll)).toBeLessThanOrEqual(100);
+    const expectedRoll = Number(firstRoll);
+    expect(expectedRoll).toBeGreaterThanOrEqual(1);
+    expect(expectedRoll).toBeLessThanOrEqual(100);
+
+    // Wait deterministically for the async IndexedDB transaction to commit before reloading
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          (dbName) =>
+            new Promise<number | null>((resolve) => {
+              const req = indexedDB.open(dbName, 1);
+              req.onerror = () => resolve(null);
+              req.onsuccess = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains('gameState')) {
+                  db.close();
+                  resolve(null);
+                  return;
+                }
+                const tx = db.transaction('gameState', 'readonly');
+                const getReq = tx.objectStore('gameState').get('current_run');
+                getReq.onsuccess = () => {
+                  const rec: unknown = getReq.result;
+                  db.close();
+                  if (
+                    typeof rec === 'object' &&
+                    rec !== null &&
+                    'state' in rec &&
+                    typeof rec.state === 'object' &&
+                    rec.state !== null &&
+                    'lastRoll' in rec.state &&
+                    typeof rec.state.lastRoll === 'number'
+                  ) {
+                    resolve(rec.state.lastRoll);
+                  } else {
+                    resolve(null);
+                  }
+                };
+                getReq.onerror = () => {
+                  db.close();
+                  resolve(null);
+                };
+              };
+            }),
+          appConfig.dbName
+        )
+      )
+      .toBe(expectedRoll);
 
     await page.reload();
     await expect(page.getByTestId('stat-counter')).toHaveText('2');

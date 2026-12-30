@@ -11,6 +11,9 @@ export type MoveType = string;
 export type TransportClass = string;
 export type WeatherId = string;
 export type FuelCostMode = 'terrainCost' | 'perTile';
+export type HpScalingMode = 'visual' | 'exact';
+export type CoPowerTier = 'none' | 'power' | 'super';
+export type WeaponSlot = 'primary' | 'secondary';
 export type DomainKind = 'ground' | 'air' | 'sea';
 export type TurnPhase = 'TURN_START' | 'ORDERS' | 'RESOLVING' | 'GAME_OVER';
 
@@ -27,6 +30,7 @@ export interface Coordinates {
 export interface CoEnergyRulesConfig {
   readonly powerThreshold: number;
   readonly superThreshold: number;
+  readonly fundsPerEnergyPoint: number;
   readonly damageDealtMultiplier: number;
   readonly damageTakenMultiplier: number;
   readonly powerAttackMultiplier: number;
@@ -38,11 +42,15 @@ export interface CoEnergyRulesConfig {
 export interface CombatRulesConfig {
   readonly luckMin: number;
   readonly luckMax: number;
+  readonly hpScalingMode: HpScalingMode;
+  readonly terrainDefenseScalesWithHp: boolean;
+  readonly terrainDefenseAppliesToDomains: readonly DomainKind[];
   readonly terrainDefensePerStar: number;
   readonly minDefenseMultiplier: number;
   readonly maxDefenseMultiplier: number;
   readonly siloDamageHp: number;
   readonly siloRadius: number;
+  readonly siloMinRemainingHp: number;
 }
 
 export interface TacticalRulesConfig {
@@ -83,6 +91,8 @@ export interface UnitArchetypeConfig {
   readonly canSupply: boolean;
   readonly canSubmerge: boolean;
   readonly canStealth: boolean;
+  readonly canTargetSubmerged: boolean;
+  readonly canTargetStealthed: boolean;
   readonly canMoveAndFire: boolean;
   readonly resupplyDomains: readonly DomainKind[];
   readonly carryCapacity: number;
@@ -95,6 +105,9 @@ export interface WeatherArchetypeConfig {
   readonly label: string;
   readonly visionModifier: number;
   readonly fuelBurnMultiplier: number;
+  readonly attackMultiplier: number;
+  readonly defenseMultiplier: number;
+  readonly indirectRangeModifier: number;
   readonly moveCostMultipliers: Readonly<Record<MoveType, number | undefined>>;
   readonly terrainMoveOverrides: Readonly<
     Record<TerrainTypeId, Readonly<Record<MoveType, number | undefined>> | undefined>
@@ -156,6 +169,9 @@ export interface TacticalGameConfig {
   readonly damageMatrix: Readonly<
     Record<UnitTypeId, Readonly<Record<UnitTypeId, number | undefined>> | undefined>
   >;
+  readonly secondaryDamageMatrix: Readonly<
+    Record<UnitTypeId, Readonly<Record<UnitTypeId, number | undefined>> | undefined>
+  >;
   readonly factions: readonly FactionConfig[];
   readonly defaultWeather: WeatherId;
   readonly weather: Readonly<Record<WeatherId, WeatherArchetypeConfig | undefined>>;
@@ -214,6 +230,7 @@ export interface TacticalGameState {
   readonly activePlayerId: PlayerId;
   readonly phase: TurnPhase;
   readonly fogOfWar: boolean;
+  readonly luckEnabled: boolean;
   readonly weather: WeatherId;
   readonly pendingAction: PendingUnitAction | null;
   readonly rngState: PRNGState;
@@ -223,6 +240,7 @@ export interface TacticalGameState {
   readonly properties: Readonly<Record<string, TacticalProperty | undefined>>;
   readonly funds: Readonly<Record<PlayerId, number>>;
   readonly coEnergy: Readonly<Record<PlayerId, number>>;
+  readonly activeCoTier: Readonly<Record<PlayerId, CoPowerTier>>;
   readonly winState: WinState;
   readonly traceSequence: number;
   readonly nextUnitSeq: number;
@@ -320,6 +338,22 @@ export interface StepRejection {
 }
 
 export type StepResult = StepSuccess | StepRejection;
+
+export interface CombatPreview {
+  readonly canAttack: boolean;
+  readonly reason: string | null;
+  readonly attackerWeapon: WeaponSlot | null;
+  readonly defenderWeapon: WeaponSlot | null;
+  readonly minAttackerDamage: number;
+  readonly expectedAttackerDamage: number;
+  readonly maxAttackerDamage: number;
+  readonly willCounter: boolean;
+  readonly minCounterDamage: number;
+  readonly expectedCounterDamage: number;
+  readonly maxCounterDamage: number;
+  readonly attackerTerrainStars: number;
+  readonly defenderTerrainStars: number;
+}
 
 export interface ReplayResult {
   readonly finalState: TacticalGameState;

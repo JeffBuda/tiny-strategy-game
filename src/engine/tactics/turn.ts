@@ -1,3 +1,4 @@
+import { resolveAttackUnit, resolveFireSilo } from './combat';
 import { resolveProduceUnit, resolveTurnStartEconomy } from './economy';
 import {
   resolveMoveUnit,
@@ -32,6 +33,7 @@ export interface CreateTacticalStateInput {
   readonly seed: number;
   readonly playerOrder?: readonly PlayerId[];
   readonly fogOfWar?: boolean;
+  readonly luckEnabled?: boolean;
   readonly weather?: WeatherId;
   readonly map: TacticalMap;
   readonly units?: Readonly<Record<string, TacticalUnit | undefined>>;
@@ -59,6 +61,7 @@ export function createTacticalState(
     activePlayerId: firstPlayer,
     phase: 'TURN_START',
     fogOfWar: Boolean(input.fogOfWar),
+    luckEnabled: input.luckEnabled ?? true,
     weather,
     pendingAction: null,
     rngState: { seed: input.seed >>> 0, callCount: 0 },
@@ -73,6 +76,7 @@ export function createTacticalState(
       p4: input.startingFunds?.p4 ?? baseFunds,
     },
     coEnergy: { p1: 0, p2: 0, p3: 0, p4: 0 },
+    activeCoTier: { p1: 'none', p2: 'none', p3: 'none', p4: 'none' },
     winState: { isGameOver: false, winner: null },
     traceSequence: 0,
     nextUnitSeq: Object.keys(input.units ?? {}).length + 1,
@@ -257,9 +261,11 @@ function checkPendingActionLock(state: TacticalGameState, command: TacticalComma
   const pending = state.pendingAction;
   if (!pending) return null;
   if (command.type === 'UNDO_MOVE' || command.type === 'SURRENDER') return null;
+  if (command.type === 'ATTACK_UNIT' && command.attackerId === pending.unitId) return null;
   if (command.type === 'UNLOAD_UNIT' && command.transportId === pending.unitId) return null;
   if (
     (command.type === 'WAIT_UNIT' ||
+      command.type === 'FIRE_SILO' ||
       command.type === 'SUPPLY_ADJACENT' ||
       command.type === 'SUBMERGE_UNIT' ||
       command.type === 'SURFACE_UNIT' ||
@@ -307,6 +313,18 @@ function dispatchOrdersCommand(
       return finalizeOrdersResolution(state, command, resolveUndoMove(state, seq));
     case 'WAIT_UNIT':
       return finalizeOrdersResolution(state, command, resolveWaitUnit(state, command.unitId, seq));
+    case 'ATTACK_UNIT':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveAttackUnit(state, command.attackerId, command.defenderId, config, seq)
+      );
+    case 'FIRE_SILO':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveFireSilo(state, command.unitId, command.targetCoord, config, seq)
+      );
     case 'LOAD_UNIT':
       return finalizeOrdersResolution(
         state,
