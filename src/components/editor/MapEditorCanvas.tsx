@@ -23,7 +23,9 @@ function pointerToTileCoord(
   if (rect.width <= 0 || rect.height <= 0) return null;
   const x = Math.floor(((event.clientX - rect.left) / rect.width) * width);
   const y = Math.floor(((event.clientY - rect.top) / rect.height) * height);
-  if (x < 0 || y < 0 || x >= width || y >= height) return null;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= width || y >= height) {
+    return null;
+  }
   return { x, y };
 }
 

@@ -50,13 +50,21 @@ describe('Map Editor UI, Library, JSON Import/Export, and Play Now flow', () => 
     expect(screen.getByTestId('editor-validation-errors')).toBeTruthy();
     fireEvent.click(screen.getByTestId('btn-editor-undo'));
 
-    // Toggle tools, symmetry, terrain, owner, and pointer-paint on canvas
+    // Toggle tools, symmetry, terrain, owner, zoom, resize, funds, export, and pointer-paint on canvas
     fireEvent.click(screen.getByTestId('btn-tool-fill'));
     fireEvent.click(screen.getByTestId('btn-tool-eraser'));
     fireEvent.click(screen.getByTestId('btn-tool-brush'));
     fireEvent.click(screen.getByTestId('btn-sym-rotational'));
+    fireEvent.click(screen.getByTestId('btn-owner-p3'));
+    fireEvent.click(screen.getByTestId('btn-owner-p4'));
+    fireEvent.click(screen.getByTestId('btn-owner-neutral'));
     fireEvent.click(screen.getByTestId('btn-owner-p2'));
     fireEvent.click(screen.getByTestId('btn-terrain-city'));
+    fireEvent.change(screen.getByLabelText('Map width'), { target: { value: '14' } });
+    fireEvent.change(screen.getByLabelText('Map height'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Starting funds'), { target: { value: '6000' } });
+    fireEvent.click(screen.getByRole('button', { name: '1×' }));
+    fireEvent.click(screen.getByTestId('btn-editor-export'));
 
     const canvas = screen.getByTestId('map-editor-canvas');
     Object.defineProperty(canvas, 'getBoundingClientRect', {
@@ -65,6 +73,7 @@ describe('Map Editor UI, Library, JSON Import/Export, and Play Now flow', () => 
     fireEvent.pointerDown(canvas, { clientX: 80, clientY: 80 });
     fireEvent.pointerMove(canvas, { clientX: 160, clientY: 80 });
     fireEvent.pointerUp(canvas);
+    fireEvent.pointerLeave(canvas);
 
     // Save to IndexedDB / fallback library
     fireEvent.click(screen.getByTestId('btn-editor-save'));
@@ -72,9 +81,32 @@ describe('Map Editor UI, Library, JSON Import/Export, and Play Now flow', () => 
       expect(screen.getByTestId('editor-notice').textContent).toContain('Saved "Iron Bridge"');
     });
 
-    // Open Library modal, test invalid JSON error, valid JSON import, and clone built-in
+    // Open Library modal, test clone built-in, new starter, load, delete, and JSON import
     fireEvent.click(screen.getByTestId('btn-editor-library'));
     expect(screen.getByTestId('map-library-modal')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('btn-clone-island-strait'));
+    expect(screen.getByTestId('editor-notice').textContent).toContain(
+      'Loaded "Island Strait Skirmish Remix"'
+    );
+
+    fireEvent.click(screen.getByTestId('btn-editor-library'));
+    fireEvent.click(screen.getByTestId('btn-new-starter-map'));
+    expect(screen.getByTestId('editor-notice').textContent).toContain('Loaded "Custom Skirmish"');
+
+    fireEvent.click(screen.getByTestId('btn-editor-library'));
+    const savedBefore = await listCustomMaps();
+    const firstSaved = savedBefore.at(0);
+    expect(firstSaved).toBeDefined();
+    if (firstSaved) {
+      fireEvent.click(screen.getByLabelText(`Export ${firstSaved.name} JSON`));
+      fireEvent.click(screen.getByTestId(`btn-load-map-${firstSaved.id}`));
+      fireEvent.click(screen.getByTestId('btn-editor-library'));
+      fireEvent.click(screen.getByTestId(`btn-delete-map-${firstSaved.id}`));
+      await waitFor(() => {
+        expect(screen.getByTestId('editor-notice').textContent).toContain('Deleted saved map.');
+      });
+    }
 
     fireEvent.change(screen.getByTestId('input-import-map-json'), {
       target: { value: '{broken' },
@@ -99,6 +131,16 @@ describe('Map Editor UI, Library, JSON Import/Export, and Play Now flow', () => 
       expect(screen.queryByTestId('map-editor-screen')).toBeNull();
       expect(screen.getByTestId('battle-canvas')).toBeTruthy();
     });
+
+    // Launch saved custom map directly from Match Setup too
+    fireEvent.click(screen.getByTestId('btn-match-setup'));
+    fireEvent.click(screen.getByTestId('btn-launch-match'));
+    expect(screen.getByTestId('battle-canvas')).toBeTruthy();
+
+    // Open Editor and return via Back button
+    fireEvent.click(screen.getByTestId('btn-open-map-editor'));
+    fireEvent.click(screen.getByTestId('btn-editor-back'));
+    expect(screen.queryByTestId('map-editor-screen')).toBeNull();
 
     // Verify customMapStorage list & delete lifecycle
     const stored = await listCustomMaps();
