@@ -2,7 +2,14 @@
  * UI-safe composition adapter sitting in `src/game/` so React hooks & components
  * never runtime-import `src/engine/tactics/index.ts` directly.
  */
-import type { BattlePlayerId, BattleState, GridCoord } from '@/engine/battle.types';
+import { loadAiConfig } from '@/engine/ai/index';
+import type {
+  BattleAiSpeed,
+  BattlePlayerController,
+  BattlePlayerId,
+  BattleState,
+  GridCoord,
+} from '@/engine/battle.types';
 import {
   BATTLE_MAP_SUMMARIES,
   BATTLE_THEME_SUMMARIES,
@@ -70,6 +77,18 @@ export interface WeatherOptionView {
   readonly label: string;
 }
 
+export interface ControllerPresetOption {
+  readonly value: string;
+  readonly label: string;
+  readonly controller: BattlePlayerController;
+}
+
+export interface PlayerSlotView {
+  readonly playerId: BattlePlayerId;
+  readonly label: string;
+  readonly controller: BattlePlayerController;
+}
+
 export interface BattleDerivedView {
   readonly mapWidth: number;
   readonly mapHeight: number;
@@ -77,8 +96,11 @@ export interface BattleDerivedView {
   readonly activeFactionLabel: string;
   readonly activeFactionKey: 'crimson' | 'cobalt' | 'amber' | 'emerald' | 'neutral';
   readonly activeFunds: number;
-  readonly activeCoPercent: number;
-  readonly activeCoFiredUp: boolean;
+  readonly isActivePlayerAi: boolean;
+  readonly activeControllerLabel: string;
+  readonly aiSpeed: BattleAiSpeed;
+  readonly controllerPresets: readonly ControllerPresetOption[];
+  readonly playerSlots: readonly PlayerSlotView[];
   readonly weatherLabel: string;
   readonly weatherOptions: readonly WeatherOptionView[];
   readonly mapSummaries: readonly BattleMapSummary[];
@@ -351,11 +373,64 @@ function buildActionFlags(
   };
 }
 
+function buildControllerPresets(): readonly ControllerPresetOption[] {
+  const aiCfg = loadAiConfig();
+  return [
+    { value: 'human', label: 'Human', controller: { kind: 'human' } },
+    {
+      value: 'ai:balanced:recruit',
+      label: `AI · ${aiCfg.difficulties.recruit.label} (${aiCfg.strategies.balanced.label})`,
+      controller: { kind: 'ai', strategy: 'balanced', difficulty: 'recruit' },
+    },
+    {
+      value: 'ai:balanced:tactical',
+      label: `AI · ${aiCfg.difficulties.tactical.label} (${aiCfg.strategies.balanced.label})`,
+      controller: { kind: 'ai', strategy: 'balanced', difficulty: 'tactical' },
+    },
+    {
+      value: 'ai:blitz:tactical',
+      label: `AI · ${aiCfg.strategies.blitz.label} (${aiCfg.difficulties.tactical.label})`,
+      controller: { kind: 'ai', strategy: 'blitz', difficulty: 'tactical' },
+    },
+    {
+      value: 'ai:fortress:tactical',
+      label: `AI · ${aiCfg.strategies.fortress.label} (${aiCfg.difficulties.tactical.label})`,
+      controller: { kind: 'ai', strategy: 'fortress', difficulty: 'tactical' },
+    },
+    {
+      value: 'ai:blitz:commander',
+      label: `AI · ${aiCfg.strategies.blitz.label} (${aiCfg.difficulties.commander.label})`,
+      controller: { kind: 'ai', strategy: 'blitz', difficulty: 'commander' },
+    },
+    {
+      value: 'ai:fortress:commander',
+      label: `AI · ${aiCfg.strategies.fortress.label} (${aiCfg.difficulties.commander.label})`,
+      controller: { kind: 'ai', strategy: 'fortress', difficulty: 'commander' },
+    },
+  ];
+}
+
+function formatControllerLabel(ctrl: BattlePlayerController): string {
+  if (ctrl.kind === 'human') return 'Human';
+  const aiCfg = loadAiConfig();
+  const sLabel = aiCfg.strategies[ctrl.strategy].label;
+  const dLabel = aiCfg.difficulties[ctrl.difficulty].label;
+  return `AI · ${sLabel} (${dLabel})`;
+}
+
+export function encodeControllerPreset(ctrl: BattlePlayerController): string {
+  return ctrl.kind === 'human' ? 'human' : `ai:${ctrl.strategy}:${ctrl.difficulty}`;
+}
+
 export function deriveBattleView(battle: BattleState): BattleDerivedView {
   const config = getTacticalConfig();
   const tac = battle.tactical;
   const activePlayerId = tac.activePlayerId;
-  const activeUnitId = tac.pendingAction?.unitId ?? battle.selectedUnitId;
+  const activeCtrl = battle.controllers[activePlayerId];
+  const isActivePlayerAi = activeCtrl.kind === 'ai';
+  const activeUnitId = isActivePlayerAi
+    ? null
+    : (tac.pendingAction?.unitId ?? battle.selectedUnitId);
 
   const cursorTerrainId = getTerrainAtCoord(tac, battle.cursor) ?? 'plain';
   const cursorTerrainSpec = config.terrain[cursorTerrainId];
@@ -363,7 +438,6 @@ export function deriveBattleView(battle: BattleState): BattleDerivedView {
   const lockedForecast = buildLockedForecast(battle, activeUnitId, config);
   const overlays = buildOverlayCoords(battle, activeUnitId, config);
   const flags = buildActionFlags(battle, activeUnitId, lockedForecast, config);
-  const coThreshold = Math.max(1, config.rules.coEnergy.powerThreshold);
 
   return {
     mapWidth: tac.map.width,
@@ -372,8 +446,15 @@ export function deriveBattleView(battle: BattleState): BattleDerivedView {
     activeFactionLabel: getPlayerShortLabel(activePlayerId),
     activeFactionKey: getFactionAtlasKey(activePlayerId),
     activeFunds: tac.funds[activePlayerId],
-    activeCoPercent: Math.min(100, Math.round((tac.coEnergy[activePlayerId] / coThreshold) * 100)),
-    activeCoFiredUp: tac.activeCoTier[activePlayerId] !== 'none',
+    isActivePlayerAi,
+    activeControllerLabel: formatControllerLabel(activeCtrl),
+    aiSpeed: battle.aiSpeed,
+    controllerPresets: buildControllerPresets(),
+    playerSlots: (['p1', 'p2', 'p3', 'p4'] as const).map((playerId) => ({
+      playerId,
+      label: getPlayerShortLabel(playerId),
+      controller: battle.controllers[playerId],
+    })),
     weatherLabel: config.weather[tac.weather]?.label ?? tac.weather,
     weatherOptions: config.weatherIds.map((id) => ({
       id,

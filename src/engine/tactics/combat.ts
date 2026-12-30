@@ -6,7 +6,6 @@ import type {
   CombatPreview,
   Coordinates,
   DomainEvent,
-  PlayerId,
   PRNGState,
   TacticalGameConfig,
   TacticalGameState,
@@ -110,32 +109,10 @@ function getTerrainDefenseStars(
   return terrainId ? (config.terrain[terrainId]?.defenseStars ?? 0) : 0;
 }
 
-function coAttackMultiplier(
-  state: TacticalGameState,
-  config: TacticalGameConfig,
-  playerId: PlayerId
-): number {
-  const tier = state.activeCoTier[playerId];
-  if (tier === 'super') return config.rules.coEnergy.superAttackMultiplier;
-  if (tier === 'power') return config.rules.coEnergy.powerAttackMultiplier;
-  return 1;
-}
-
-function coDefenseMultiplier(
-  state: TacticalGameState,
-  config: TacticalGameConfig,
-  playerId: PlayerId
-): number {
-  const tier = state.activeCoTier[playerId];
-  if (tier === 'super') return config.rules.coEnergy.superDefenseMultiplier;
-  if (tier === 'power') return config.rules.coEnergy.powerDefenseMultiplier;
-  return 1;
-}
-
 function computeStrikeDamage(
   state: TacticalGameState,
   config: TacticalGameConfig,
-  attacker: TacticalUnit,
+  _attacker: TacticalUnit,
   defender: TacticalUnit,
   attackerHp: number,
   defenderHp: number,
@@ -144,10 +121,8 @@ function computeStrikeDamage(
 ): number {
   const defenderSpec = config.units[defender.type];
   const weather = config.weather[state.weather];
-  const atkMult =
-    coAttackMultiplier(state, config, attacker.owner) * (weather?.attackMultiplier ?? 1);
-  const defMult =
-    coDefenseMultiplier(state, config, defender.owner) * (weather?.defenseMultiplier ?? 1);
+  const atkMult = weather?.attackMultiplier ?? 1;
+  const defMult = weather?.defenseMultiplier ?? 1;
   const stars = getTerrainDefenseStars(state, config, defender);
   const {
     terrainDefensePerStar,
@@ -392,19 +367,6 @@ function rollLuck(
   return { luck: value, nextRngState };
 }
 
-function computeCoGain(
-  hpLost: number,
-  victimCost: number,
-  multiplier: number,
-  config: TacticalGameConfig
-): number {
-  if (hpLost <= 0 || victimCost <= 0 || multiplier <= 0) return 0;
-  const fundsLost = (hpLost / Math.max(1, config.rules.hpMax)) * victimCost;
-  return Math.floor(
-    (fundsLost / Math.max(1, config.rules.coEnergy.fundsPerEnergyPoint)) * multiplier
-  );
-}
-
 function scrubUnits(
   units: Readonly<Record<string, TacticalUnit | undefined>>,
   removedIds: readonly string[]
@@ -430,8 +392,6 @@ function applyCounterStrike(
   readonly nextDefender: TacticalUnit;
   readonly destroyedAttackerIds: readonly string[];
   readonly rngState: PRNGState;
-  readonly attackerCoDelta: number;
-  readonly defenderCoDelta: number;
   readonly events: readonly DomainEvent[];
 } {
   const roll = rollLuck(rngState, state.luckEnabled, config);
@@ -451,19 +411,6 @@ function applyCounterStrike(
     ...survivingDefender,
     ammo: counterWeapon.usesAmmo ? Math.max(0, survivingDefender.ammo - 1) : survivingDefender.ammo,
   };
-  const atkCost = config.units[attacker.type]?.cost ?? 0;
-  const attackerCoDelta = computeCoGain(
-    actualLoss,
-    atkCost,
-    config.rules.coEnergy.damageTakenMultiplier,
-    config
-  );
-  const defenderCoDelta = computeCoGain(
-    actualLoss,
-    atkCost,
-    config.rules.coEnergy.damageDealtMultiplier,
-    config
-  );
   const dmgEvent = makeEvent(seq, eventOffset, 'UNIT_DAMAGED', {
     attackerId: survivingDefender.id,
     defenderId: attacker.id,
@@ -487,8 +434,6 @@ function applyCounterStrike(
       nextDefender,
       destroyedAttackerIds: lostIds,
       rngState: roll.nextRngState,
-      attackerCoDelta,
-      defenderCoDelta,
       events: [dmgEvent, ...destroyEvents],
     };
   }
@@ -497,13 +442,11 @@ function applyCounterStrike(
     nextDefender,
     destroyedAttackerIds: [],
     rngState: roll.nextRngState,
-    attackerCoDelta,
-    defenderCoDelta,
     events: [dmgEvent],
   };
 }
 
-/** Execute deterministic `ATTACK_UNIT` with primary/secondary ammo, counterattack, nested destruction & CO energy. */
+/** Execute deterministic `ATTACK_UNIT` with primary/secondary ammo, counterattack & nested destruction. */
 export function resolveAttackUnit(
   state: TacticalGameState,
   attackerId: string,
@@ -533,19 +476,6 @@ export function resolveAttackUnit(
     ammo: weapon.usesAmmo ? Math.max(0, attacker.ammo - 1) : attacker.ammo,
     hasActed: true,
   };
-  const defCost = config.units[defender.type]?.cost ?? 0;
-  const atkCo1 = computeCoGain(
-    defLoss,
-    defCost,
-    config.rules.coEnergy.damageDealtMultiplier,
-    config
-  );
-  const defCo1 = computeCoGain(
-    defLoss,
-    defCost,
-    config.rules.coEnergy.damageTakenMultiplier,
-    config
-  );
 
   const strikeEvent = makeEvent(seq, 1, 'UNIT_DAMAGED', {
     attackerId,
@@ -572,34 +502,17 @@ export function resolveAttackUnit(
         reason: 'combat',
       })
     );
-    const nextCo = {
-      ...state.coEnergy,
-      [attacker.owner]: state.coEnergy[attacker.owner] + atkCo1,
-      [defender.owner]: state.coEnergy[defender.owner] + defCo1,
-    };
-    const coEvents =
-      atkCo1 > 0 || defCo1 > 0
-        ? [
-            makeEvent(seq, 2 + destroyEvents.length, 'CO_ENERGY_UPDATED', {
-              attackerOwner: attacker.owner,
-              attackerDelta: atkCo1,
-              defenderOwner: defender.owner,
-              defenderDelta: defCo1,
-            }),
-          ]
-        : [];
     return {
       ok: true,
       nextState: {
         ...state,
         units: unitsAfter,
         properties: propsAfter,
-        coEnergy: nextCo,
         rngState: atkRoll.nextRngState,
         pendingAction: null,
         traceSequence: seq,
       },
-      events: [strikeEvent, ...destroyEvents, ...coEvents],
+      events: [strikeEvent, ...destroyEvents],
     };
   }
 
@@ -627,8 +540,6 @@ export function resolveAttackUnit(
         nextDefender: survivingDef,
         destroyedAttackerIds: [],
         rngState: atkRoll.nextRngState,
-        attackerCoDelta: 0,
-        defenderCoDelta: 0,
         events: [],
       };
 
@@ -645,24 +556,6 @@ export function resolveAttackUnit(
     counter.destroyedAttackerIds.length > 0
       ? resetPropertyCaptureAtCoord(state.properties, attacker.position, config).properties
       : state.properties;
-  const totalAtkCo = atkCo1 + counter.attackerCoDelta;
-  const totalDefCo = defCo1 + counter.defenderCoDelta;
-  const nextCo = {
-    ...state.coEnergy,
-    [attacker.owner]: state.coEnergy[attacker.owner] + totalAtkCo,
-    [defender.owner]: state.coEnergy[defender.owner] + totalDefCo,
-  };
-  const coEvents =
-    totalAtkCo > 0 || totalDefCo > 0
-      ? [
-          makeEvent(seq, 2 + counter.events.length, 'CO_ENERGY_UPDATED', {
-            attackerOwner: attacker.owner,
-            attackerDelta: totalAtkCo,
-            defenderOwner: defender.owner,
-            defenderDelta: totalDefCo,
-          }),
-        ]
-      : [];
 
   return {
     ok: true,
@@ -670,12 +563,11 @@ export function resolveAttackUnit(
       ...state,
       units: finalUnits,
       properties: finalProperties,
-      coEnergy: nextCo,
       rngState: counter.rngState,
       pendingAction: null,
       traceSequence: seq,
     },
-    events: [strikeEvent, ...counter.events, ...coEvents],
+    events: [strikeEvent, ...counter.events],
   };
 }
 

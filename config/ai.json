@@ -1,0 +1,128 @@
+{
+  "defaultDifficulty": "tactical",
+  "defaultStrategy": "balanced",
+  "memoryHorizonTurns": 4,
+  "stepIntervalSeconds": {
+    "normal": 0.4,
+    "fast": 0.12
+  },
+  "maxCommandsPerTurn": 64,
+  "difficulties": {
+    "recruit": {
+      "id": "recruit",
+      "label": "Recruit",
+      "description": "Cautious, forgiving opponent designed for learning and tutorials.",
+      "attackScoreScale": 0.85,
+      "minAttackScore": 18,
+      "useTransports": false,
+      "useResupply": false,
+      "useStealthSubmerge": false,
+      "useSilos": false,
+      "siloMinClusterTargets": 3,
+      "productionReserveFunds": 2000,
+      "suboptimalSkipRank": 1
+    },
+    "tactical": {
+      "id": "tactical",
+      "label": "Tactical",
+      "description": "Balanced opponent that captures properties, trades efficiently, and uses combined arms.",
+      "attackScoreScale": 1.0,
+      "minAttackScore": -5,
+      "useTransports": true,
+      "useResupply": true,
+      "useStealthSubmerge": true,
+      "useSilos": true,
+      "siloMinClusterTargets": 2,
+      "productionReserveFunds": 0,
+      "suboptimalSkipRank": 0
+    },
+    "commander": {
+      "id": "commander",
+      "label": "Commander",
+      "description": "Ruthless expert optimizing lethal focus-fire, terrain cover, silos, stealth, and counters.",
+      "attackScoreScale": 1.2,
+      "minAttackScore": -15,
+      "useTransports": true,
+      "useResupply": true,
+      "useStealthSubmerge": true,
+      "useSilos": true,
+      "siloMinClusterTargets": 1,
+      "productionReserveFunds": 0,
+      "suboptimalSkipRank": 0
+    }
+  },
+  "strategies": {
+    "balanced": {
+      "id": "balanced",
+      "label": "Balanced",
+      "description": "Combined-arms doctrine balancing captures, logistics, combat trades, and counter-production.",
+      "captureWeight": 140,
+      "hqCaptureBonus": 360,
+      "killBonus": 140,
+      "damageWeight": 1.6,
+      "counterPenaltyWeight": 1.15,
+      "terrainDefenseWeight": 10,
+      "advanceWeight": 10,
+      "memoryHuntWeight": 12,
+      "lowHpJoinThreshold": 45,
+      "roleTargets": {
+        "capturer": 3,
+        "armor": 3,
+        "indirect": 2,
+        "antiAir": 2,
+        "air": 2,
+        "sea": 2,
+        "transport": 1,
+        "supply": 1
+      }
+    },
+    "blitz": {
+      "id": "blitz",
+      "label": "Blitz",
+      "description": "Spearhead assault FSM prioritizing lethal strikes, armor/air breakthroughs, and hunting remembered enemies.",
+      "captureWeight": 95,
+      "hqCaptureBonus": 480,
+      "killBonus": 230,
+      "damageWeight": 2.1,
+      "counterPenaltyWeight": 0.75,
+      "terrainDefenseWeight": 4,
+      "advanceWeight": 18,
+      "memoryHuntWeight": 20,
+      "lowHpJoinThreshold": 30,
+      "roleTargets": {
+        "capturer": 2,
+        "armor": 5,
+        "indirect": 1,
+        "antiAir": 2,
+        "air": 3,
+        "sea": 2,
+        "transport": 1,
+        "supply": 0
+      }
+    },
+    "fortress": {
+      "id": "fortress",
+      "label": "Fortress",
+      "description": "Attrition FSM securing economy first, holding high-defense terrain, repairing/resupplying, and building hard counters.",
+      "captureWeight": 195,
+      "hqCaptureBonus": 300,
+      "killBonus": 120,
+      "damageWeight": 1.4,
+      "counterPenaltyWeight": 1.65,
+      "terrainDefenseWeight": 22,
+      "advanceWeight": 6,
+      "memoryHuntWeight": 8,
+      "lowHpJoinThreshold": 55,
+      "roleTargets": {
+        "capturer": 4,
+        "armor": 2,
+        "indirect": 3,
+        "antiAir": 3,
+        "air": 1,
+        "sea": 2,
+        "transport": 1,
+        "supply": 2
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 /**
  * Pure leaf types for the live tactical battle session integrated into GameState.
- * Structural parity with `TacticalGameState` from `src/engine/tactics/index.ts` is
+ * Structural parity with `TacticalGameState` and `AiFsmState`/`AiMemorySnapshot` is
  * verified at compile time inside `src/engine/tacticsSession.ts` with zero type casts.
  */
 
@@ -8,8 +8,29 @@ export type BattlePlayerId = 'p1' | 'p2' | 'p3' | 'p4';
 export type BattleMapId = 'island-strait' | 'crossroads' | 'four-way-basin';
 export type BattleThemeId = 'us-forces' | 'generic-functional';
 export type BattleFacing = 'east' | 'west';
-export type BattleCoPowerTier = 'none' | 'power' | 'super';
 export type BattleTurnPhase = 'TURN_START' | 'ORDERS' | 'RESOLVING' | 'GAME_OVER';
+export type BattleAiDifficultyId = 'recruit' | 'tactical' | 'commander';
+export type BattleAiStrategyId = 'balanced' | 'blitz' | 'fortress';
+export type BattleAiSpeed = 'normal' | 'fast';
+export type BattleAiFsmPhase =
+  | 'IDLE'
+  | 'OBSERVE'
+  | 'FOLLOW_UP'
+  | 'SILO'
+  | 'CAPTURE'
+  | 'LOGISTICS'
+  | 'COMBAT'
+  | 'ADVANCE'
+  | 'PRODUCTION'
+  | 'END_TURN';
+
+export type BattlePlayerController =
+  | { readonly kind: 'human' }
+  | {
+      readonly kind: 'ai';
+      readonly strategy: BattleAiStrategyId;
+      readonly difficulty: BattleAiDifficultyId;
+    };
 
 export interface GridCoord {
   readonly x: number;
@@ -89,8 +110,6 @@ export interface BattleEngineState {
   readonly units: Readonly<Record<string, BattleUnit | undefined>>;
   readonly properties: Readonly<Record<string, BattleProperty | undefined>>;
   readonly funds: Readonly<Record<BattlePlayerId, number>>;
-  readonly coEnergy: Readonly<Record<BattlePlayerId, number>>;
-  readonly activeCoTier: Readonly<Record<BattlePlayerId, BattleCoPowerTier>>;
   readonly winState: BattleWinState;
   readonly traceSequence: number;
   readonly nextUnitSeq: number;
@@ -130,12 +149,33 @@ export type BattleCommandRecord =
   | { readonly type: 'DISABLE_STEALTH'; readonly unitId: string }
   | { readonly type: 'SET_WEATHER'; readonly weather: string }
   | { readonly type: 'FIRE_SILO'; readonly unitId: string; readonly targetCoord: GridCoord }
-  | {
-      readonly type: 'ACTIVATE_CO_POWER';
-      readonly playerId: BattlePlayerId;
-      readonly tier: 'power' | 'super';
-    }
   | { readonly type: 'SURRENDER'; readonly playerId: BattlePlayerId };
+
+export interface BattleAiRememberedEnemy {
+  readonly unitId: string;
+  readonly type: string;
+  readonly owner: BattlePlayerId;
+  readonly lastPos: GridCoord;
+  readonly lastHp: number;
+  readonly lastSeenTurn: number;
+}
+
+export interface BattleAiMemorySnapshot {
+  readonly ownerPlayerId: BattlePlayerId;
+  readonly lastObservedTurn: number;
+  readonly lastSeenEnemies: Readonly<Record<string, BattleAiRememberedEnemy | undefined>>;
+  readonly contestedPropertyIds: readonly string[];
+  readonly ambushCoords: readonly GridCoord[];
+}
+
+export interface BattleAiFsmState {
+  readonly strategy: BattleAiStrategyId;
+  readonly difficulty: BattleAiDifficultyId;
+  readonly phase: BattleAiFsmPhase;
+  readonly commandsThisTurn: number;
+  readonly actedUnitIds: readonly string[];
+  readonly plannedFollowUp: BattleCommandRecord | null;
+}
 
 export interface BattleMatchOptions {
   readonly mapId: BattleMapId;
@@ -146,6 +186,7 @@ export interface BattleMatchOptions {
   readonly weather: string;
   readonly maxTurns: number | null;
   readonly propertyWinTarget: number | null;
+  readonly controllers?: Partial<Readonly<Record<BattlePlayerId, BattlePlayerController>>>;
 }
 
 export type BattleTargetMode =
@@ -173,6 +214,12 @@ export interface BattleState {
   readonly themeId: BattleThemeId;
   readonly skipPrivacyCurtain: boolean;
   readonly privacyCurtainActive: boolean;
+  readonly controllers: Readonly<Record<BattlePlayerId, BattlePlayerController>>;
+  readonly aiMemories: Readonly<Record<BattlePlayerId, BattleAiMemorySnapshot>>;
+  readonly aiFsm: BattleAiFsmState;
+  readonly aiSpeed: BattleAiSpeed;
+  readonly aiStepAccumulatorSec: number;
+  readonly highlightedUnitIds: readonly string[];
   readonly tactical: BattleEngineState;
   readonly initialTactical: BattleEngineState;
   readonly commandLog: readonly BattleCommandRecord[];

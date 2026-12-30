@@ -1,5 +1,6 @@
 import type {
   Coordinates,
+  FogOfWarPlayerView,
   PlayerId,
   TacticalGameConfig,
   TacticalGameState,
@@ -133,4 +134,50 @@ export function isUnitVisibleToPlayer(
   }
   if (!state.fogOfWar) return true;
   return isTileRevealedInFoW(state, config, viewerPlayerId, viewerUnits, unit.position);
+}
+
+/**
+ * Project a strictly sanitized Fog-of-War observation for `viewerPlayerId`.
+ * Only includes the viewer's own units (including own loaded cargo) and enemy units that
+ * pass `isUnitVisibleToPlayer`. External AI FSMs consume this view exclusively so they can
+ * never inspect hidden enemy units.
+ */
+export function projectFogOfWarView(
+  state: TacticalGameState,
+  config: TacticalGameConfig,
+  viewerPlayerId: PlayerId
+): FogOfWarPlayerView {
+  const visibilityMap = computeVisibilityMap(state, config, viewerPlayerId);
+  const visibleUnits = Object.entries(state.units).reduce<
+    Readonly<Record<string, TacticalUnit | undefined>>
+  >((acc, [id, unit]) => {
+    if (!unit) return acc;
+    if (unit.owner === viewerPlayerId) return { ...acc, [id]: unit };
+    if (isUnitVisibleToPlayer(state, config, id, viewerPlayerId)) {
+      return { ...acc, [id]: unit };
+    }
+    return acc;
+  }, {});
+
+  return {
+    viewerPlayerId,
+    turn: state.turn,
+    playerOrder: state.playerOrder,
+    eliminatedPlayers: state.eliminatedPlayers,
+    activePlayerId: state.activePlayerId,
+    phase: state.phase,
+    fogOfWar: state.fogOfWar,
+    luckEnabled: state.luckEnabled,
+    weather: state.weather,
+    propertyWinTarget: state.propertyWinTarget,
+    maxTurns: state.maxTurns,
+    pendingAction: state.pendingAction,
+    configHash: state.configHash,
+    map: state.map,
+    visibilityMap,
+    visibleUnits,
+    properties: state.properties,
+    funds: state.funds[viewerPlayerId],
+    winState: state.winState,
+  };
 }

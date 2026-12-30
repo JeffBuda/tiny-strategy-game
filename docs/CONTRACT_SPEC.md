@@ -120,7 +120,6 @@ export interface GameState {
   readonly units: Record<string, Unit>;
   readonly properties: Record<string, Property>;
   readonly funds: Record<PlayerId, number>;
-  readonly coEnergy: Record<PlayerId, number>;
   readonly winState: {
     readonly isGameOver: boolean;
     readonly winner: PlayerId | null;
@@ -142,7 +141,6 @@ export type Command =
   | { type: 'SUBMERGE_UNIT'; unitId: string }
   | { type: 'SURFACE_UNIT'; unitId: string }
   | { type: 'FIRE_SILO'; unitId: string; targetCoord: Coordinates }
-  | { type: 'ACTIVATE_CO_POWER'; playerId: PlayerId; tier: 'power' | 'super' }
   | { type: 'SURRENDER'; playerId: PlayerId };
 
 export interface DomainEvent {
@@ -169,7 +167,7 @@ export interface TraceEntry {
 | **TURN_START** | `BEGIN_TURN`                     | System/auto tick; active player has state to process                      | `ORDERS`                    | `TURN_BEGAN`, `INCOME_ACQUIRED`, `UPKEEP_RESOLVED`     |
 | **ORDERS**     | `MOVE_UNIT`                      | Valid path, fuel available, tile unobstructed (stops early on FoW ambush) | `ORDERS`                    | `UNIT_MOVED`, `FUEL_CONSUMED`, `AMBUSHED` (optional)   |
 | **ORDERS**     | `WAIT_UNIT`                      | Unit has not yet acted                                                    | `ORDERS`                    | `UNIT_WAITED`                                          |
-| **ORDERS**     | `ATTACK_UNIT`                    | Range verified, attacker active, ammo > 0                                 | `ORDERS`                    | `UNIT_DAMAGED`, `UNIT_DESTROYED`, `CO_ENERGY_UPDATED`  |
+| **ORDERS**     | `ATTACK_UNIT`                    | Range verified, attacker active, ammo > 0                                 | `ORDERS`                    | `UNIT_DAMAGED`, `UNIT_DESTROYED`                       |
 | **ORDERS**     | `CAPTURE_PROPERTY`               | Unit is infantry/mech on capturable tile                                  | `ORDERS`                    | `CAPTURE_ADVANCED`, `PROPERTY_CAPTURED`, `HQ_CAPTURED` |
 | **ORDERS**     | `SUPPLY_ADJACENT`                | Unit is APC with adjacent friendly units                                  | `ORDERS`                    | `UNITS_SUPPLIED`                                       |
 | **ORDERS**     | `LOAD_UNIT`                      | Eligible cargo unit moving onto transport with capacity                   | `ORDERS`                    | `UNIT_LOADED`                                          |
@@ -178,7 +176,6 @@ export interface TraceEntry {
 | **ORDERS**     | `SUBMERGE_UNIT` / `SURFACE_UNIT` | Unit is submarine                                                         | `ORDERS`                    | `UNIT_STEALTH_CHANGED`                                 |
 | **ORDERS**     | `FIRE_SILO`                      | Infantry/mech on unspent silo; valid targetCoord                          | `ORDERS`                    | `SILO_FIRED`, `UNIT_DAMAGED`                           |
 | **ORDERS**     | `PRODUCE_UNIT`                   | Owned factory empty; sufficient player funds                              | `ORDERS`                    | `UNIT_PRODUCED`, `FUNDS_DEDUCTED`                      |
-| **ORDERS**     | `ACTIVATE_CO_POWER`              | CO energy gauge >= tier threshold                                         | `ORDERS`                    | `CO_POWER_ACTIVATED`                                   |
 | **ORDERS**     | `END_TURN`                       | All transient actions settled                                             | `TURN_START`                | `TURN_ENDED`                                           |
 | **ORDERS**     | `SURRENDER`                      | Active or participating player concedes                                   | `TURN_START` or `GAME_OVER` | `PLAYER_SURRENDERED`, `VICTORY_DECLARED` (optional)    |
 | **ORDERS**     | Any Command                      | Victory condition satisfied                                               | `GAME_OVER`                 | `VICTORY_DECLARED`                                     |

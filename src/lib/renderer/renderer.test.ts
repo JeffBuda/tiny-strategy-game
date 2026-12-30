@@ -184,8 +184,8 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
     const reduce = createGameReducer();
     let state = createInitialGameState('render-full');
     state = reduce(state, {
-      type: 'BATTLE_DEBUG_FIRED_UP',
-      payload: { playerId: 'p1', active: true },
+      type: 'BATTLE_SET_HIGHLIGHTS',
+      payload: { unitIds: ['p1-tank-1'] },
     });
     state = reduce(state, {
       type: 'BATTLE_DEBUG_SET_HP',

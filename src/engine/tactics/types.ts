@@ -14,7 +14,6 @@ export type FuelCostMode = 'terrainCost' | 'perTile';
 export type HpScalingMode = 'visual' | 'exact';
 export type HqCapturePropertyTransfer = 'capturer' | 'neutral';
 export type EliminationRule = 'zero_units' | 'zero_units_and_production';
-export type CoPowerTier = 'none' | 'power' | 'super';
 export type WeaponSlot = 'primary' | 'secondary';
 export type DomainKind = 'ground' | 'air' | 'sea';
 export type TurnPhase = 'TURN_START' | 'ORDERS' | 'RESOLVING' | 'GAME_OVER';
@@ -27,18 +26,6 @@ export interface PRNGState {
 export interface Coordinates {
   readonly x: number;
   readonly y: number;
-}
-
-export interface CoEnergyRulesConfig {
-  readonly powerThreshold: number;
-  readonly superThreshold: number;
-  readonly fundsPerEnergyPoint: number;
-  readonly damageDealtMultiplier: number;
-  readonly damageTakenMultiplier: number;
-  readonly powerAttackMultiplier: number;
-  readonly powerDefenseMultiplier: number;
-  readonly superAttackMultiplier: number;
-  readonly superDefenseMultiplier: number;
 }
 
 export interface CombatRulesConfig {
@@ -73,7 +60,6 @@ export interface TacticalRulesConfig {
   readonly outOfFuelDestroyDomains: readonly DomainKind[];
   readonly outOfFuelDestroyWhenSubmerged: boolean;
   readonly outOfFuelDestroyWhenStealthed: boolean;
-  readonly coEnergy: CoEnergyRulesConfig;
   readonly combat: CombatRulesConfig;
 }
 
@@ -251,8 +237,6 @@ export interface TacticalGameState {
   readonly units: Readonly<Record<string, TacticalUnit | undefined>>;
   readonly properties: Readonly<Record<string, TacticalProperty | undefined>>;
   readonly funds: Readonly<Record<PlayerId, number>>;
-  readonly coEnergy: Readonly<Record<PlayerId, number>>;
-  readonly activeCoTier: Readonly<Record<PlayerId, CoPowerTier>>;
   readonly winState: WinState;
   readonly traceSequence: number;
   readonly nextUnitSeq: number;
@@ -312,12 +296,34 @@ export type TacticalCommand =
       readonly unitId: string;
       readonly targetCoord: Coordinates;
     }
-  | {
-      readonly type: 'ACTIVATE_CO_POWER';
-      readonly playerId: PlayerId;
-      readonly tier: 'power' | 'super';
-    }
   | { readonly type: 'SURRENDER'; readonly playerId: PlayerId };
+
+/**
+ * Strictly sanitized Fog-of-War observation for a single viewer player.
+ * Hidden enemy units (unseen tiles, forests/reefs, submerged subs, stealthed jets) are omitted
+ * so external AI FSMs can never inspect hidden battlefield state.
+ */
+export interface FogOfWarPlayerView {
+  readonly viewerPlayerId: PlayerId;
+  readonly turn: number;
+  readonly playerOrder: readonly PlayerId[];
+  readonly eliminatedPlayers: readonly PlayerId[];
+  readonly activePlayerId: PlayerId;
+  readonly phase: TurnPhase;
+  readonly fogOfWar: boolean;
+  readonly luckEnabled: boolean;
+  readonly weather: WeatherId;
+  readonly propertyWinTarget: number | null;
+  readonly maxTurns: number | null;
+  readonly pendingAction: PendingUnitAction | null;
+  readonly configHash: string;
+  readonly map: TacticalMap;
+  readonly visibilityMap: readonly (readonly boolean[])[];
+  readonly visibleUnits: Readonly<Record<string, TacticalUnit | undefined>>;
+  readonly properties: Readonly<Record<string, TacticalProperty | undefined>>;
+  readonly funds: number;
+  readonly winState: WinState;
+}
 
 export interface DomainEvent {
   readonly eventId: string;

@@ -25,10 +25,10 @@ export const STATE_VISUALS = {
   airShadowColor: 'rgba(27, 30, 46, 0.32)',
   airHoverAmplitudePx: 1,
 
-  /** Layer 4 procedural unit status effects. */
-  firedUpSheenPeriodMs: 1500,
-  firedUpSheenDurationMs: 420,
-  firedUpSparkColors: ['#FFF05A', '#FF8A24', '#FFFDF0'] as const,
+  /** Layer 4 procedural unit status effects (repurposed sheen/sparks for tutorial objective highlights). */
+  highlightSheenPeriodMs: 1500,
+  highlightSheenDurationMs: 420,
+  highlightSparkColors: ['#FFF05A', '#FF8A24', '#FFFDF0'] as const,
   lowHpThreshold: 4,
   lowHpSmokeColors: ['#4B556B', '#8E9BB0', '#D5DDE8'] as const,
 

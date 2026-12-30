@@ -271,7 +271,7 @@ function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
       <ActionButton
         variant="default"
         data-testid="btn-battle-end-turn"
-        disabled={battle.tactical.winState.isGameOver}
+        disabled={battle.tactical.winState.isGameOver || derived.isActivePlayerAi}
         onClick={() => onDispatch({ type: 'BATTLE_END_TURN' })}
       >
         End Turn

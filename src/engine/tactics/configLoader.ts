@@ -65,22 +65,6 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-function buildCoEnergyRules(
-  co: Readonly<Record<string, unknown>>
-): TacticalRulesConfig['coEnergy'] {
-  return {
-    powerThreshold: Number(co.powerThreshold),
-    superThreshold: Number(co.superThreshold),
-    fundsPerEnergyPoint: isPosNum(co.fundsPerEnergyPoint) ? co.fundsPerEnergyPoint : 900,
-    damageDealtMultiplier: isNonNegNum(co.damageDealtMultiplier) ? co.damageDealtMultiplier : 0.5,
-    damageTakenMultiplier: isNonNegNum(co.damageTakenMultiplier) ? co.damageTakenMultiplier : 1,
-    powerAttackMultiplier: isPosNum(co.powerAttackMultiplier) ? co.powerAttackMultiplier : 1.15,
-    powerDefenseMultiplier: isPosNum(co.powerDefenseMultiplier) ? co.powerDefenseMultiplier : 1.1,
-    superAttackMultiplier: isPosNum(co.superAttackMultiplier) ? co.superAttackMultiplier : 1.3,
-    superDefenseMultiplier: isPosNum(co.superDefenseMultiplier) ? co.superDefenseMultiplier : 1.2,
-  };
-}
-
 function buildCombatRules(cb: Readonly<Record<string, unknown>>): TacticalRulesConfig['combat'] {
   const hpScalingMode: HpScalingMode = cb.hpScalingMode === 'exact' ? 'exact' : 'visual';
   const domains =
@@ -109,13 +93,12 @@ function validateRules(raw: unknown): {
   readonly errors: readonly string[];
 } {
   if (!isObj(raw)) return { value: null, errors: ['rules.json must be an object'] };
-  const co = raw.coEnergy;
   const cb = raw.combat;
   const oDomains = raw.outOfFuelDestroyDomains;
-  if (!isObj(co) || !isObj(cb) || !Array.isArray(oDomains) || !oDomains.every(isDomain)) {
+  if (!isObj(cb) || !Array.isArray(oDomains) || !oDomains.every(isDomain)) {
     return {
       value: null,
-      errors: ['rules.json missing valid coEnergy, combat, or outOfFuelDestroyDomains'],
+      errors: ['rules.json missing valid combat or outOfFuelDestroyDomains'],
     };
   }
   const checks: readonly (readonly [string, boolean])[] = [
@@ -134,8 +117,6 @@ function validateRules(raw: unknown): {
       'outOfFuelDestroyWhenStealthed boolean',
       typeof raw.outOfFuelDestroyWhenStealthed === 'boolean',
     ],
-    ['coEnergy.powerThreshold > 0', isPosNum(co.powerThreshold)],
-    ['coEnergy.superThreshold >= powerThreshold', isPosNum(co.superThreshold)],
     ['combat.luckMin >= 0', isNonNegNum(cb.luckMin)],
     ['combat.luckMax >= luckMin', isNonNegNum(cb.luckMax)],
   ];
@@ -169,7 +150,6 @@ function validateRules(raw: unknown): {
     outOfFuelDestroyDomains: oDomains,
     outOfFuelDestroyWhenSubmerged: Boolean(raw.outOfFuelDestroyWhenSubmerged),
     outOfFuelDestroyWhenStealthed: Boolean(raw.outOfFuelDestroyWhenStealthed),
-    coEnergy: buildCoEnergyRules(co),
     combat: buildCombatRules(cb),
   };
   return { value: rules, errors: [] };

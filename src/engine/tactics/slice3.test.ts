@@ -285,17 +285,13 @@ describe('Slice 3: Deterministic PRNG, damage formula, weapons & previewCombat',
       { art, ef: eFar, em: eMid },
       { luckEnabled: false, weather: 'storm', config: cfg }
     );
-    const boostedState: TacticalGameState = {
-      ...baseState,
-      activeCoTier: { ...baseState.activeCoTier, p1: 'super', p2: 'power' },
-    };
 
-    expect(previewCombat(boostedState, cfg, 'art', 'ef').canAttack).toBe(false);
-    const prevMid = previewCombat(boostedState, cfg, 'art', 'em');
+    expect(previewCombat(baseState, cfg, 'art', 'ef').canAttack).toBe(false);
+    const prevMid = previewCombat(baseState, cfg, 'art', 'em');
     expect(prevMid.canAttack).toBe(true);
     expect(prevMid.willCounter).toBe(false);
-    // Super CO (1.3) * Storm (1.2) = 1.56 attack; Power CO (1.1) + flat 1★ plain (10) = 120 -> defFactor 0.8
-    expect(prevMid.expectedAttackerDamage).toBe(Math.floor(90 * 1.3 * 1.2 * 0.8));
+    // Storm weather (1.2 attack) vs flat 1★ plain (10) -> defFactor 0.9
+    expect(prevMid.expectedAttackerDamage).toBe(Math.floor(90 * 1.2 * 0.9));
 
     // Reject invalid secondaryDamageMatrix & malformed damageMatrix in configLoader
     const badSec = validateGameConfig({
@@ -519,10 +515,6 @@ describe('Slice 3: Counterattacks, indirect move-or-fire, stealth/sub targeting,
     expect(kill.nextState.units['e-ifv']).toBeUndefined();
     expect(kill.nextState.units['e-inf']).toBeUndefined();
     expect(kill.events.filter((e) => e.type === 'UNIT_DESTROYED')).toHaveLength(3);
-    // Funds-based CO energy: 80 HP of 9000G Osprey = 7200G / 900 = 8 defender energy, 4 attacker energy
-    expect(kill.nextState.coEnergy.p2).toBe(8);
-    expect(kill.nextState.coEnergy.p1).toBe(4);
-    expect(kill.events.some((e) => e.type === 'CO_ENERGY_UPDATED')).toBe(true);
 
     // 10 HP Infantry attacks full Heavy Tank -> survives initial strike? Tank counter kills Infantry!
     const suicide = step(
@@ -666,7 +658,7 @@ describe('Slice 3: Counterattacks, indirect move-or-fire, stealth/sub targeting,
       owner: 'p2',
       position: { x: 2, y: 3 },
     });
-    const baseState = startCombatState(
+    const state = startCombatState(
       {
         tr: { ...truck, loadedUnitIds: ['l-inf'] },
         t1: tank,
@@ -676,10 +668,6 @@ describe('Slice 3: Counterattacks, indirect move-or-fire, stealth/sub targeting,
       },
       { luckEnabled: false }
     );
-    const state: TacticalGameState = {
-      ...baseState,
-      activeCoTier: { ...baseState.activeCoTier, p1: 'power', p2: 'super' },
-    };
 
     const invalidCmds: readonly TacticalCommand[] = [
       { type: 'ATTACK_UNIT', attackerId: 'missing', defenderId: 'e1' },
@@ -766,8 +754,6 @@ describe('Slice 3: Preview immutability (1,000x), property bounds & deterministi
           const actualDmg = Number(strikeEvt?.payload.damage ?? 0);
           expect(actualDmg).toBeGreaterThanOrEqual(Math.min(defHp, prev.minAttackerDamage));
           expect(actualDmg).toBeLessThanOrEqual(Math.min(defHp, prev.maxAttackerDamage));
-          expect(res.nextState.coEnergy.p1).toBeGreaterThanOrEqual(0);
-          expect(res.nextState.coEnergy.p2).toBeGreaterThanOrEqual(0);
         }
       ),
       { numRuns: 100 }

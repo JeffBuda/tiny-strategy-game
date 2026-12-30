@@ -1,5 +1,15 @@
 import { useCallback, useState } from 'react';
-import { CloudRain, Download, Grid2x2, RotateCcw, SlidersHorizontal, Wrench } from 'lucide-react';
+import {
+  Bot,
+  CloudRain,
+  Download,
+  FastForward,
+  Grid2x2,
+  RotateCcw,
+  SkipForward,
+  SlidersHorizontal,
+  Wrench,
+} from 'lucide-react';
 import { STATE_VISUALS, type ZoomScale } from '@/art/state-visuals.config';
 import { BattleCanvas } from '@/components/battle/BattleCanvas';
 import { BattleHudBar } from '@/components/battle/BattleHudBar';
@@ -7,7 +17,6 @@ import { MatchSetupSheet } from '@/components/battle/MatchSetupSheet';
 import { ProductionSheet } from '@/components/battle/ProductionSheet';
 import { SpriteRosterGallery } from '@/components/battle/SpriteRosterGallery';
 import { ActionButton } from '@/components/elements/ActionButton';
-import { ProgressMeter } from '@/components/elements/ProgressMeter';
 import { StatusBadge } from '@/components/elements/StatusBadge';
 import type { GameAction, GameState } from '@/engine/gameStateMachine.types';
 import { getReplayExportText } from '@/game/tacticsAdapter';
@@ -46,6 +55,12 @@ function StatusBadgesStrip({
         <CloudRain className="mr-1 inline h-3 w-3" aria-hidden="true" />
         {derived.weatherLabel}
       </StatusBadge>
+      {derived.isActivePlayerAi && !battle.tactical.winState.isGameOver ? (
+        <StatusBadge tone="caution" compact testId="battle-ai-badge">
+          <Bot className="mr-1 inline h-3 w-3" aria-hidden="true" />
+          {derived.activeControllerLabel}
+        </StatusBadge>
+      ) : null}
       {battle.tactical.fogOfWar ? (
         <StatusBadge tone="caution" compact testId="battle-fow-badge">
           FoW
@@ -54,11 +69,6 @@ function StatusBadgesStrip({
       {!battle.tactical.luckEnabled ? (
         <StatusBadge tone="neutral" compact testId="battle-chess-badge">
           Chess
-        </StatusBadge>
-      ) : null}
-      {derived.activeCoFiredUp ? (
-        <StatusBadge tone="caution" compact testId="battle-firedup-badge">
-          {'FIRED UP!'}
         </StatusBadge>
       ) : null}
       {isControlEnabled('dev.experimental-banner', showWipFeatures) ? (
@@ -114,28 +124,63 @@ function VictorySummaryBanner({
   );
 }
 
+function AiTurnControls({
+  derived,
+  onDispatch,
+}: {
+  readonly derived: BattleDerivedView;
+  readonly onDispatch: (action: GameAction) => void;
+}) {
+  if (!derived.isActivePlayerAi) return null;
+  const nextSpeed = derived.aiSpeed === 'normal' ? 'fast' : 'normal';
+  return (
+    <div className="flex items-center gap-1.5">
+      <ActionButton
+        size="sm"
+        variant={derived.aiSpeed === 'fast' ? 'default' : 'outline'}
+        data-testid="btn-ai-speed"
+        onClick={() => onDispatch({ type: 'BATTLE_SET_AI_SPEED', payload: { speed: nextSpeed } })}
+      >
+        <FastForward className="h-4 w-4" aria-hidden="true" />
+        <span>{derived.aiSpeed === 'fast' ? '2×' : '1×'}</span>
+      </ActionButton>
+      <ActionButton
+        size="sm"
+        variant="secondary"
+        data-testid="btn-ai-skip"
+        onClick={() => onDispatch({ type: 'BATTLE_SKIP_AI_TURN' })}
+      >
+        <SkipForward className="h-4 w-4" aria-hidden="true" />
+        <span>Skip AI</span>
+      </ActionButton>
+    </div>
+  );
+}
+
 function TopControlBar({
   scale,
-  coPercent,
+  derived,
+  isGameOver,
   onScale,
   onOpenSetup,
   onReset,
   onOpenRoster,
   onOpenDiagnostics,
+  onDispatch,
 }: {
   readonly scale: ZoomScale;
-  readonly coPercent: number;
+  readonly derived: BattleDerivedView;
+  readonly isGameOver: boolean;
   readonly onScale: (next: ZoomScale) => void;
   readonly onOpenSetup: () => void;
   readonly onReset: () => void;
   readonly onOpenRoster: () => void;
   readonly onOpenDiagnostics: () => void;
+  readonly onDispatch: (action: GameAction) => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="w-24">
-        <ProgressMeter label="CO" value={coPercent} max={100} />
-      </div>
+      {!isGameOver ? <AiTurnControls derived={derived} onDispatch={onDispatch} /> : null}
 
       <div className="flex items-center gap-1" role="group" aria-label="Integer zoom scale">
         {STATE_VISUALS.allowedScales.map((z) => (
@@ -227,12 +272,14 @@ export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScree
         <StatusBadgesStrip state={state} derived={derived} showWipFeatures={showWipFeatures} />
         <TopControlBar
           scale={scale}
-          coPercent={derived.activeCoPercent}
+          derived={derived}
+          isGameOver={battle.tactical.winState.isGameOver}
           onScale={setScale}
           onOpenSetup={() => setShowSetup(true)}
           onReset={() => onDispatch({ type: 'BATTLE_RESET' })}
           onOpenRoster={() => setShowRoster(true)}
           onOpenDiagnostics={() => onDispatch({ type: 'SET_PHASE', payload: { phase: 'HELLO' } })}
+          onDispatch={onDispatch}
         />
       </section>
 

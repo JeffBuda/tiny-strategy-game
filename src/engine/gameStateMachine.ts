@@ -16,7 +16,6 @@ import {
   handleBattleCapture,
   handleBattleCloseProduction,
   handleBattleConfirmSilo,
-  handleBattleDebugFiredUp,
   handleBattleDebugSetFow,
   handleBattleDebugSetFunds,
   handleBattleDebugSetHp,
@@ -27,6 +26,7 @@ import {
   handleBattleNewMatch,
   handleBattleProduce,
   handleBattleSelectTile,
+  handleBattleSetHighlights,
   handleBattleSetPath,
   handleBattleSetTheme,
   handleBattleSetWeather,
@@ -39,6 +39,13 @@ import {
   handleBattleUnload,
   handleBattleWait,
 } from './tacticsSession';
+import {
+  handleBattleSetAiSpeed,
+  handleBattleSetController,
+  handleBattleSkipAiTurn,
+  handleBattleStepAi,
+  handleBattleTickAi,
+} from './tacticsSessionAi';
 
 export interface EngineEnv {
   readonly minigames: Partial<MinigameRegistry>;
@@ -75,9 +82,12 @@ function clampTick(deltaSeconds: number): number {
 function handleTick(state: GameState, deltaSeconds: number): GameState {
   const dt = clampTick(deltaSeconds);
   if (dt === 0) return state;
+  const nextBattle =
+    state.gamePhase === 'BATTLE' ? handleBattleTickAi(state.battle, dt) : state.battle;
   return {
     ...state,
     elapsedSeconds: Math.round((state.elapsedSeconds + dt) * 1000) / 1000,
+    battle: nextBattle,
   };
 }
 
@@ -210,6 +220,19 @@ function reduceBattleMetaAction(state: GameState, action: GameAction): GameState
       return withBattle(state, handleBattleCancel(state.battle));
     case 'BATTLE_END_TURN':
       return withBattle(state, handleBattleEndTurn(state.battle));
+    case 'BATTLE_STEP_AI':
+      return withBattle(state, handleBattleStepAi(state.battle));
+    case 'BATTLE_SKIP_AI_TURN':
+      return withBattle(state, handleBattleSkipAiTurn(state.battle));
+    case 'BATTLE_SET_AI_SPEED':
+      return withBattle(state, handleBattleSetAiSpeed(state.battle, action.payload.speed));
+    case 'BATTLE_SET_CONTROLLER':
+      return withBattle(
+        state,
+        handleBattleSetController(state.battle, action.payload.playerId, action.payload.controller)
+      );
+    case 'BATTLE_SET_HIGHLIGHTS':
+      return withBattle(state, handleBattleSetHighlights(state.battle, action.payload.unitIds));
     case 'BATTLE_DISMISS_PRIVACY':
       return withBattle(state, handleBattleDismissPrivacyCurtain(state.battle));
     case 'BATTLE_SET_WEATHER':
@@ -232,12 +255,8 @@ function reduceBattleMetaAction(state: GameState, action: GameAction): GameState
           weather: state.battle.tactical.weather,
           maxTurns: state.battle.tactical.maxTurns,
           propertyWinTarget: state.battle.tactical.propertyWinTarget,
+          controllers: state.battle.controllers,
         })
-      );
-    case 'BATTLE_DEBUG_FIRED_UP':
-      return withBattle(
-        state,
-        handleBattleDebugFiredUp(state.battle, action.payload.playerId, action.payload.active)
       );
     case 'BATTLE_DEBUG_SET_HP':
       return withBattle(
