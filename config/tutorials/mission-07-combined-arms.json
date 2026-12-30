@@ -1,0 +1,170 @@
+{
+  "id": "mission-07-combined-arms",
+  "order": 7,
+  "title": "Combined Arms Graduation",
+  "subtitle": "Tri-Domain Joint Operation & Heavy Tiltrotor",
+  "briefing": "Your final exam, Commander! Coordinate Ground, Air, and Naval forces across a contested channel. Use your Heavy Tiltrotor to airlift two light squads or vehicles over the strait, capture forward production bases, and defeat a Tactical AI commander!",
+  "tips": [
+    "Heavy Tiltrotors move 7 tiles across land and sea and carry up to 2 Infantry, Anti-Armor, or Light Vehicles (like Scout Cars or IFVs).",
+    "Combine Factories, Airports, and Ports to out-produce your opponent across every domain.",
+    "Press the Help pill in the top-right anytime to inspect unit stats, terrain stars, or quick rules."
+  ],
+  "introducedUnits": ["heavy_tiltrotor"],
+  "introducedTerrains": [],
+  "fogOfWar": false,
+  "luckEnabled": false,
+  "weather": "clear",
+  "maxTurns": null,
+  "propertyWinTarget": null,
+  "aiStrategy": "balanced",
+  "aiDifficulty": "tactical",
+  "playerOrder": ["p1", "p2"],
+  "startingFunds": { "p1": 10000, "p2": 5000 },
+  "width": 12,
+  "height": 8,
+  "tiles": [
+    [
+      "hq",
+      "factory",
+      "road",
+      "city",
+      "plain",
+      "sea",
+      "sea",
+      "plain",
+      "city",
+      "road",
+      "factory",
+      "hq"
+    ],
+    [
+      "airport",
+      "road",
+      "plain",
+      "forest",
+      "shoal",
+      "sea",
+      "sea",
+      "shoal",
+      "forest",
+      "plain",
+      "road",
+      "airport"
+    ],
+    [
+      "port",
+      "shoal",
+      "road",
+      "road",
+      "bridge",
+      "bridge",
+      "bridge",
+      "bridge",
+      "road",
+      "road",
+      "shoal",
+      "port"
+    ],
+    [
+      "sea",
+      "sea",
+      "plain",
+      "mountain",
+      "plain",
+      "sea",
+      "sea",
+      "plain",
+      "mountain",
+      "plain",
+      "sea",
+      "sea"
+    ],
+    ["sea", "reef", "plain", "city", "silo", "sea", "sea", "plain", "city", "plain", "reef", "sea"],
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"],
+    ["sea", "sea", "sea", "sea", "sea", "reef", "reef", "sea", "sea", "sea", "sea", "sea"],
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"]
+  ],
+  "properties": [
+    { "id": "m7_p1_hq", "type": "hq", "owner": "p1", "x": 0, "y": 0 },
+    { "id": "m7_p1_fac", "type": "factory", "owner": "p1", "x": 1, "y": 0 },
+    { "id": "m7_p1_air", "type": "airport", "owner": "p1", "x": 0, "y": 1 },
+    { "id": "m7_p1_port", "type": "port", "owner": "p1", "x": 0, "y": 2 },
+    { "id": "m7_p1_c1", "type": "city", "owner": "p1", "x": 3, "y": 0 },
+    { "id": "m7_n_c1", "type": "city", "owner": null, "x": 3, "y": 4 },
+    { "id": "m7_silo", "type": "silo", "owner": null, "x": 4, "y": 4 },
+    { "id": "m7_n_c2", "type": "city", "owner": null, "x": 8, "y": 4 },
+    { "id": "m7_p2_c1", "type": "city", "owner": "p2", "x": 8, "y": 0 },
+    { "id": "m7_p2_fac", "type": "factory", "owner": "p2", "x": 10, "y": 0 },
+    { "id": "m7_p2_air", "type": "airport", "owner": "p2", "x": 11, "y": 1 },
+    { "id": "m7_p2_port", "type": "port", "owner": "p2", "x": 11, "y": 2 },
+    { "id": "m7_p2_hq", "type": "hq", "owner": "p2", "x": 11, "y": 0 }
+  ],
+  "units": [
+    {
+      "id": "m7_p1_tilt",
+      "owner": "p1",
+      "type": "heavy_tiltrotor",
+      "x": 2,
+      "y": 1,
+      "loadedUnitIds": ["m7_p1_cargo_inf", "m7_p1_cargo_aa"]
+    },
+    {
+      "id": "m7_p1_cargo_inf",
+      "owner": "p1",
+      "type": "infantry_squad",
+      "x": 2,
+      "y": 1,
+      "isLoaded": true
+    },
+    {
+      "id": "m7_p1_cargo_aa",
+      "owner": "p1",
+      "type": "anti_armor_squad",
+      "x": 2,
+      "y": 1,
+      "isLoaded": true
+    },
+    { "id": "m7_p1_inf", "owner": "p1", "type": "infantry_squad", "x": 3, "y": 3 },
+    { "id": "m7_p1_tank", "owner": "p1", "type": "main_battle_tank", "x": 3, "y": 2 },
+    { "id": "m7_p1_ddg", "owner": "p1", "type": "guided_destroyer", "x": 2, "y": 5 },
+    { "id": "m7_p2_inf", "owner": "p2", "type": "infantry_squad", "x": 8, "y": 1 },
+    { "id": "m7_p2_tank", "owner": "p2", "type": "main_battle_tank", "x": 8, "y": 2 },
+    { "id": "m7_p2_copter", "owner": "p2", "type": "attack_copter", "x": 9, "y": 1 },
+    { "id": "m7_p2_ddg", "owner": "p2", "type": "guided_destroyer", "x": 9, "y": 5 }
+  ],
+  "objectives": [
+    {
+      "id": "m7_obj_airlift",
+      "label": "Deploy from your Heavy Tiltrotor or build reinforcements",
+      "hint": "Fly your Heavy Tiltrotor across the strait and unload its Infantry + Anti-Armor squads!",
+      "highlightUnitIds": ["m7_p1_tilt"],
+      "rule": {
+        "kind": "command_used_any",
+        "commandTypes": ["UNLOAD_UNIT", "PRODUCE_UNIT"]
+      }
+    },
+    {
+      "id": "m7_obj_capture",
+      "label": "Capture a forward neutral City",
+      "hint": "March Infantry onto (3,4) or air-drop onto (8,4) and press Capture.",
+      "highlightUnitIds": ["m7_p1_inf", "m7_p1_tilt"],
+      "rule": { "kind": "command_used", "commandType": "CAPTURE_PROPERTY" }
+    },
+    {
+      "id": "m7_obj_win",
+      "label": "Defeat Cobalt in Combined Arms Combat",
+      "hint": "Coordinate ground, air, and naval firepower to seize Cobalt's HQ at (11,0) or eliminate all forces.",
+      "highlightUnitIds": ["m7_p1_tank", "m7_p1_ddg"],
+      "rule": { "kind": "win_match" }
+    }
+  ],
+  "contextualPopups": [
+    {
+      "id": "m7_pop_tiltrotor",
+      "trigger": { "kind": "unit_selected", "unitType": "heavy_tiltrotor" },
+      "title": "Heavy Tiltrotor — Rapid Expeditionary Lift",
+      "body": "The Heavy Tiltrotor crosses sea and mountains at move 7 while hauling 2 Infantry, Anti-Armor, or Light Vehicles — perfect for bypassing choked bridges!",
+      "focusUnitType": "heavy_tiltrotor"
+    }
+  ]
+}

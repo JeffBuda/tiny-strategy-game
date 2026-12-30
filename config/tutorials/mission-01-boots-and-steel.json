@@ -1,0 +1,88 @@
+{
+  "id": "mission-01-boots-and-steel",
+  "order": 1,
+  "title": "Boots & Steel",
+  "subtitle": "Movement, Capturing & Direct Combat",
+  "briefing": "Welcome, Commander! Move your Infantry Squad onto the neutral City to capture it for daily funds, then roll your Main Battle Tank down the highway to break the Cobalt garrison and seize their HQ.",
+  "tips": [
+    "Tap a unit to highlight reachable tiles, then tap a destination or drag a custom path.",
+    "Infantry Squads capture neutral or enemy properties over 2 turns at full HP (20 capture points).",
+    "Roads cost 1 move for wheeled and tracked vehicles, while Cities and HQs grant 3-4 defense stars."
+  ],
+  "introducedUnits": ["infantry_squad", "main_battle_tank"],
+  "introducedTerrains": ["plain", "road", "city", "hq"],
+  "fogOfWar": false,
+  "luckEnabled": false,
+  "weather": "clear",
+  "maxTurns": null,
+  "propertyWinTarget": null,
+  "aiStrategy": "balanced",
+  "aiDifficulty": "recruit",
+  "playerOrder": ["p1", "p2"],
+  "startingFunds": { "p1": 1000, "p2": 0 },
+  "width": 9,
+  "height": 6,
+  "tiles": [
+    ["hq", "road", "road", "city", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "road", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "road", "road", "road", "road", "road", "plain", "plain"],
+    ["plain", "city", "plain", "plain", "plain", "plain", "road", "city", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "road", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "road", "road", "hq"]
+  ],
+  "properties": [
+    { "id": "m1_p1_hq", "type": "hq", "owner": "p1", "x": 0, "y": 0 },
+    { "id": "m1_p1_city", "type": "city", "owner": "p1", "x": 1, "y": 3 },
+    { "id": "m1_neutral_city", "type": "city", "owner": null, "x": 3, "y": 0 },
+    { "id": "m1_p2_city", "type": "city", "owner": "p2", "x": 7, "y": 3 },
+    { "id": "m1_p2_hq", "type": "hq", "owner": "p2", "x": 8, "y": 5 }
+  ],
+  "units": [
+    { "id": "m1_p1_inf_1", "owner": "p1", "type": "infantry_squad", "x": 2, "y": 0 },
+    { "id": "m1_p1_inf_2", "owner": "p1", "type": "infantry_squad", "x": 1, "y": 2 },
+    { "id": "m1_p1_tank_1", "owner": "p1", "type": "main_battle_tank", "x": 2, "y": 2 },
+    { "id": "m1_p2_inf_1", "owner": "p2", "type": "infantry_squad", "x": 6, "y": 2 },
+    { "id": "m1_p2_inf_2", "owner": "p2", "type": "infantry_squad", "x": 7, "y": 4 }
+  ],
+  "objectives": [
+    {
+      "id": "m1_obj_capture",
+      "label": "Capture the neutral City (3,0)",
+      "hint": "Move your northern Infantry onto the neutral City and press Capture.",
+      "highlightUnitIds": ["m1_p1_inf_1"],
+      "rule": { "kind": "command_used", "commandType": "CAPTURE_PROPERTY" }
+    },
+    {
+      "id": "m1_obj_attack",
+      "label": "Attack a Cobalt unit with your Tank",
+      "hint": "Roll your Main Battle Tank east along the road, tap an enemy, and press Fire.",
+      "highlightUnitIds": ["m1_p1_tank_1"],
+      "rule": { "kind": "command_used", "commandType": "ATTACK_UNIT" }
+    },
+    {
+      "id": "m1_obj_win",
+      "label": "Capture Cobalt HQ or eliminate all enemies",
+      "hint": "Finish off both Cobalt squads or march Infantry onto their HQ at (8,5).",
+      "highlightUnitIds": ["m1_p1_tank_1", "m1_p1_inf_2"],
+      "rule": { "kind": "win_match" }
+    }
+  ],
+  "contextualPopups": [
+    {
+      "id": "m1_pop_infantry",
+      "trigger": { "kind": "unit_selected", "unitType": "infantry_squad" },
+      "title": "Infantry Squads Capture Properties",
+      "body": "Infantry are cheap, versatile foot soldiers that can capture Cities, Factories, Airports, Ports, and HQs. Stand on an unowned property and tap Capture!",
+      "focusUnitType": "infantry_squad",
+      "focusTerrainType": "city"
+    },
+    {
+      "id": "m1_pop_tank",
+      "trigger": { "kind": "unit_selected", "unitType": "main_battle_tank" },
+      "title": "Main Battle Tank — Direct Assault",
+      "body": "Tanks move 5 tiles and shred Infantry on contact. Watch the damage forecast on the Fire button before committing — defenders counter-attack if they survive!",
+      "focusUnitType": "main_battle_tank",
+      "focusTerrainType": "road"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "id": "mission-04-sky-shield-silos",
+  "order": 4,
+  "title": "Sky Shield & Missile Silos",
+  "subtitle": "Helicopters, Anti-Air Counters & Silo Strikes",
+  "briefing": "Cobalt helicopters are massing across the plateau! March Infantry onto the Missile Silo to soften their cluster with a tactical warhead, swat enemy choppers with Mobile AA and SAM Batteries, and fly your own Utility & Attack Copters over the mountains.",
+  "tips": [
+    "Infantry and Anti-Armor squads can fire an unspent Missile Silo at any tile, dealing 30% non-lethal splash damage in radius 2.",
+    "Mobile AA destroys helicopters and infantry at close range; SAM Batteries lock down air corridors from range 3-5.",
+    "Helicopters fly over mountains and rivers freely — watch their daily fuel burn!"
+  ],
+  "introducedUnits": ["mobile_aa", "sam_battery", "utility_copter", "attack_copter"],
+  "introducedTerrains": ["silo"],
+  "fogOfWar": false,
+  "luckEnabled": false,
+  "weather": "clear",
+  "maxTurns": null,
+  "propertyWinTarget": null,
+  "aiStrategy": "blitz",
+  "aiDifficulty": "recruit",
+  "playerOrder": ["p1", "p2"],
+  "startingFunds": { "p1": 2000, "p2": 0 },
+  "width": 10,
+  "height": 7,
+  "tiles": [
+    ["hq", "road", "silo", "plain", "mountain", "mountain", "plain", "plain", "city", "hq"],
+    ["plain", "road", "plain", "plain", "mountain", "plain", "plain", "forest", "road", "plain"],
+    ["plain", "road", "road", "road", "road", "road", "road", "road", "road", "plain"],
+    ["city", "plain", "forest", "plain", "plain", "plain", "plain", "plain", "plain", "city"],
+    [
+      "plain",
+      "plain",
+      "plain",
+      "mountain",
+      "mountain",
+      "plain",
+      "forest",
+      "plain",
+      "plain",
+      "plain"
+    ],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"]
+  ],
+  "properties": [
+    { "id": "m4_p1_hq", "type": "hq", "owner": "p1", "x": 0, "y": 0 },
+    { "id": "m4_p1_c1", "type": "city", "owner": "p1", "x": 0, "y": 3 },
+    { "id": "m4_silo", "type": "silo", "owner": null, "x": 2, "y": 0 },
+    { "id": "m4_p2_c1", "type": "city", "owner": "p2", "x": 8, "y": 0 },
+    { "id": "m4_p2_c2", "type": "city", "owner": "p2", "x": 9, "y": 3 },
+    { "id": "m4_p2_hq", "type": "hq", "owner": "p2", "x": 9, "y": 0 }
+  ],
+  "units": [
+    { "id": "m4_p1_inf", "owner": "p1", "type": "infantry_squad", "x": 1, "y": 0 },
+    { "id": "m4_p1_aa", "owner": "p1", "type": "mobile_aa", "x": 3, "y": 2 },
+    { "id": "m4_p1_sam", "owner": "p1", "type": "sam_battery", "x": 2, "y": 2 },
+    { "id": "m4_p1_acopter", "owner": "p1", "type": "attack_copter", "x": 2, "y": 3 },
+    { "id": "m4_p1_ucopter", "owner": "p1", "type": "utility_copter", "x": 1, "y": 4 },
+    { "id": "m4_p1_inf2", "owner": "p1", "type": "infantry_squad", "x": 0, "y": 4 },
+    { "id": "m4_p2_acopter", "owner": "p2", "type": "attack_copter", "x": 6, "y": 2 },
+    { "id": "m4_p2_tank", "owner": "p2", "type": "main_battle_tank", "x": 7, "y": 2 },
+    { "id": "m4_p2_inf", "owner": "p2", "type": "infantry_squad", "x": 7, "y": 1 }
+  ],
+  "objectives": [
+    {
+      "id": "m4_obj_silo",
+      "label": "Launch the Missile Silo at Cobalt's cluster",
+      "hint": "Move your Infantry onto the Silo at (2,0), tap Fire Silo, pick a target tile, and Confirm Launch.",
+      "highlightUnitIds": ["m4_p1_inf"],
+      "rule": { "kind": "command_used", "commandType": "FIRE_SILO" }
+    },
+    {
+      "id": "m4_obj_kill",
+      "label": "Destroy an enemy unit with AA or Copters",
+      "hint": "Use SAM Battery or Mobile AA against the Attack Copter, and Attack Copter against enemy armor.",
+      "highlightUnitIds": ["m4_p1_aa", "m4_p1_sam", "m4_p1_acopter"],
+      "rule": { "kind": "enemy_destroyed", "count": 1 }
+    },
+    {
+      "id": "m4_obj_win",
+      "label": "Secure the skies and win the mission",
+      "hint": "Air-drop Infantry with your Utility Copter or eliminate all Cobalt units.",
+      "highlightUnitIds": ["m4_p1_ucopter", "m4_p1_acopter"],
+      "rule": { "kind": "win_match" }
+    }
+  ],
+  "contextualPopups": [
+    {
+      "id": "m4_pop_silo",
+      "trigger": { "kind": "terrain_selected", "terrainType": "silo" },
+      "title": "Missile Silo — Area Strike",
+      "body": "Each Missile Silo can be launched once by an Infantry or Anti-Armor Squad, dealing 30% splash damage (never destroying units outright) to every unit within 2 tiles of impact.",
+      "focusTerrainType": "silo"
+    },
+    {
+      "id": "m4_pop_sam",
+      "trigger": { "kind": "unit_selected", "unitType": "sam_battery" },
+      "title": "SAM Battery & Mobile AA",
+      "body": "SAM Batteries strike enemy aircraft from 3-5 tiles away with zero counter-attack (stationary fire only). Pair them with Mobile AA for close defense!",
+      "focusUnitType": "sam_battery"
+    }
+  ]
+}

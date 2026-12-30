@@ -17,6 +17,13 @@ import {
 } from '@/engine/tacticsCatalog';
 import { asBattleEngineState, asTacticalState } from '@/engine/tacticsSessionHelpers';
 import { deserializeGameState, serializeGameState } from '@/engine/tactics/index';
+import {
+  createInitialTutorialProgress,
+  getTutorialMission,
+  isTutorialMissionId,
+  type TutorialMissionId,
+  type TutorialProgressState,
+} from '@/engine/tutorials/index';
 import { APP_CONFIG } from '@/lib/appConfig';
 import { isRecord } from '@/lib/records';
 import { withStorageNamespace } from '@/lib/storageNamespace';
@@ -51,9 +58,41 @@ function readCompletedCount(raw: Readonly<Record<string, unknown>>): number {
   return Math.max(0, Math.trunc(raw.minigames.completedCount));
 }
 
+function readTutorialProgress(raw: Readonly<Record<string, unknown>>): TutorialProgressState {
+  const base = createInitialTutorialProgress();
+  if (!isRecord(raw.tutorial)) return base;
+  const rawCompleted = Array.isArray(raw.tutorial.completedMissionIds)
+    ? raw.tutorial.completedMissionIds.filter(
+        (item): item is TutorialMissionId => typeof item === 'string' && isTutorialMissionId(item)
+      )
+    : [];
+  const completedMissionIds = Array.from(new Set(rawCompleted));
+  const welcomeDismissed =
+    typeof raw.tutorial.welcomeDismissed === 'boolean' ? raw.tutorial.welcomeDismissed : false;
+  const activeMissionId =
+    raw.schemaVersion === SAVE_SCHEMA_VERSION &&
+    typeof raw.tutorial.activeMissionId === 'string' &&
+    isTutorialMissionId(raw.tutorial.activeMissionId)
+      ? raw.tutorial.activeMissionId
+      : null;
+  const seenPopupIds =
+    activeMissionId && Array.isArray(raw.tutorial.seenPopupIds)
+      ? raw.tutorial.seenPopupIds.filter((s): s is string => typeof s === 'string')
+      : [];
+  return {
+    completedMissionIds,
+    welcomeDismissed,
+    activeMissionId,
+    briefingOpen: false,
+    seenPopupIds,
+    activePopupId: null,
+  };
+}
+
 function restoreBattleSession(
   raw: Readonly<Record<string, unknown>>,
-  fallback: BattleState
+  fallback: BattleState,
+  activeTutorialId: TutorialMissionId | null
 ): BattleState {
   if (raw.schemaVersion !== SAVE_SCHEMA_VERSION) return fallback;
   const envelope = typeof raw.tacticalEnvelope === 'string' ? raw.tacticalEnvelope : null;
@@ -73,11 +112,15 @@ function restoreBattleSession(
       ? rawBattle.themeId
       : DEFAULT_THEME_ID;
   const mapDef = getBattleMapDefinition(mapId);
+  const tutorialMission = activeTutorialId ? getTutorialMission(activeTutorialId) : null;
+  const mapName = tutorialMission
+    ? `Mission ${tutorialMission.order}: ${tutorialMission.title}`
+    : mapDef.name;
 
   return {
     ...fallback,
     mapId,
-    mapName: mapDef.name,
+    mapName,
     themeId,
     skipPrivacyCurtain:
       rawBattle && typeof rawBattle.skipPrivacyCurtain === 'boolean'
@@ -90,7 +133,7 @@ function restoreBattleSession(
     targetMode: null,
     productionPropertyId: null,
     lastCombatEvent: null,
-    statusMessage: `Restored ${mapDef.name} (Day ${parsed.state.turn}).`,
+    statusMessage: `Restored ${mapName} (Day ${parsed.state.turn}).`,
   };
 }
 
@@ -108,6 +151,7 @@ export function validateAndMigrateState(raw: unknown): GameState | null {
     ? Math.max(0, Math.trunc(raw.debugCommandsRun))
     : 0;
 
+  const tutorial = readTutorialProgress(raw);
   return {
     ...base,
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -124,7 +168,8 @@ export function validateAndMigrateState(raw: unknown): GameState | null {
       lastOutcome: null,
       completedCount: readCompletedCount(raw),
     },
-    battle: restoreBattleSession(raw, base.battle),
+    battle: restoreBattleSession(raw, base.battle, tutorial.activeMissionId),
+    tutorial,
   };
 }
 

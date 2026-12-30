@@ -46,6 +46,14 @@ import {
   handleBattleStepAi,
   handleBattleTickAi,
 } from './tacticsSessionAi';
+import {
+  createInitialTutorialProgress,
+  createTutorialBattleSession,
+  evaluateTutorialObjectives,
+  findTriggeredTutorialPopup,
+  getTutorialMission,
+  type TutorialMissionId,
+} from './tutorials/index';
 
 export interface EngineEnv {
   readonly minigames: Partial<MinigameRegistry>;
@@ -71,6 +79,7 @@ export function createInitialGameState(seed: string = DEFAULT_SEED): GameState {
       completedCount: 0,
     },
     battle: createInitialBattleSession(cleanSeed),
+    tutorial: createInitialTutorialProgress(),
   };
 }
 
@@ -79,16 +88,65 @@ function clampTick(deltaSeconds: number): number {
   return Math.min(MAX_TICK_STEP_SECONDS, deltaSeconds);
 }
 
+function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((val, idx) => val === b[idx]);
+}
+
+function appendCompletedMission(
+  completed: readonly TutorialMissionId[],
+  missionId: TutorialMissionId
+): readonly TutorialMissionId[] {
+  return completed.includes(missionId) ? completed : [...completed, missionId];
+}
+
+function syncActiveTutorial(state: GameState): GameState {
+  const { tutorial, battle } = state;
+  if (!tutorial.activeMissionId) return state;
+
+  const mission = getTutorialMission(tutorial.activeMissionId);
+  const evaluation = evaluateTutorialObjectives(mission, battle);
+  const nextBattle = sameStringArray(battle.highlightedUnitIds, evaluation.activeHighlightUnitIds)
+    ? battle
+    : { ...battle, highlightedUnitIds: evaluation.activeHighlightUnitIds };
+
+  const playerWon =
+    nextBattle.tactical.winState.isGameOver && nextBattle.tactical.winState.winner === 'p1';
+  const nextCompleted = playerWon
+    ? appendCompletedMission(tutorial.completedMissionIds, tutorial.activeMissionId)
+    : tutorial.completedMissionIds;
+
+  const triggered =
+    !tutorial.briefingOpen && tutorial.activePopupId === null && !playerWon
+      ? findTriggeredTutorialPopup(mission, nextBattle, tutorial.seenPopupIds)
+      : null;
+
+  const nextTutorial =
+    nextCompleted === tutorial.completedMissionIds && triggered === null
+      ? tutorial
+      : {
+          ...tutorial,
+          completedMissionIds: nextCompleted,
+          seenPopupIds: triggered
+            ? [...tutorial.seenPopupIds, triggered.id]
+            : tutorial.seenPopupIds,
+          activePopupId: triggered ? triggered.id : tutorial.activePopupId,
+        };
+
+  if (nextBattle === battle && nextTutorial === tutorial) return state;
+  return { ...state, battle: nextBattle, tutorial: nextTutorial };
+}
+
 function handleTick(state: GameState, deltaSeconds: number): GameState {
   const dt = clampTick(deltaSeconds);
   if (dt === 0) return state;
   const nextBattle =
     state.gamePhase === 'BATTLE' ? handleBattleTickAi(state.battle, dt) : state.battle;
-  return {
+  const updated: GameState = {
     ...state,
     elapsedSeconds: Math.round((state.elapsedSeconds + dt) * 1000) / 1000,
     battle: nextBattle,
   };
+  return nextBattle === state.battle ? updated : syncActiveTutorial(updated);
 }
 
 function handleIncrement(state: GameState, amount = 1): GameState {
@@ -164,8 +222,14 @@ function handleDebugSetCounter(state: GameState, value: number): GameState {
   return { ...state, counter: nextValue };
 }
 
-function withBattle(state: GameState, nextBattle: GameState['battle']): GameState {
-  return nextBattle === state.battle ? state : { ...state, battle: nextBattle };
+function withBattle(
+  state: GameState,
+  nextBattle: GameState['battle'],
+  preserveManualHighlights = false
+): GameState {
+  if (nextBattle === state.battle) return state;
+  const updated = { ...state, battle: nextBattle };
+  return preserveManualHighlights ? updated : syncActiveTutorial(updated);
 }
 
 function reduceBattleUnitAction(state: GameState, action: GameAction): GameState | null {
@@ -207,6 +271,35 @@ function reduceBattleUnitAction(state: GameState, action: GameAction): GameState
   }
 }
 
+function handleBattleResetAction(state: GameState): GameState {
+  if (state.tutorial.activeMissionId) {
+    return {
+      ...state,
+      battle: createTutorialBattleSession(state.tutorial.activeMissionId, state.battle.themeId),
+      tutorial: {
+        ...state.tutorial,
+        briefingOpen: false,
+        seenPopupIds: [],
+        activePopupId: null,
+      },
+    };
+  }
+  return withBattle(
+    state,
+    createInitialBattleSession(state.seed, {
+      mapId: state.battle.mapId,
+      themeId: state.battle.themeId,
+      fogOfWar: state.battle.tactical.fogOfWar,
+      skipPrivacyCurtain: state.battle.skipPrivacyCurtain,
+      luckEnabled: state.battle.tactical.luckEnabled,
+      weather: state.battle.tactical.weather,
+      maxTurns: state.battle.tactical.maxTurns,
+      propertyWinTarget: state.battle.tactical.propertyWinTarget,
+      controllers: state.battle.controllers,
+    })
+  );
+}
+
 function reduceBattleMetaAction(state: GameState, action: GameAction): GameState | null {
   switch (action.type) {
     case 'BATTLE_PRODUCE_UNIT':
@@ -232,7 +325,11 @@ function reduceBattleMetaAction(state: GameState, action: GameAction): GameState
         handleBattleSetController(state.battle, action.payload.playerId, action.payload.controller)
       );
     case 'BATTLE_SET_HIGHLIGHTS':
-      return withBattle(state, handleBattleSetHighlights(state.battle, action.payload.unitIds));
+      return withBattle(
+        state,
+        handleBattleSetHighlights(state.battle, action.payload.unitIds),
+        true
+      );
     case 'BATTLE_DISMISS_PRIVACY':
       return withBattle(state, handleBattleDismissPrivacyCurtain(state.battle));
     case 'BATTLE_SET_WEATHER':
@@ -242,22 +339,18 @@ function reduceBattleMetaAction(state: GameState, action: GameAction): GameState
     case 'BATTLE_SET_THEME':
       return withBattle(state, handleBattleSetTheme(state.battle, action.payload.themeId));
     case 'BATTLE_NEW_MATCH':
-      return withBattle(state, handleBattleNewMatch(state.seed, action.payload.options));
+      return {
+        ...state,
+        battle: handleBattleNewMatch(state.seed, action.payload.options),
+        tutorial: {
+          ...state.tutorial,
+          activeMissionId: null,
+          briefingOpen: false,
+          activePopupId: null,
+        },
+      };
     case 'BATTLE_RESET':
-      return withBattle(
-        state,
-        createInitialBattleSession(state.seed, {
-          mapId: state.battle.mapId,
-          themeId: state.battle.themeId,
-          fogOfWar: state.battle.tactical.fogOfWar,
-          skipPrivacyCurtain: state.battle.skipPrivacyCurtain,
-          luckEnabled: state.battle.tactical.luckEnabled,
-          weather: state.battle.tactical.weather,
-          maxTurns: state.battle.tactical.maxTurns,
-          propertyWinTarget: state.battle.tactical.propertyWinTarget,
-          controllers: state.battle.controllers,
-        })
-      );
+      return handleBattleResetAction(state);
     case 'BATTLE_DEBUG_SET_HP':
       return withBattle(
         state,
@@ -286,6 +379,72 @@ function reduceBattleMetaAction(state: GameState, action: GameAction): GameState
   }
 }
 
+function reduceTutorialAction(state: GameState, action: GameAction): GameState | null {
+  switch (action.type) {
+    case 'TUTORIAL_START_MISSION':
+      return {
+        ...state,
+        gamePhase: 'BATTLE',
+        battle: createTutorialBattleSession(action.payload.missionId, state.battle.themeId),
+        tutorial: {
+          ...state.tutorial,
+          welcomeDismissed: true,
+          activeMissionId: action.payload.missionId,
+          briefingOpen: true,
+          seenPopupIds: [],
+          activePopupId: null,
+        },
+      };
+    case 'TUTORIAL_EXIT_TO_SKIRMISH':
+      return {
+        ...state,
+        gamePhase: 'BATTLE',
+        battle: createInitialBattleSession(state.seed, { themeId: state.battle.themeId }),
+        tutorial: {
+          ...state.tutorial,
+          activeMissionId: null,
+          briefingOpen: false,
+          seenPopupIds: [],
+          activePopupId: null,
+        },
+      };
+    case 'TUTORIAL_DISMISS_BRIEFING':
+      return syncActiveTutorial({
+        ...state,
+        tutorial: { ...state.tutorial, briefingOpen: false },
+      });
+    case 'TUTORIAL_OPEN_BRIEFING':
+      if (!state.tutorial.activeMissionId) return state;
+      return {
+        ...state,
+        tutorial: { ...state.tutorial, briefingOpen: true },
+      };
+    case 'TUTORIAL_DISMISS_POPUP':
+      return {
+        ...state,
+        tutorial: { ...state.tutorial, activePopupId: null },
+      };
+    case 'TUTORIAL_DISMISS_WELCOME':
+      return {
+        ...state,
+        tutorial: { ...state.tutorial, welcomeDismissed: true },
+      };
+    case 'TUTORIAL_MARK_COMPLETED':
+      return {
+        ...state,
+        tutorial: {
+          ...state.tutorial,
+          completedMissionIds: appendCompletedMission(
+            state.tutorial.completedMissionIds,
+            action.payload.missionId
+          ),
+        },
+      };
+    default:
+      return null;
+  }
+}
+
 export function createGameReducer(
   env: EngineEnv = EMPTY_ENV
 ): (state: GameState, action: GameAction) => GameState {
@@ -294,6 +453,8 @@ export function createGameReducer(
     if (unitNext !== null) return unitNext;
     const metaNext = reduceBattleMetaAction(state, action);
     if (metaNext !== null) return metaNext;
+    const tutorialNext = reduceTutorialAction(state, action);
+    if (tutorialNext !== null) return tutorialNext;
 
     switch (action.type) {
       case 'TICK':

@@ -12,6 +12,7 @@ import type {
   MinigameKind,
   MinigameSliceState,
 } from './minigames/minigame.types';
+import type { TutorialMissionId, TutorialProgressState } from './tutorials/tutorial.types';
 
 /** Every top-level screen phase of the app. Exhaustive checks enforce wiring. */
 export type GamePhase = 'BATTLE' | 'HELLO' | 'PLAYGROUND' | 'MINIGAME';
@@ -28,6 +29,7 @@ export interface GameState {
   readonly debugCommandsRun: number;
   readonly minigames: MinigameSliceState;
   readonly battle: BattleState;
+  readonly tutorial: TutorialProgressState;
 }
 
 export type GameAction =
@@ -115,6 +117,19 @@ export type GameAction =
   | {
       readonly type: 'BATTLE_DEBUG_SET_FOW';
       readonly payload: { readonly enabled: boolean };
+    }
+  | {
+      readonly type: 'TUTORIAL_START_MISSION';
+      readonly payload: { readonly missionId: TutorialMissionId };
+    }
+  | { readonly type: 'TUTORIAL_EXIT_TO_SKIRMISH' }
+  | { readonly type: 'TUTORIAL_DISMISS_BRIEFING' }
+  | { readonly type: 'TUTORIAL_OPEN_BRIEFING' }
+  | { readonly type: 'TUTORIAL_DISMISS_POPUP' }
+  | { readonly type: 'TUTORIAL_DISMISS_WELCOME' }
+  | {
+      readonly type: 'TUTORIAL_MARK_COMPLETED';
+      readonly payload: { readonly missionId: TutorialMissionId };
     };
 
 export interface WelcomeBackSummary {

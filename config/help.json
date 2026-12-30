@@ -1,0 +1,29 @@
+{
+  "topics": [
+    {
+      "id": "movement-and-orders",
+      "title": "Movement, Undo & End Turn",
+      "summary": "Tap any friendly unit to preview its movement range, tap a destination (or drag a custom route), then choose Fire, Capture, Supply, Dive/Stealth, Unload, or Wait. You can Undo a move before committing an action unless Fog of War reveals an ambush."
+    },
+    {
+      "id": "combat-and-terrain",
+      "title": "Combat Forecast & Terrain Defense",
+      "summary": "Higher HP deals more damage, and defenders counter-attack if they survive direct fire. Each Terrain Defense Star reduces incoming damage by 10% (scaled by defender HP). Indirect units (Artillery, Rockets, SAMs, Cruisers) take zero counter-fire but cannot move and shoot on the same turn."
+    },
+    {
+      "id": "capturing-and-economy",
+      "title": "Capturing & Daily Income",
+      "summary": "Only Infantry and Anti-Armor Squads can capture Cities, Factories, Airports, Ports, and HQs. Each property needs 20 capture points (reduced by the capturer's visual HP 1-10 per turn). Capturing an enemy HQ eliminates that player immediately; owned properties yield 1000G per day and repair/refuel matching domains."
+    },
+    {
+      "id": "fow-and-concealment",
+      "title": "Fog of War, Stealth & Submarines",
+      "summary": "In Fog of War, Forests hide ground units and Reefs hide ships until an enemy moves adjacent. Mountains grant +3 vision to foot soldiers. Submerged Submarines and Stealthed jets hide in open tiles at extra daily fuel burn and can only be hit by specialized detectors."
+    },
+    {
+      "id": "logistics-and-silos",
+      "title": "Transports, Supply & Missile Silos",
+      "summary": "Move compatible cargo onto a Transport to Load, then use Cargo pills in the HUD to Unload. Supply Trucks and Tactical Airlifters refill adjacent allies' Fuel and Ammo. Infantry or Anti-Armor on an unspent Silo can launch a one-time 30% non-lethal splash strike in radius 2."
+    }
+  ]
+}

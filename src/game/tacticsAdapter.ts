@@ -8,6 +8,7 @@ import type {
   BattlePlayerController,
   BattlePlayerId,
   BattleState,
+  BattleThemeId,
   GridCoord,
 } from '@/engine/battle.types';
 import {
@@ -123,6 +124,7 @@ export interface BattleDerivedView {
   } | null;
   readonly inspectedUnit: {
     readonly id: string;
+    readonly type: string;
     readonly name: string;
     readonly shortName: string;
     readonly ownerLabel: string;
@@ -295,6 +297,7 @@ function buildInspectedUnitView(
   const chrome = getUnitChrome(battle.themeId, raw.type);
   return {
     id: raw.id,
+    type: raw.type,
     name: chrome.name,
     shortName: chrome.shortName,
     ownerLabel: getPlayerShortLabel(raw.owner),
@@ -418,8 +421,127 @@ function formatControllerLabel(ctrl: BattlePlayerController): string {
   return `AI · ${sLabel} (${dLabel})`;
 }
 
+export {
+  evaluateTutorialObjectives,
+  getNextTutorialMissionId,
+  getTutorialMission,
+  getTutorialPopupById,
+  HELP_TOPICS,
+  TUTORIAL_MISSIONS,
+  type HelpTopicDef,
+  type TutorialEvaluation,
+  type TutorialMissionDef,
+  type TutorialMissionId,
+  type TutorialPopupDef,
+} from '@/engine/tutorials/index';
+
 export function encodeControllerPreset(ctrl: BattlePlayerController): string {
   return ctrl.kind === 'human' ? 'human' : `ai:${ctrl.strategy}:${ctrl.difficulty}`;
+}
+
+export interface UnitHelpCard {
+  readonly id: string;
+  readonly name: string;
+  readonly shortName: string;
+  readonly domain: 'ground' | 'air' | 'sea';
+  readonly cost: number;
+  readonly move: number;
+  readonly rangeLabel: string;
+  readonly vision: number;
+  readonly maxFuel: number;
+  readonly maxAmmoLabel: string;
+  readonly notes: string;
+  readonly abilities: readonly string[];
+}
+
+export interface TerrainHelpCard {
+  readonly id: string;
+  readonly label: string;
+  readonly defenseStars: number;
+  readonly income: number;
+  readonly traits: readonly string[];
+}
+
+export function getUnitHelpCard(themeId: BattleThemeId, unitType: string): UnitHelpCard | null {
+  const config = getTacticalConfig();
+  const spec = config.units[unitType];
+  if (!spec) return null;
+  const chrome = getUnitChrome(themeId, unitType);
+  const abilities: readonly string[] = [
+    ...(spec.canCapture ? ['Captures properties'] : []),
+    ...(spec.range && !spec.canMoveAndFire ? ['Indirect (stationary fire)'] : []),
+    ...(spec.canSupply ? [`Resupplies ${spec.resupplyDomains.join(' & ')}`] : []),
+    ...(spec.carryCapacity > 0
+      ? [`Carries ${spec.carryCapacity} (${spec.canCarry.join(', ')})`]
+      : []),
+    ...(spec.canSubmerge ? ['Can Dive (Submerge)'] : []),
+    ...(spec.canStealth ? ['Can Cloak (Stealth)'] : []),
+    ...(spec.canTargetSubmerged ? ['Anti-Sub'] : []),
+    ...(spec.canTargetStealthed ? ['Detects Stealth'] : []),
+    ...(spec.defenseModifier > 0 ? [`+${spec.defenseModifier}% Armor`] : []),
+    ...(spec.dailyFuelBurn > 0 ? [`-${spec.dailyFuelBurn} fuel/day`] : []),
+  ];
+  const rangeLabel = spec.range
+    ? spec.range[0] === spec.range[1]
+      ? `${spec.range[0]}`
+      : `${spec.range[0]}-${spec.range[1]}`
+    : 'None';
+  const maxAmmoLabel = spec.maxAmmo < 0 ? '∞' : spec.maxAmmo === 0 ? '—' : `${spec.maxAmmo}`;
+
+  return {
+    id: unitType,
+    name: chrome.name,
+    shortName: chrome.shortName,
+    domain: spec.domain,
+    cost: spec.cost,
+    move: spec.move,
+    rangeLabel,
+    vision: spec.vision,
+    maxFuel: spec.maxFuel,
+    maxAmmoLabel,
+    notes: chrome.notes,
+    abilities,
+  };
+}
+
+export function getTerrainHelpCard(
+  themeId: BattleThemeId,
+  terrainType: string
+): TerrainHelpCard | null {
+  const config = getTacticalConfig();
+  const spec = config.terrain[terrainType];
+  if (!spec) return null;
+  const traits: readonly string[] = [
+    ...(spec.isHQ ? ['Command HQ (capture to eliminate owner)'] : []),
+    ...(spec.capturable && !spec.isHQ ? ['Capturable property'] : []),
+    ...(spec.income > 0 ? [`+${spec.income}G / day`] : []),
+    ...(spec.produces.length > 0 ? [`Produces ${spec.produces.join(', ')}`] : []),
+    ...(spec.repairs.length > 0 ? [`Repairs ${spec.repairs.join(', ')}`] : []),
+    ...(spec.hidesUnitsInFoW ? ['Hides units in Fog of War'] : []),
+    ...(spec.visionBonus ? [`+${spec.visionBonus} vision for foot units`] : []),
+    ...(spec.isSilo ? ['One-time 30% splash Missile Silo'] : []),
+  ];
+  return {
+    id: terrainType,
+    label: getTerrainLabel(themeId, terrainType),
+    defenseStars: spec.defenseStars,
+    income: spec.income,
+    traits,
+  };
+}
+
+export function getAllUnitHelpCards(themeId: BattleThemeId): readonly UnitHelpCard[] {
+  const config = getTacticalConfig();
+  return config.unitIds
+    .map((id) => getUnitHelpCard(themeId, id))
+    .filter((card): card is UnitHelpCard => card !== null);
+}
+
+export function getAllTerrainHelpCards(themeId: BattleThemeId): readonly TerrainHelpCard[] {
+  const config = getTacticalConfig();
+  return config.terrainIds
+    .map((id) => getTerrainHelpCard(themeId, id))
+    .filter((card): card is TerrainHelpCard => card !== null);
 }
 
 export function deriveBattleView(battle: BattleState): BattleDerivedView {

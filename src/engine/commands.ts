@@ -83,6 +83,13 @@ export const COMMANDS: { readonly [K in GameAction['type']]: CommandSpec<K> } = 
   },
   BATTLE_DEBUG_SET_FUNDS: { callers: ['console'], risk: 'mutate', args: ['playerId', 'amount'] },
   BATTLE_DEBUG_SET_FOW: { callers: ['console'], risk: 'mutate', args: ['enabled'] },
+  TUTORIAL_START_MISSION: { callers: ['ui', 'console'], risk: 'reset', args: ['missionId'] },
+  TUTORIAL_EXIT_TO_SKIRMISH: { callers: ['ui', 'console'], risk: 'reset', args: [] },
+  TUTORIAL_DISMISS_BRIEFING: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  TUTORIAL_OPEN_BRIEFING: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  TUTORIAL_DISMISS_POPUP: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  TUTORIAL_DISMISS_WELCOME: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
+  TUTORIAL_MARK_COMPLETED: { callers: ['console'], risk: 'mutate', args: ['missionId'] },
 };
 
 export function isCommandType(value: string): value is GameAction['type'] {

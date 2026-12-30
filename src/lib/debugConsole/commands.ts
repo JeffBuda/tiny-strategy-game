@@ -4,6 +4,11 @@ import { COMMANDS, isCommandType } from '@/engine/commands';
 import type { GameAction, GamePhase } from '@/engine/gameStateMachine.types';
 import { getTacticalConfig } from '@/engine/tacticsCatalog';
 import { computeBattleStateHash, exportBattleReplayJson } from '@/engine/tacticsSession';
+import {
+  getTutorialMissionByOrder,
+  isTutorialMissionId,
+  TUTORIAL_MISSIONS,
+} from '@/engine/tutorials/index';
 import type { DebugLogCategory } from '@/lib/debugLog';
 import { isRecord, lookup } from '@/lib/records';
 import type { DebugCommandDef, DebugCommandResult } from './types';
@@ -350,6 +355,57 @@ function createTacticalDebugCommands(): readonly DebugCommandDef[] {
   ];
 }
 
+function createTutorialDebugCommand(): DebugCommandDef {
+  return {
+    name: 'tutorial',
+    usage: 'tutorial [list|start <1..7|id>|exit|complete <1..7|id>]',
+    description: 'Inspect, launch, exit, or mark tutorial campaign missions completed.',
+    run: (args, ctx) => {
+      const sub = (args[0] ?? 'list').toLowerCase();
+      if (sub === 'list') {
+        const completed = new Set(ctx.state.tutorial.completedMissionIds);
+        const lines = TUTORIAL_MISSIONS.map(
+          (m) => `${completed.has(m.id) ? '[x]' : '[ ]'} ${m.order}. ${m.title} (${m.id})`
+        );
+        return {
+          ok: true,
+          output: `Tutorial (${completed.size}/${TUTORIAL_MISSIONS.length}):\n${lines.join('\n')}`,
+        };
+      }
+      if (sub === 'exit') {
+        ctx.dispatch({ type: 'TUTORIAL_EXIT_TO_SKIRMISH' });
+        return { ok: true, output: 'Exited tutorial to skirmish.' };
+      }
+      if (sub === 'start' || sub === 'complete') {
+        const raw = args[1] ?? '';
+        const num = Number(raw);
+        const mission =
+          Number.isInteger(num) && num >= 1
+            ? getTutorialMissionByOrder(num)
+            : isTutorialMissionId(raw)
+              ? (TUTORIAL_MISSIONS.find((m) => m.id === raw) ?? null)
+              : null;
+        if (!mission) {
+          return { ok: false, output: `Unknown tutorial mission "${raw}". Use 1..7.` };
+        }
+        if (sub === 'complete') {
+          ctx.dispatch({ type: 'TUTORIAL_MARK_COMPLETED', payload: { missionId: mission.id } });
+          return {
+            ok: true,
+            output: `Marked Mission ${mission.order} (${mission.title}) complete.`,
+          };
+        }
+        ctx.dispatch({ type: 'TUTORIAL_START_MISSION', payload: { missionId: mission.id } });
+        return { ok: true, output: `Started Mission ${mission.order}: ${mission.title}.` };
+      }
+      return {
+        ok: false,
+        output: 'Usage: tutorial [list|start <1..7|id>|exit|complete <1..7|id>]',
+      };
+    },
+  };
+}
+
 export function createBuiltInCommands(
   listCommands: () => readonly DebugCommandDef[]
 ): readonly DebugCommandDef[] {
@@ -457,6 +513,7 @@ export function createBuiltInCommands(
       },
     },
     ...createTacticalDebugCommands(),
+    createTutorialDebugCommand(),
     {
       name: 'minigame',
       usage: 'minigame [start|cancel]',
