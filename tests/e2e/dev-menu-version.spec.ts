@@ -6,11 +6,7 @@ test.describe('Dev menu, version info, Version Picker link, and PWA manifest', (
   }) => {
     await page.goto('./');
 
-    const toggle = page.getByTestId('mobile-dev-toggle');
-    if (await toggle.isVisible()) {
-      await toggle.click();
-    }
-
+    await page.getByTestId('drawer-tab-debug').click();
     await page.getByRole('tab', { name: 'Dev / App' }).click();
     await expect(page.getByTestId('install-address')).toBeVisible();
     await expect(page.getByTestId('version-picker-link')).toHaveAttribute('href', /\/versions\/$/);

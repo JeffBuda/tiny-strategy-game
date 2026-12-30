@@ -1,24 +1,19 @@
 import { useCallback, useState } from 'react';
-import {
-  ArrowRight,
-  Bot,
-  CloudRain,
-  Download,
-  FastForward,
-  GraduationCap,
-  Grid2x2,
-  HelpCircle,
-  PenTool,
-  RotateCcw,
-  SkipForward,
-  SlidersHorizontal,
-  Wrench,
-  X,
-} from 'lucide-react';
+import { ArrowRight, Download, GraduationCap, X } from 'lucide-react';
 import { STATE_VISUALS, type ZoomScale } from '@/art/state-visuals.config';
-import { BattleCanvas } from '@/components/battle/BattleCanvas';
+import {
+  BattleBottomDrawerNav,
+  BattleBottomDrawerSheet,
+  type BattleDrawerTabId,
+} from '@/components/battle/BattleBottomDrawer';
+import { BattleCanvas, type MapFocusRequest } from '@/components/battle/BattleCanvas';
 import { BattleHudBar } from '@/components/battle/BattleHudBar';
+import { BattleTopHud } from '@/components/battle/BattleTopHud';
 import { ContextHelpModal } from '@/components/battle/ContextHelpModal';
+import { DebugDrawerTab } from '@/components/battle/drawer/DebugDrawerTab';
+import { GameDrawerTab } from '@/components/battle/drawer/GameDrawerTab';
+import { LogDrawerTab } from '@/components/battle/drawer/LogDrawerTab';
+import { UnitsDrawerTab } from '@/components/battle/drawer/UnitsDrawerTab';
 import { MatchSetupSheet } from '@/components/battle/MatchSetupSheet';
 import { ProductionSheet } from '@/components/battle/ProductionSheet';
 import { SpriteRosterGallery } from '@/components/battle/SpriteRosterGallery';
@@ -27,7 +22,6 @@ import { TutorialObjectiveBar } from '@/components/battle/TutorialObjectiveBar';
 import { TutorialBriefingModal, TutorialPopupModal } from '@/components/battle/TutorialOverlays';
 import { MapEditorScreen } from '@/components/editor/MapEditorScreen';
 import { ActionButton } from '@/components/elements/ActionButton';
-import { StatusBadge } from '@/components/elements/StatusBadge';
 import type { GameAction, GameState } from '@/engine/gameStateMachine.types';
 import {
   evaluateTutorialObjectives,
@@ -41,64 +35,56 @@ import {
   type TutorialMissionId,
 } from '@/game/tacticsAdapter';
 import { useAtlasBitmaps } from '@/hooks/useAtlasBitmaps';
-import { useBattleDerived, type BattleDerivedView } from '@/hooks/useBattleDerived';
+import {
+  useBattleDerived,
+  type BattleDerivedView,
+  type BattleUnitListItemView,
+} from '@/hooks/useBattleDerived';
 import { APP_CONFIG } from '@/lib/appConfig';
-import { isControlEnabled } from '@/lib/featureFlags';
+import { APP_VERSION } from '@/lib/appVersion';
+import type { DebugConsoleEntry } from '@/lib/debugConsole/types';
+import type { LogEntry } from '@/lib/logStorage';
+import { noop } from '@/lib/noop';
 import { shareOrDownload } from '@/lib/shareOrDownload';
+
+export interface BattleDrawerDiagnostics {
+  readonly appVersion: string;
+  readonly consoleEntries: readonly DebugConsoleEntry[];
+  readonly consoleHistory: readonly string[];
+  readonly onRunCommand: (line: string) => void;
+  readonly onClearConsole: () => void;
+  readonly stateEntries: readonly LogEntry[];
+  readonly onClearStateLogs: () => void;
+  readonly getDiagnosticBundle: () => string;
+  readonly onToggleShowWipFeatures: () => void;
+  readonly onExportSave: () => void;
+  readonly onImportSave: (json: string) => boolean;
+  readonly onNewRun: () => void;
+  readonly onOpenIosGuide: () => void;
+}
 
 export interface BattleScreenProps {
   readonly state: GameState;
   readonly showWipFeatures: boolean;
   readonly onDispatch: (action: GameAction) => void;
+  readonly diagnostics?: BattleDrawerDiagnostics;
 }
 
-function StatusBadgesStrip({
-  state,
-  derived,
-  showWipFeatures,
-}: {
-  readonly state: GameState;
-  readonly derived: BattleDerivedView;
-  readonly showWipFeatures: boolean;
-}) {
-  const { battle } = state;
-  const factionTone = derived.activePlayerId === 'p1' ? 'danger' : 'action';
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <StatusBadge tone={factionTone} compact testId="battle-faction-badge">
-        {`Day ${battle.tactical.turn} · ${derived.activeFactionLabel}`}
-      </StatusBadge>
-      <StatusBadge tone="neutral" compact testId="battle-funds-badge" className="font-mono">
-        {`${derived.activeFunds}G`}
-      </StatusBadge>
-      <StatusBadge tone="neutral" compact testId="battle-weather-badge">
-        <CloudRain className="mr-1 inline h-3 w-3" aria-hidden="true" />
-        {derived.weatherLabel}
-      </StatusBadge>
-      {derived.isActivePlayerAi && !battle.tactical.winState.isGameOver ? (
-        <StatusBadge tone="caution" compact testId="battle-ai-badge">
-          <Bot className="mr-1 inline h-3 w-3" aria-hidden="true" />
-          {derived.activeControllerLabel}
-        </StatusBadge>
-      ) : null}
-      {battle.tactical.fogOfWar ? (
-        <StatusBadge tone="caution" compact testId="battle-fow-badge">
-          FoW
-        </StatusBadge>
-      ) : null}
-      {!battle.tactical.luckEnabled ? (
-        <StatusBadge tone="neutral" compact testId="battle-chess-badge">
-          Chess
-        </StatusBadge>
-      ) : null}
-      {isControlEnabled('dev.experimental-banner', showWipFeatures) ? (
-        <StatusBadge tone="caution" compact testId="wip-feature-badge">
-          WIP Mode Active
-        </StatusBadge>
-      ) : null}
-    </div>
-  );
-}
+const FALLBACK_DIAGNOSTICS: BattleDrawerDiagnostics = {
+  appVersion: APP_VERSION,
+  consoleEntries: [],
+  consoleHistory: [],
+  onRunCommand: noop,
+  onClearConsole: noop,
+  stateEntries: [],
+  onClearStateLogs: noop,
+  getDiagnosticBundle: () => '{}',
+  onToggleShowWipFeatures: noop,
+  onExportSave: noop,
+  onImportSave: () => false,
+  onNewRun: noop,
+  onOpenIosGuide: noop,
+};
 
 function VictorySummaryBanner({
   derived,
@@ -122,7 +108,7 @@ function VictorySummaryBanner({
   return (
     <section
       data-testid="battle-winner-banner"
-      className="flex flex-col gap-2 rounded-2xl border border-success-border bg-success-bg p-3 text-success sm:flex-row sm:items-center sm:justify-between"
+      className="pointer-events-auto flex w-full max-w-2xl flex-col gap-2 rounded-2xl border border-success-border bg-success-bg/95 p-3 text-success shadow-lg backdrop-blur-xs sm:flex-row sm:items-center sm:justify-between"
     >
       <div>
         <p className="text-title font-bold">
@@ -186,206 +172,38 @@ function FirstVisitWelcomeBanner({
   return (
     <section
       data-testid="tutorial-welcome-banner"
-      className="flex flex-col gap-2 rounded-2xl border border-primary/40 bg-primary/10 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+      className="pointer-events-auto flex max-w-md flex-wrap items-center gap-1.5 rounded-full border border-primary/50 bg-card/95 py-1 pr-1.5 pl-3 shadow-md backdrop-blur-xs"
     >
-      <div className="flex items-center gap-2">
-        <GraduationCap className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-        <p className="text-label text-foreground">
-          <span className="font-bold">New to Tiny Strategy Game?</span>{' '}
-          <span>
-            Try the 7-mission Tactical Tutorial covering all 24 units and 15 terrains, or tap Help
-            anytime.
-          </span>
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <ActionButton
-          size="sm"
-          variant="default"
-          data-testid="btn-welcome-start-tutorial"
-          onClick={onStartMissionOne}
-        >
-          Start Mission 1
-        </ActionButton>
-        <ActionButton size="sm" variant="outline" onClick={onOpenCampaign}>
-          All 7 Missions
-        </ActionButton>
-        <ActionButton
-          size="sm"
-          variant="ghost"
-          data-testid="btn-welcome-dismiss"
-          aria-label="Dismiss welcome prompt"
-          onClick={onDismiss}
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </ActionButton>
-      </div>
+      <GraduationCap className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+      <span className="text-label font-semibold text-foreground">New? Try the Tutorial</span>
+      <ActionButton
+        size="sm"
+        variant="default"
+        data-testid="btn-welcome-start-tutorial"
+        className="h-7 min-h-0 rounded-full px-2.5 text-label"
+        onClick={onStartMissionOne}
+      >
+        Mission 1
+      </ActionButton>
+      <ActionButton
+        size="sm"
+        variant="outline"
+        className="hidden h-7 min-h-0 rounded-full px-2.5 text-label sm:inline-flex"
+        onClick={onOpenCampaign}
+      >
+        All 7
+      </ActionButton>
+      <ActionButton
+        size="sm"
+        variant="ghost"
+        data-testid="btn-welcome-dismiss"
+        aria-label="Dismiss welcome prompt"
+        className="h-7 min-h-0 w-7 rounded-full p-0"
+        onClick={onDismiss}
+      >
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
+      </ActionButton>
     </section>
-  );
-}
-
-function AiTurnControls({
-  derived,
-  onDispatch,
-}: {
-  readonly derived: BattleDerivedView;
-  readonly onDispatch: (action: GameAction) => void;
-}) {
-  if (!derived.isActivePlayerAi) return null;
-  const nextSpeed = derived.aiSpeed === 'normal' ? 'fast' : 'normal';
-  return (
-    <div className="flex items-center gap-1.5">
-      <ActionButton
-        size="sm"
-        variant={derived.aiSpeed === 'fast' ? 'default' : 'outline'}
-        data-testid="btn-ai-speed"
-        onClick={() => onDispatch({ type: 'BATTLE_SET_AI_SPEED', payload: { speed: nextSpeed } })}
-      >
-        <FastForward className="h-4 w-4" aria-hidden="true" />
-        <span>{derived.aiSpeed === 'fast' ? '2×' : '1×'}</span>
-      </ActionButton>
-      <ActionButton
-        size="sm"
-        variant="secondary"
-        data-testid="btn-ai-skip"
-        onClick={() => onDispatch({ type: 'BATTLE_SKIP_AI_TURN' })}
-      >
-        <SkipForward className="h-4 w-4" aria-hidden="true" />
-        <span>Skip AI</span>
-      </ActionButton>
-    </div>
-  );
-}
-
-function TopControlBar({
-  scale,
-  derived,
-  isGameOver,
-  tutorialCompletedCount,
-  tutorialTotalCount,
-  isInTutorial,
-  onScale,
-  onOpenTutorial,
-  onOpenMapEditor,
-  onOpenSetup,
-  onReset,
-  onOpenRoster,
-  onOpenDiagnostics,
-  onOpenHelp,
-  onDispatch,
-}: {
-  readonly scale: ZoomScale;
-  readonly derived: BattleDerivedView;
-  readonly isGameOver: boolean;
-  readonly tutorialCompletedCount: number;
-  readonly tutorialTotalCount: number;
-  readonly isInTutorial: boolean;
-  readonly onScale: (next: ZoomScale) => void;
-  readonly onOpenTutorial: () => void;
-  readonly onOpenMapEditor: () => void;
-  readonly onOpenSetup: () => void;
-  readonly onReset: () => void;
-  readonly onOpenRoster: () => void;
-  readonly onOpenDiagnostics: () => void;
-  readonly onOpenHelp: () => void;
-  readonly onDispatch: (action: GameAction) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {!isGameOver ? <AiTurnControls derived={derived} onDispatch={onDispatch} /> : null}
-
-      <div className="flex items-center gap-1" role="group" aria-label="Integer zoom scale">
-        {STATE_VISUALS.allowedScales.map((z) => (
-          <ActionButton
-            key={z}
-            size="sm"
-            variant={scale === z ? 'default' : 'outline'}
-            data-testid={`btn-zoom-${z}x`}
-            aria-pressed={scale === z}
-            onClick={() => onScale(z)}
-          >
-            {`${z}×`}
-          </ActionButton>
-        ))}
-      </div>
-
-      <ActionButton
-        size="sm"
-        variant={isInTutorial ? 'default' : 'outline'}
-        data-testid="btn-open-tutorial"
-        aria-label="Open Tutorial Campaign"
-        onClick={onOpenTutorial}
-      >
-        <GraduationCap className="h-4 w-4" aria-hidden="true" />
-        <span>{`Tutorial (${tutorialCompletedCount}/${tutorialTotalCount})`}</span>
-      </ActionButton>
-
-      <ActionButton
-        size="sm"
-        variant="outline"
-        data-testid="btn-open-map-editor"
-        aria-label="Open Map Editor"
-        onClick={onOpenMapEditor}
-      >
-        <PenTool className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Editor</span>
-      </ActionButton>
-
-      <ActionButton
-        size="sm"
-        variant="outline"
-        data-testid="btn-match-setup"
-        aria-label="New Match Setup"
-        onClick={onOpenSetup}
-      >
-        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Match</span>
-      </ActionButton>
-
-      <ActionButton
-        size="sm"
-        variant="outline"
-        data-testid="btn-battle-reset"
-        aria-label="Reset skirmish"
-        onClick={onReset}
-      >
-        <RotateCcw className="h-4 w-4" aria-hidden="true" />
-      </ActionButton>
-
-      <ActionButton
-        size="sm"
-        variant="outline"
-        data-testid="btn-open-roster"
-        aria-label="Open Sprite and Terrain Roster"
-        onClick={onOpenRoster}
-      >
-        <Grid2x2 className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Roster</span>
-      </ActionButton>
-
-      <ActionButton
-        size="sm"
-        variant="outline"
-        data-testid="btn-open-diagnostics"
-        aria-label="Open Diagnostics Hub"
-        onClick={onOpenDiagnostics}
-      >
-        <Wrench className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Diagnostics</span>
-      </ActionButton>
-
-      <ActionButton
-        size="sm"
-        variant="secondary"
-        data-testid="btn-battle-help"
-        aria-label="Open Context-Sensitive Help and Field Manual"
-        className="rounded-full"
-        onClick={onOpenHelp}
-      >
-        <HelpCircle className="h-4 w-4" aria-hidden="true" />
-        <span>Help</span>
-      </ActionButton>
-    </div>
   );
 }
 
@@ -494,19 +312,23 @@ function BattleMainStage({
   derived,
   atlas,
   scale,
+  focusRequest,
+  onScaleChange,
   onDispatch,
 }: {
   readonly battle: GameState['battle'];
   readonly derived: BattleDerivedView;
   readonly atlas: ReturnType<typeof useAtlasBitmaps>['atlas'];
   readonly scale: ZoomScale;
+  readonly focusRequest: MapFocusRequest | null;
+  readonly onScaleChange: (next: ZoomScale) => void;
   readonly onDispatch: (action: GameAction) => void;
 }) {
   if (battle.privacyCurtainActive) {
     return (
       <section
         data-testid="battle-privacy-curtain"
-        className="flex min-h-[280px] flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-card p-6 text-center"
+        className="flex flex-1 flex-col items-center justify-center gap-4 bg-card p-6 text-center"
       >
         <p className="text-title font-bold text-foreground">
           {`Pass Device to ${derived.activeFactionLabel}`}
@@ -530,6 +352,8 @@ function BattleMainStage({
       derived={derived}
       atlas={atlas}
       scale={scale}
+      onScaleChange={onScaleChange}
+      focusRequest={focusRequest}
       onDispatch={onDispatch}
     />
   );
@@ -551,7 +375,53 @@ function resolveBannerFlags(state: GameState, activeMission: TutorialMissionDef 
   return { isGameOver, nextTutorialMissionId, isTutorialWin, showWelcome };
 }
 
-function BattleStatusBanners({
+function BattleOutcomeOverlay({
+  derived,
+  reason,
+  isGameOver,
+  nextTutorialMissionId,
+  isTutorialWin,
+  onOpenCampaign,
+  onExportReplay,
+  onDispatch,
+}: {
+  readonly derived: BattleDerivedView;
+  readonly reason: string | null;
+  readonly isGameOver: boolean;
+  readonly nextTutorialMissionId: TutorialMissionId | null;
+  readonly isTutorialWin: boolean;
+  readonly onOpenCampaign: () => void;
+  readonly onExportReplay: () => void;
+  readonly onDispatch: (action: GameAction) => void;
+}) {
+  if (isGameOver) {
+    return (
+      <VictorySummaryBanner
+        derived={derived}
+        reason={reason}
+        nextTutorialMissionId={nextTutorialMissionId}
+        isTutorialWin={isTutorialWin}
+        onNextMission={(missionId) =>
+          onDispatch({ type: 'TUTORIAL_START_MISSION', payload: { missionId } })
+        }
+        onOpenCampaign={onOpenCampaign}
+        onExportReplay={onExportReplay}
+        onReset={() => onDispatch({ type: 'BATTLE_RESET' })}
+      />
+    );
+  }
+  if (!derived.eliminatedLabel) return null;
+  return (
+    <section
+      data-testid="battle-eliminated-banner"
+      className="pointer-events-auto rounded-full border border-warning/40 bg-card/95 px-3 py-1 text-label font-semibold text-warning shadow-md"
+    >
+      {`${derived.eliminatedLabel} Eliminated`}
+    </section>
+  );
+}
+
+function BattleStageOverlays({
   state,
   derived,
   activeMission,
@@ -573,10 +443,13 @@ function BattleStatusBanners({
     state,
     activeMission
   );
-  const showEliminated = Boolean(derived.eliminatedLabel) && !isGameOver;
+  const showTutorial = activeMission !== null && tutorialEval !== null;
+  const hasVisibleOverlay =
+    showWelcome || showTutorial || isGameOver || Boolean(derived.eliminatedLabel);
+  if (!hasVisibleOverlay) return null;
 
   return (
-    <>
+    <div className="pointer-events-none absolute top-2 right-2 left-2 z-20 flex flex-col items-start gap-2 pr-40 sm:pr-44">
       {showWelcome ? (
         <FirstVisitWelcomeBanner
           onStartMissionOne={() =>
@@ -590,7 +463,7 @@ function BattleStatusBanners({
         />
       ) : null}
 
-      {activeMission && tutorialEval ? (
+      {showTutorial ? (
         <TutorialObjectiveBar
           mission={activeMission}
           evaluation={tutorialEval}
@@ -599,35 +472,133 @@ function BattleStatusBanners({
         />
       ) : null}
 
-      {showEliminated ? (
-        <section
-          data-testid="battle-eliminated-banner"
-          className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-label font-semibold text-warning"
-        >
-          {`${derived.eliminatedLabel ?? ''} Eliminated`}
-        </section>
-      ) : null}
-
-      {isGameOver ? (
-        <VictorySummaryBanner
-          derived={derived}
-          reason={battle.victoryReason}
-          nextTutorialMissionId={nextTutorialMissionId}
-          isTutorialWin={isTutorialWin}
-          onNextMission={(missionId) =>
-            onDispatch({ type: 'TUTORIAL_START_MISSION', payload: { missionId } })
-          }
-          onOpenCampaign={onOpenCampaign}
-          onExportReplay={onExportReplay}
-          onReset={() => onDispatch({ type: 'BATTLE_RESET' })}
-        />
-      ) : null}
-    </>
+      <BattleOutcomeOverlay
+        derived={derived}
+        reason={battle.victoryReason}
+        isGameOver={isGameOver}
+        nextTutorialMissionId={nextTutorialMissionId}
+        isTutorialWin={isTutorialWin}
+        onOpenCampaign={onOpenCampaign}
+        onExportReplay={onExportReplay}
+        onDispatch={onDispatch}
+      />
+    </div>
   );
 }
 
-export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScreenProps) {
+function BattleDrawerContainer({
+  state,
+  derived,
+  activeTab,
+  isInTutorial,
+  showWipFeatures,
+  diagnostics,
+  onCloseDrawer,
+  onFocusUnit,
+  onOpenRoster,
+  onOpenSetup,
+  onOpenCampaign,
+  onOpenEditor,
+  onExportReplay,
+  onDispatch,
+}: {
+  readonly state: GameState;
+  readonly derived: BattleDerivedView;
+  readonly activeTab: BattleDrawerTabId | null;
+  readonly isInTutorial: boolean;
+  readonly showWipFeatures: boolean;
+  readonly diagnostics: BattleDrawerDiagnostics;
+  readonly onCloseDrawer: () => void;
+  readonly onFocusUnit: (unit: BattleUnitListItemView) => void;
+  readonly onOpenRoster: () => void;
+  readonly onOpenSetup: () => void;
+  readonly onOpenCampaign: () => void;
+  readonly onOpenEditor: () => void;
+  readonly onExportReplay: () => void;
+  readonly onDispatch: (action: GameAction) => void;
+}) {
+  return (
+    <BattleBottomDrawerSheet
+      activeTab={activeTab}
+      onClose={onCloseDrawer}
+      unitsContent={
+        <UnitsDrawerTab
+          derived={derived}
+          onSelectUnit={onFocusUnit}
+          onOpenRoster={() => {
+            onCloseDrawer();
+            onOpenRoster();
+          }}
+        />
+      }
+      gameContent={
+        <GameDrawerTab
+          battle={state.battle}
+          derived={derived}
+          tutorialCompletedCount={state.tutorial.completedMissionIds.length}
+          tutorialTotalCount={TUTORIAL_MISSIONS.length}
+          isInTutorial={isInTutorial}
+          onOpenMatchSetup={() => {
+            onCloseDrawer();
+            onOpenSetup();
+          }}
+          onOpenTutorial={() => {
+            onCloseDrawer();
+            onOpenCampaign();
+          }}
+          onOpenMapEditor={() => {
+            onCloseDrawer();
+            onOpenEditor();
+          }}
+          onReset={() => {
+            onCloseDrawer();
+            onDispatch({ type: 'BATTLE_RESET' });
+          }}
+          onExportReplay={onExportReplay}
+        />
+      }
+      logContent={
+        <LogDrawerTab
+          battleEntries={derived.battleLogEntries}
+          stateEntries={diagnostics.stateEntries}
+          onClearStateLogs={diagnostics.onClearStateLogs}
+          getDiagnosticBundle={diagnostics.getDiagnosticBundle}
+        />
+      }
+      debugContent={
+        <DebugDrawerTab
+          appVersion={diagnostics.appVersion}
+          seed={state.seed}
+          showWipFeatures={showWipFeatures}
+          consoleEntries={diagnostics.consoleEntries}
+          consoleHistory={diagnostics.consoleHistory}
+          onRunCommand={diagnostics.onRunCommand}
+          onClearConsole={diagnostics.onClearConsole}
+          onToggleShowWipFeatures={diagnostics.onToggleShowWipFeatures}
+          onExportSave={diagnostics.onExportSave}
+          onExportReplay={onExportReplay}
+          onImportSave={diagnostics.onImportSave}
+          onNewRun={diagnostics.onNewRun}
+          onOpenIosGuide={diagnostics.onOpenIosGuide}
+          onOpenDiagnostics={() => {
+            onCloseDrawer();
+            onDispatch({ type: 'SET_PHASE', payload: { phase: 'HELLO' } });
+          }}
+        />
+      }
+    />
+  );
+}
+
+export function BattleScreen({
+  state,
+  showWipFeatures,
+  onDispatch,
+  diagnostics = FALLBACK_DIAGNOSTICS,
+}: BattleScreenProps) {
   const [scale, setScale] = useState<ZoomScale>(STATE_VISUALS.defaultScale);
+  const [drawerTab, setDrawerTab] = useState<BattleDrawerTabId | null>(null);
+  const [focusRequest, setFocusRequest] = useState<MapFocusRequest | null>(null);
   const [showRoster, setShowRoster] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
@@ -649,72 +620,106 @@ export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScree
     shareOrDownload(file);
   }, [battle]);
 
+  const handleFocusUnit = useCallback(
+    (unit: BattleUnitListItemView): void => {
+      onDispatch({ type: 'BATTLE_SELECT_TILE', payload: unit.position });
+      setFocusRequest((prev) => ({ coord: unit.position, seq: (prev?.seq ?? 0) + 1 }));
+      setDrawerTab(null);
+    },
+    [onDispatch]
+  );
+
   if (showRoster) {
-    return <SpriteRosterGallery onClose={() => setShowRoster(false)} />;
+    return (
+      <div className="min-h-dvh bg-background p-4 text-foreground sm:p-6">
+        <main>
+          <SpriteRosterGallery onClose={() => setShowRoster(false)} />
+        </main>
+      </div>
+    );
   }
 
   if (showEditor) {
     return (
-      <MapEditorScreen
-        themeId={battle.themeId}
-        initialMap={battle.customMap}
-        onPlayCustomMap={(map) => {
-          onDispatch({
-            type: 'BATTLE_START_CUSTOM_MAP',
-            payload: { map, options: { themeId: battle.themeId } },
-          });
-          setShowEditor(false);
-        }}
-        onClose={() => setShowEditor(false)}
-      />
+      <div className="min-h-dvh bg-background p-4 text-foreground sm:p-6">
+        <main>
+          <MapEditorScreen
+            themeId={battle.themeId}
+            initialMap={battle.customMap}
+            onPlayCustomMap={(map) => {
+              onDispatch({
+                type: 'BATTLE_START_CUSTOM_MAP',
+                payload: { map, options: { themeId: battle.themeId } },
+              });
+              setShowEditor(false);
+            }}
+            onClose={() => setShowEditor(false)}
+          />
+        </main>
+      </div>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
-      <section
-        aria-label="Turn status and integer zoom controls"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3"
-      >
-        <StatusBadgesStrip state={state} derived={derived} showWipFeatures={showWipFeatures} />
-        <TopControlBar
-          scale={scale}
-          derived={derived}
-          isGameOver={battle.tactical.winState.isGameOver}
-          tutorialCompletedCount={tutorial.completedMissionIds.length}
-          tutorialTotalCount={TUTORIAL_MISSIONS.length}
-          isInTutorial={activeMission !== null}
-          onScale={setScale}
-          onOpenTutorial={() => setShowCampaign(true)}
-          onOpenMapEditor={() => setShowEditor(true)}
-          onOpenSetup={() => setShowSetup(true)}
-          onReset={() => onDispatch({ type: 'BATTLE_RESET' })}
-          onOpenRoster={() => setShowRoster(true)}
-          onOpenDiagnostics={() => onDispatch({ type: 'SET_PHASE', payload: { phase: 'HELLO' } })}
-          onOpenHelp={() => setShowHelp(true)}
-          onDispatch={onDispatch}
-        />
-      </section>
-
-      <BattleStatusBanners
+    <div
+      data-testid="battle-shell"
+      className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground"
+    >
+      <BattleTopHud
         state={state}
         derived={derived}
-        activeMission={activeMission}
-        tutorialEval={tutorialEval}
-        onOpenCampaign={() => setShowCampaign(true)}
-        onExportReplay={handleExportReplay}
-        onDispatch={onDispatch}
+        showWipFeatures={showWipFeatures}
+        onOpenHelp={() => setShowHelp(true)}
       />
 
-      <BattleMainStage
-        battle={battle}
-        derived={derived}
-        atlas={atlasState.atlas}
-        scale={scale}
-        onDispatch={onDispatch}
-      />
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <BattleStageOverlays
+            state={state}
+            derived={derived}
+            activeMission={activeMission}
+            tutorialEval={tutorialEval}
+            onOpenCampaign={() => setShowCampaign(true)}
+            onExportReplay={handleExportReplay}
+            onDispatch={onDispatch}
+          />
+          <BattleMainStage
+            battle={battle}
+            derived={derived}
+            atlas={atlasState.atlas}
+            scale={scale}
+            focusRequest={focusRequest}
+            onScaleChange={setScale}
+            onDispatch={onDispatch}
+          />
+        </main>
 
-      <BattleHudBar battle={battle} derived={derived} onDispatch={onDispatch} />
+        <BattleHudBar battle={battle} derived={derived} onDispatch={onDispatch} />
+
+        <BattleDrawerContainer
+          state={state}
+          derived={derived}
+          activeTab={drawerTab}
+          isInTutorial={activeMission !== null}
+          showWipFeatures={showWipFeatures}
+          diagnostics={diagnostics}
+          onCloseDrawer={() => setDrawerTab(null)}
+          onFocusUnit={handleFocusUnit}
+          onOpenRoster={() => setShowRoster(true)}
+          onOpenSetup={() => setShowSetup(true)}
+          onOpenCampaign={() => setShowCampaign(true)}
+          onOpenEditor={() => setShowEditor(true)}
+          onExportReplay={handleExportReplay}
+          onDispatch={onDispatch}
+        />
+      </div>
+
+      <BattleBottomDrawerNav
+        activeTab={drawerTab}
+        readyUnitCount={derived.activeReadyUnitCount}
+        battleLogCount={derived.battleLogEntries.length}
+        onSelectTab={setDrawerTab}
+      />
 
       <BattleScreenModals
         state={state}

@@ -2,25 +2,37 @@ import { expect, test } from '@playwright/test';
 import appConfig from '../../app.config.json' with { type: 'json' };
 
 test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', () => {
-  test('renders integer-scaled canvas, runs combat & turns, and preserves Diagnostics Hub + Minigame', async ({
+  test('renders Top HUD stats, floating zoom canvas, bottom drawer tabs, and preserves Diagnostics Hub + Minigame', async ({
     page,
   }) => {
     await page.goto('./');
     await expect(page.getByTestId('hud-title')).toHaveText('Island Strait Skirmish');
     await expect(page.getByTestId('battle-canvas')).toBeVisible();
     await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 1 · Crimson');
+    await expect(page.getByTestId('battle-funds-badge')).toBeVisible();
+    await expect(page.getByTestId('battle-income-badge')).toBeVisible();
+    await expect(page.getByTestId('battle-units-badge')).toBeVisible();
+    await expect(page.getByTestId('battle-properties-badge')).toBeVisible();
 
-    // Toggle integer zoom scales
+    // Toggle integer zoom scales via floating controls
     await page.getByTestId('btn-zoom-1x').click();
     await expect(page.getByTestId('battle-canvas')).toHaveAttribute('width', '384');
     await page.getByTestId('btn-zoom-2x').click();
     await expect(page.getByTestId('battle-canvas')).toHaveAttribute('width', '768');
 
-    // End turn switches active faction
+    // End turn switches active faction and records Battle Log entry
     await page.getByTestId('btn-battle-end-turn').click();
     await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 1 · Cobalt');
 
-    // Open Diagnostics Hub and test deterministic counter + minigame + reload persistence
+    // Open Log drawer tab to inspect Battle + Diagnostics sub-tabs
+    await page.getByTestId('drawer-tab-log').click();
+    await expect(page.getByTestId('battle-log-panel')).toContainText('Ended turn');
+    await page.getByRole('tab', { name: 'Diagnostics' }).click();
+    await expect(page.getByTestId('log-tab')).toBeVisible();
+
+    // Open Diagnostics Hub via Debug -> Dev / App tab and test counter + minigame + reload persistence
+    await page.getByTestId('drawer-tab-debug').click();
+    await page.getByRole('tab', { name: 'Dev / App' }).click();
     await page.getByTestId('btn-open-diagnostics').click();
     await expect(page.getByTestId('hello-greeting')).toHaveText('Hello, World!');
     await page.getByTestId('btn-increment').click();
@@ -88,7 +100,9 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
     await expect(page.getByTestId('hello-greeting')).toBeVisible();
   });
 
-  test('opens top-right Context Help modal and runs Tutorial Mission 1 flow', async ({ page }) => {
+  test('opens top-right Context Help modal and runs collapsible Tutorial Mission 1 flow', async ({
+    page,
+  }) => {
     await page.goto('./');
     await expect(page.getByTestId('tutorial-welcome-banner')).toBeVisible();
 
@@ -97,18 +111,23 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
     await expect(page.getByTestId('help-context-tab')).toBeVisible();
     await page.getByTestId('btn-help-open-tutorial').click();
 
-    // Start Mission 1 -> Mission Briefing -> Deploy -> live Objective Bar -> Exit
+    // Start Mission 1 -> Mission Briefing -> Deploy -> collapsible Objective Pill -> Expand -> Exit
     await expect(page.getByTestId('tutorial-campaign-progress')).toHaveText('0/7 Cleared');
     await page.getByTestId('btn-start-tutorial-1').click();
     await expect(page.getByTestId('tutorial-briefing-modal')).toBeVisible();
     await page.getByTestId('btn-tutorial-deploy').click();
     await expect(page.getByTestId('tutorial-objective-bar')).toBeVisible();
+    await page.getByTestId('btn-tutorial-pill-toggle').click();
+    await expect(page.getByTestId('tutorial-objective-details')).toBeVisible();
     await page.getByTestId('btn-tutorial-exit').click();
     await expect(page.getByTestId('hud-title')).toHaveText('Island Strait Skirmish');
   });
 
-  test('creates, saves, and plays a custom map in the Map Editor', async ({ page }) => {
+  test('creates, saves, and plays a custom map in the Map Editor from Game drawer tab', async ({
+    page,
+  }) => {
     await page.goto('./');
+    await page.getByTestId('drawer-tab-game').click();
     await page.getByTestId('btn-open-map-editor').click();
     await expect(page.getByTestId('map-editor-screen')).toBeVisible();
     await expect(page.getByTestId('editor-validation-ok')).toBeVisible();

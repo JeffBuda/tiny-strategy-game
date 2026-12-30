@@ -47,8 +47,8 @@ function renderStatefulBattle(initial: GameState) {
   return { ...utils, actions, onDispatch, getState: () => current, rerenderCurrent };
 }
 
-describe('BattleCanvas, BattleHudBar, ProductionSheet & MatchSetupSheet interactions', () => {
-  it('handles pointer tap, drag path tracing, undo, stealth, dive, production, and match setup', async () => {
+describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetupSheet interactions', () => {
+  it('handles pointer tap, drag path tracing, pinch-to-zoom, wheel zoom, undo, stealth, dive, production, and match setup', async () => {
     const user = userEvent.setup();
     const initial = createInitialGameState('canvas-ui-test');
     const view = renderStatefulBattle(initial);
@@ -70,6 +70,27 @@ describe('BattleCanvas, BattleHudBar, ProductionSheet & MatchSetupSheet interact
     canvas.setPointerCapture = vi.fn();
     canvas.hasPointerCapture = vi.fn(() => true);
     canvas.releasePointerCapture = vi.fn();
+
+    // Pinch-to-zoom out then in with two pointers
+    fireEvent.pointerDown(canvas, { pointerId: 10, clientX: 100, clientY: 100 });
+    fireEvent.pointerDown(canvas, { pointerId: 11, clientX: 200, clientY: 100 });
+    // Spread fingers outward (100px -> 150px) -> zooms 2x -> 3x
+    fireEvent.pointerMove(canvas, { pointerId: 11, clientX: 250, clientY: 100 });
+    expect(canvas).toHaveAttribute('width', '1152');
+    // Pinch fingers inward (150px -> 90px) -> zooms 3x -> 2x
+    fireEvent.pointerMove(canvas, { pointerId: 11, clientX: 190, clientY: 100 });
+    expect(canvas).toHaveAttribute('width', '768');
+    // Minor pinch movement previews scale transform and clears on release
+    fireEvent.pointerMove(canvas, { pointerId: 11, clientX: 200, clientY: 100 });
+    fireEvent.pointerUp(canvas, { pointerId: 11, clientX: 200, clientY: 100 });
+    fireEvent.pointerUp(canvas, { pointerId: 10, clientX: 100, clientY: 100 });
+    expect(canvas.style.transform).toBe('');
+
+    // Ctrl+wheel zoom out to 1x and back in to 2x
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: 120 });
+    expect(canvas).toHaveAttribute('width', '384');
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -120 });
+    expect(canvas).toHaveAttribute('width', '768');
 
     // Tap tile (3, 2) where Crimson M1A2 Abrams starts
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 3 * 64 + 16, clientY: 2 * 64 + 16 });
@@ -134,7 +155,8 @@ describe('BattleCanvas, BattleHudBar, ProductionSheet & MatchSetupSheet interact
     view.rerenderCurrent();
     expect(view.getState().battle.productionPropertyId).toBeNull();
 
-    // Open Match Setup sheet, configure 2P Human hotseat + FoW + Chess Mode, and launch
+    // Open Match Setup sheet via Game bottom drawer tab, configure 2P Human hotseat + FoW + Chess Mode, and launch
+    await user.click(screen.getByTestId('drawer-tab-game'));
     await user.click(screen.getByTestId('btn-match-setup'));
     expect(screen.getByTestId('match-setup-sheet')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Skirmish map'), 'crossroads');
@@ -180,7 +202,7 @@ describe('BattleCanvas, BattleHudBar, ProductionSheet & MatchSetupSheet interact
     expect(view.getState().battle.tactical.activePlayerId).toBe('p1');
   });
 
-  it('renders cargo unload pills, silo targeting, capture, elimination toast, and victory summary', async () => {
+  it('renders cargo unload pills, silo targeting, capture, battle log categories, drawer backdrop close, and victory summary', async () => {
     const user = userEvent.setup();
     let state = createInitialGameState('hud-extra-actions');
     // Load infantry onto Bradley IFV -> select Bradley to show Cargo pills
@@ -224,6 +246,20 @@ describe('BattleCanvas, BattleHudBar, ProductionSheet & MatchSetupSheet interact
     expect(screen.getByTestId('btn-battle-capture')).toBeInTheDocument();
     await user.click(screen.getByTestId('btn-battle-capture'));
     view.rerenderCurrent();
+
+    // Open Log drawer to verify Battle Log records capture, silo, unload, wait, and closes via backdrop
+    await user.click(screen.getByTestId('drawer-tab-log'));
+    expect(screen.getByTestId('battle-log-panel')).toHaveTextContent(/launched silo/i);
+    expect(screen.getByTestId('battle-log-panel')).toHaveTextContent(/capture/i);
+    await user.click(screen.getByTestId('battle-drawer-backdrop'));
+    expect(screen.queryByTestId('battle-drawer-sheet')).not.toBeInTheDocument();
+
+    // Open Units drawer -> open Sprite Roster -> close back to Battle
+    await user.click(screen.getByTestId('drawer-tab-units'));
+    await user.click(screen.getByTestId('btn-open-roster'));
+    expect(screen.getByTestId('sprite-roster-gallery')).toBeInTheDocument();
+    await user.click(screen.getByTestId('btn-close-roster'));
+    expect(screen.getByTestId('battle-shell')).toBeInTheDocument();
 
     // Surrender triggers Victory Summary Banner with Export Replay
     view.onDispatch({ type: 'BATTLE_SURRENDER' });
