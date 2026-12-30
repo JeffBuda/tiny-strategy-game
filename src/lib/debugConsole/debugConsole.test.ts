@@ -83,6 +83,12 @@ describe('debugConsole parser and registry', () => {
     expect(registry.execute('select bad coord', ctx).ok).toBe(false);
     expect(registry.execute('endturn', ctx).ok).toBe(true);
     expect(registry.execute('battlereset', ctx).ok).toBe(true);
+    expect(registry.execute('tutorial', ctx).output).toContain('Tutorial (0/7)');
+    expect(registry.execute('tutorial start 1', ctx).ok).toBe(true);
+    expect(registry.execute('tutorial complete 1', ctx).ok).toBe(true);
+    expect(registry.execute('tutorial exit', ctx).ok).toBe(true);
+    expect(registry.execute('tutorial start 99', ctx).ok).toBe(false);
+    expect(registry.execute('tutorial bogus', ctx).ok).toBe(false);
   });
 
   it('supports registering custom game-specific commands', () => {

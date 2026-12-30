@@ -1,0 +1,104 @@
+{
+  "id": "mission-03-supply-and-armor",
+  "order": 3,
+  "title": "Supply Lines & Heavy Armor",
+  "subtitle": "Factories, Logistics, IFVs & Heavy Tanks",
+  "briefing": "Your Heavy Tank is nearly out of fuel at the front! Resupply it with your Supply Truck, deploy fresh reinforcements from your Factory, and spearhead an IFV infantry rush straight into Cobalt territory.",
+  "tips": [
+    "Tap an empty owned Factory to open the Production Sheet and deploy ground units.",
+    "Supply Trucks refill fuel and ammo for adjacent friendly ground units and can also carry 1 Infantry or Anti-Armor squad.",
+    "IFVs transport troops at tread speed while firing back; Heavy Tanks have +10% armor defense."
+  ],
+  "introducedUnits": ["supply_truck", "ifv", "heavy_tank"],
+  "introducedTerrains": ["factory"],
+  "fogOfWar": false,
+  "luckEnabled": false,
+  "weather": "clear",
+  "maxTurns": null,
+  "propertyWinTarget": null,
+  "aiStrategy": "balanced",
+  "aiDifficulty": "recruit",
+  "playerOrder": ["p1", "p2"],
+  "startingFunds": { "p1": 9000, "p2": 2000 },
+  "width": 10,
+  "height": 6,
+  "tiles": [
+    ["hq", "factory", "road", "road", "city", "plain", "plain", "city", "factory", "hq"],
+    ["plain", "plain", "plain", "road", "plain", "forest", "plain", "plain", "plain", "plain"],
+    ["city", "road", "road", "road", "road", "road", "road", "road", "road", "city"],
+    ["plain", "plain", "forest", "plain", "plain", "plain", "forest", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "city", "plain", "plain", "city", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"]
+  ],
+  "properties": [
+    { "id": "m3_p1_hq", "type": "hq", "owner": "p1", "x": 0, "y": 0 },
+    { "id": "m3_p1_fac", "type": "factory", "owner": "p1", "x": 1, "y": 0 },
+    { "id": "m3_p1_c1", "type": "city", "owner": "p1", "x": 0, "y": 2 },
+    { "id": "m3_n_c1", "type": "city", "owner": null, "x": 4, "y": 0 },
+    { "id": "m3_n_c2", "type": "city", "owner": null, "x": 3, "y": 4 },
+    { "id": "m3_n_c3", "type": "city", "owner": null, "x": 6, "y": 4 },
+    { "id": "m3_p2_c1", "type": "city", "owner": "p2", "x": 7, "y": 0 },
+    { "id": "m3_p2_c2", "type": "city", "owner": "p2", "x": 9, "y": 2 },
+    { "id": "m3_p2_fac", "type": "factory", "owner": "p2", "x": 8, "y": 0 },
+    { "id": "m3_p2_hq", "type": "hq", "owner": "p2", "x": 9, "y": 0 }
+  ],
+  "units": [
+    { "id": "m3_p1_truck", "owner": "p1", "type": "supply_truck", "x": 1, "y": 2 },
+    {
+      "id": "m3_p1_htank",
+      "owner": "p1",
+      "type": "heavy_tank",
+      "x": 3,
+      "y": 2,
+      "fuel": 8,
+      "ammo": 2
+    },
+    { "id": "m3_p1_ifv", "owner": "p1", "type": "ifv", "x": 2, "y": 3 },
+    { "id": "m3_p1_inf", "owner": "p1", "type": "infantry_squad", "x": 1, "y": 3 },
+    { "id": "m3_p2_tank", "owner": "p2", "type": "main_battle_tank", "x": 7, "y": 2 },
+    { "id": "m3_p2_inf", "owner": "p2", "type": "infantry_squad", "x": 8, "y": 1 }
+  ],
+  "objectives": [
+    {
+      "id": "m3_obj_produce",
+      "label": "Deploy a unit at your Factory (1,0)",
+      "hint": "Tap your empty Crimson Factory at (1,0) and produce any reinforcement unit.",
+      "highlightUnitIds": [],
+      "rule": { "kind": "command_used", "commandType": "PRODUCE_UNIT" }
+    },
+    {
+      "id": "m3_obj_logistics",
+      "label": "Resupply your Heavy Tank or board the IFV",
+      "hint": "Drive the Supply Truck next to the Heavy Tank and press Supply, or move Infantry onto your IFV to load!",
+      "highlightUnitIds": ["m3_p1_truck", "m3_p1_htank", "m3_p1_ifv"],
+      "rule": {
+        "kind": "command_used_any",
+        "commandTypes": ["SUPPLY_ADJACENT", "LOAD_UNIT", "UNLOAD_UNIT", "JOIN_UNITS"]
+      }
+    },
+    {
+      "id": "m3_obj_win",
+      "label": "Crush the Cobalt line and win",
+      "hint": "Push forward with your Heavy Tank and IFV to capture Cobalt HQ or clear their forces.",
+      "highlightUnitIds": ["m3_p1_htank", "m3_p1_ifv"],
+      "rule": { "kind": "win_match" }
+    }
+  ],
+  "contextualPopups": [
+    {
+      "id": "m3_pop_factory",
+      "trigger": { "kind": "terrain_selected", "terrainType": "factory" },
+      "title": "Factories — Build Your Army",
+      "body": "Owned Factories generate 1000G per day, auto-repair/refuel ground units standing on them, and deploy new ground units whenever unoccupied.",
+      "focusTerrainType": "factory"
+    },
+    {
+      "id": "m3_pop_truck",
+      "trigger": { "kind": "unit_selected", "unitType": "supply_truck" },
+      "title": "Supply Truck — Fuel & Ammo Lifeline",
+      "body": "Move next to any friendly ground unit and press Supply to restore 100% Fuel and Ammo. Supply Trucks also auto-resupply adjacent allies at the start of your turn!",
+      "focusUnitType": "supply_truck",
+      "focusTerrainType": "road"
+    }
+  ]
+}

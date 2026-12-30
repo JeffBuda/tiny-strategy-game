@@ -87,4 +87,23 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByTestId('hello-greeting')).toBeVisible();
   });
+
+  test('opens top-right Context Help modal and runs Tutorial Mission 1 flow', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByTestId('tutorial-welcome-banner')).toBeVisible();
+
+    // Open top-right Help pill
+    await page.getByTestId('btn-battle-help').click();
+    await expect(page.getByTestId('help-context-tab')).toBeVisible();
+    await page.getByTestId('btn-help-open-tutorial').click();
+
+    // Start Mission 1 -> Mission Briefing -> Deploy -> live Objective Bar -> Exit
+    await expect(page.getByTestId('tutorial-campaign-progress')).toHaveText('0/7 Cleared');
+    await page.getByTestId('btn-start-tutorial-1').click();
+    await expect(page.getByTestId('tutorial-briefing-modal')).toBeVisible();
+    await page.getByTestId('btn-tutorial-deploy').click();
+    await expect(page.getByTestId('tutorial-objective-bar')).toBeVisible();
+    await page.getByTestId('btn-tutorial-exit').click();
+    await expect(page.getByTestId('hud-title')).toHaveText('Island Strait Skirmish');
+  });
 });

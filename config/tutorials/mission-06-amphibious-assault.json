@@ -1,0 +1,119 @@
+{
+  "id": "mission-06-amphibious-assault",
+  "order": 6,
+  "title": "Amphibious Assault & Deep Sea",
+  "subtitle": "Ports, Shoals, Reefs & Naval Warfare",
+  "briefing": "Cross the contested strait! Dive your Attack Submarine to ambush Cobalt warships, shell coastal defenses with your Missile Cruiser, escort with your Guided Destroyer, and beach your Amphibious Lander onto the Shoal to take the island HQ.",
+  "tips": [
+    "Ports build, repair, and refuel naval vessels. Ships burn 1 fuel per turn (5 when submerged) and sink at 0 fuel!",
+    "Amphibious Landers can beach on Shoals to unload up to 2 ground units, including Heavy Tanks.",
+    "Reefs hide naval vessels in Fog of War; submerged Submarines can only be targeted by Destroyers, Cruisers, and other Submarines."
+  ],
+  "introducedUnits": [
+    "guided_destroyer",
+    "missile_cruiser",
+    "attack_submarine",
+    "amphibious_lander"
+  ],
+  "introducedTerrains": ["sea", "shoal", "port", "reef"],
+  "fogOfWar": true,
+  "luckEnabled": false,
+  "weather": "clear",
+  "maxTurns": null,
+  "propertyWinTarget": null,
+  "aiStrategy": "fortress",
+  "aiDifficulty": "recruit",
+  "playerOrder": ["p1", "p2"],
+  "startingFunds": { "p1": 4000, "p2": 0 },
+  "width": 11,
+  "height": 7,
+  "tiles": [
+    ["hq", "city", "shoal", "sea", "sea", "reef", "sea", "sea", "shoal", "city", "hq"],
+    ["plain", "port", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "port", "plain"],
+    ["plain", "shoal", "sea", "sea", "reef", "sea", "reef", "sea", "sea", "shoal", "plain"],
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"],
+    ["sea", "sea", "reef", "sea", "sea", "sea", "sea", "reef", "sea", "sea", "sea"],
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"],
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"]
+  ],
+  "properties": [
+    { "id": "m6_p1_hq", "type": "hq", "owner": "p1", "x": 0, "y": 0 },
+    { "id": "m6_p1_c1", "type": "city", "owner": "p1", "x": 1, "y": 0 },
+    { "id": "m6_p1_port", "type": "port", "owner": "p1", "x": 1, "y": 1 },
+    { "id": "m6_p2_port", "type": "port", "owner": "p2", "x": 9, "y": 1 },
+    { "id": "m6_p2_c1", "type": "city", "owner": "p2", "x": 9, "y": 0 },
+    { "id": "m6_p2_hq", "type": "hq", "owner": "p2", "x": 10, "y": 0 }
+  ],
+  "units": [
+    { "id": "m6_p1_sub", "owner": "p1", "type": "attack_submarine", "x": 3, "y": 4 },
+    { "id": "m6_p1_ddg", "owner": "p1", "type": "guided_destroyer", "x": 3, "y": 2 },
+    { "id": "m6_p1_cruiser", "owner": "p1", "type": "missile_cruiser", "x": 4, "y": 3 },
+    {
+      "id": "m6_p1_lander",
+      "owner": "p1",
+      "type": "amphibious_lander",
+      "x": 5,
+      "y": 0,
+      "loadedUnitIds": ["m6_p1_cargo_inf", "m6_p1_cargo_tank"]
+    },
+    {
+      "id": "m6_p1_cargo_inf",
+      "owner": "p1",
+      "type": "infantry_squad",
+      "x": 5,
+      "y": 0,
+      "isLoaded": true
+    },
+    {
+      "id": "m6_p1_cargo_tank",
+      "owner": "p1",
+      "type": "main_battle_tank",
+      "x": 5,
+      "y": 0,
+      "isLoaded": true
+    },
+    { "id": "m6_p2_ddg", "owner": "p2", "type": "guided_destroyer", "x": 7, "y": 3 },
+    { "id": "m6_p2_inf", "owner": "p2", "type": "infantry_squad", "x": 10, "y": 0 }
+  ],
+  "objectives": [
+    {
+      "id": "m6_obj_dive",
+      "label": "Submerge your Attack Submarine",
+      "hint": "Select your Attack Submarine at (3,4) and tap Dive to slip beneath the waves.",
+      "highlightUnitIds": ["m6_p1_sub"],
+      "rule": { "kind": "command_used", "commandType": "SUBMERGE_UNIT" }
+    },
+    {
+      "id": "m6_obj_beach",
+      "label": "Unload troops from the Amphibious Lander",
+      "hint": "Sail your Amphibious Lander onto the Shoal at (8,0), then tap an Unload Cargo pill in the HUD!",
+      "highlightUnitIds": ["m6_p1_lander"],
+      "rule": { "kind": "command_used", "commandType": "UNLOAD_UNIT" }
+    },
+    {
+      "id": "m6_obj_win",
+      "label": "Seize the island HQ or sink Cobalt's fleet",
+      "hint": "Bombard the shore with your Missile Cruiser and march your landed Infantry onto (10,0).",
+      "highlightUnitIds": ["m6_p1_cruiser", "m6_p1_ddg"],
+      "rule": { "kind": "win_match" }
+    }
+  ],
+  "contextualPopups": [
+    {
+      "id": "m6_pop_lander",
+      "trigger": { "kind": "unit_selected", "unitType": "amphibious_lander" },
+      "title": "Amphibious Lander & Shoals",
+      "body": "Move onto a sandy Shoal tile (or adjacent to one) and tap the Cargo pills in the bottom HUD to land your Infantry and Tank onto the enemy beachhead.",
+      "focusUnitType": "amphibious_lander",
+      "focusTerrainType": "shoal"
+    },
+    {
+      "id": "m6_pop_sub",
+      "trigger": { "kind": "unit_selected", "unitType": "attack_submarine" },
+      "title": "Attack Submarine — Silent Hunter",
+      "body": "Submerging hides your Submarine in open sea and restricts targeting to naval anti-sub vessels (Destroyers, Cruisers, Submarines), at 5 fuel/turn.",
+      "focusUnitType": "attack_submarine",
+      "focusTerrainType": "reef"
+    }
+  ]
+}

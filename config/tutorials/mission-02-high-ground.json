@@ -1,0 +1,90 @@
+{
+  "id": "mission-02-high-ground",
+  "order": 2,
+  "title": "High Ground & Indirect Fire",
+  "subtitle": "Fog of War, Scouting, Mountains & Artillery",
+  "briefing": "Fog of War obscures the river valley! Send your Anti-Armor Squad onto the Mountain ridge for +3 bonus vision, sweep the Forests with your Scout Car, and bombard exposed Cobalt armor with Artillery and Rockets.",
+  "tips": [
+    "Forests hide ground units in Fog of War until you move directly adjacent — watch for ambushes!",
+    "Foot and Anti-Armor squads can climb Mountains (+3 vision, 4 defense stars) and wade Rivers; vehicles need Bridges.",
+    "Indirect units (SP Artillery range 2-3, Rocket Artillery range 3-5) cannot move and fire on the same turn."
+  ],
+  "introducedUnits": ["anti_armor_squad", "scout_car", "sp_artillery", "rocket_artillery"],
+  "introducedTerrains": ["forest", "mountain", "river", "bridge"],
+  "fogOfWar": true,
+  "luckEnabled": false,
+  "weather": "clear",
+  "maxTurns": null,
+  "propertyWinTarget": null,
+  "aiStrategy": "fortress",
+  "aiDifficulty": "recruit",
+  "playerOrder": ["p1", "p2"],
+  "startingFunds": { "p1": 1000, "p2": 0 },
+  "width": 10,
+  "height": 7,
+  "tiles": [
+    ["hq", "road", "plain", "mountain", "river", "plain", "forest", "plain", "plain", "plain"],
+    ["plain", "road", "forest", "plain", "river", "plain", "plain", "forest", "plain", "plain"],
+    ["plain", "road", "road", "road", "bridge", "road", "road", "road", "city", "plain"],
+    ["city", "plain", "mountain", "plain", "river", "plain", "forest", "plain", "road", "plain"],
+    ["plain", "forest", "plain", "plain", "river", "plain", "plain", "mountain", "road", "plain"],
+    ["plain", "plain", "plain", "plain", "river", "plain", "forest", "plain", "road", "hq"],
+    ["plain", "plain", "plain", "plain", "river", "plain", "plain", "plain", "plain", "plain"]
+  ],
+  "properties": [
+    { "id": "m2_p1_hq", "type": "hq", "owner": "p1", "x": 0, "y": 0 },
+    { "id": "m2_p1_city", "type": "city", "owner": "p1", "x": 0, "y": 3 },
+    { "id": "m2_p2_city", "type": "city", "owner": "p2", "x": 8, "y": 2 },
+    { "id": "m2_p2_hq", "type": "hq", "owner": "p2", "x": 9, "y": 5 }
+  ],
+  "units": [
+    { "id": "m2_p1_mech", "owner": "p1", "type": "anti_armor_squad", "x": 2, "y": 1 },
+    { "id": "m2_p1_scout", "owner": "p1", "type": "scout_car", "x": 2, "y": 2 },
+    { "id": "m2_p1_arty", "owner": "p1", "type": "sp_artillery", "x": 3, "y": 2 },
+    { "id": "m2_p1_rocket", "owner": "p1", "type": "rocket_artillery", "x": 1, "y": 2 },
+    { "id": "m2_p2_tank", "owner": "p2", "type": "main_battle_tank", "x": 5, "y": 2 },
+    { "id": "m2_p2_inf_forest", "owner": "p2", "type": "infantry_squad", "x": 6, "y": 3 },
+    { "id": "m2_p2_inf_hq", "owner": "p2", "type": "infantry_squad", "x": 8, "y": 4 }
+  ],
+  "objectives": [
+    {
+      "id": "m2_obj_mountain",
+      "label": "Climb a Mountain ridge for +3 vision",
+      "hint": "Move your Anti-Armor Squad onto the Mountain at (3,0) or (2,3) to spot across the river.",
+      "highlightUnitIds": ["m2_p1_mech"],
+      "rule": { "kind": "unit_on_terrain", "terrainType": "mountain" }
+    },
+    {
+      "id": "m2_obj_indirect",
+      "label": "Bombard Cobalt forces with Artillery or Rockets",
+      "hint": "Keep SP Artillery or Rocket Artillery stationary and fire across the bridge!",
+      "highlightUnitIds": ["m2_p1_arty", "m2_p1_rocket"],
+      "rule": { "kind": "command_used", "commandType": "ATTACK_UNIT" }
+    },
+    {
+      "id": "m2_obj_win",
+      "label": "Clear the Cobalt valley defense",
+      "hint": "Spot hidden Forest squads with your Scout Car and crush the defenders or seize the HQ.",
+      "highlightUnitIds": ["m2_p1_scout", "m2_p1_mech"],
+      "rule": { "kind": "win_match" }
+    }
+  ],
+  "contextualPopups": [
+    {
+      "id": "m2_pop_scout",
+      "trigger": { "kind": "unit_selected", "unitType": "scout_car" },
+      "title": "Scout Car — Eyes in the Fog",
+      "body": "Scout Cars race 8 tiles on roads and boast Vision 5. Use them to reveal enemy positions safely so your Artillery and Rockets can strike from afar.",
+      "focusUnitType": "scout_car",
+      "focusTerrainType": "forest"
+    },
+    {
+      "id": "m2_pop_arty",
+      "trigger": { "kind": "unit_selected", "unitType": "sp_artillery" },
+      "title": "Indirect Fire — Shoot Without Counter-Attack",
+      "body": "SP Artillery (range 2-3) and Rocket Artillery (range 3-5) deal heavy damage with zero counter-fire, but they cannot move and fire on the same turn.",
+      "focusUnitType": "sp_artillery",
+      "focusTerrainType": "bridge"
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "id": "mission-05-air-superiority",
+  "order": 5,
+  "title": "Air Superiority & Heavy Airlift",
+  "subtitle": "Airports, Drones, Stealth Jets & Airlifters",
+  "briefing": "Take command of the full air wing! Cloak your Stealth Multirole to slip past radar, clear enemy jets with your Air Superiority Fighter, strike armor with Attack Jets & Strike UAVs, and drop troops from Tactical and Strategic Airlifters.",
+  "tips": [
+    "Airports build, repair, and refuel aircraft. Aircraft crash if their fuel ever hits 0!",
+    "Stealth Multiroles can toggle Stealth to become invisible except to adjacent units, Mobile AA, SAMs, Fighters, and other Stealth jets.",
+    "Tactical Airlifters resupply ground & air allies and unload on plains/roads/properties; Strategic Airlifters carry Heavy Tanks but require an Airport or Road to unload."
+  ],
+  "introducedUnits": [
+    "strike_uav",
+    "attack_jet",
+    "air_superiority_fighter",
+    "stealth_multirole",
+    "tactical_airlifter",
+    "strategic_airlifter"
+  ],
+  "introducedTerrains": ["airport"],
+  "fogOfWar": false,
+  "luckEnabled": false,
+  "weather": "clear",
+  "maxTurns": null,
+  "propertyWinTarget": null,
+  "aiStrategy": "balanced",
+  "aiDifficulty": "recruit",
+  "playerOrder": ["p1", "p2"],
+  "startingFunds": { "p1": 12000, "p2": 0 },
+  "width": 11,
+  "height": 7,
+  "tiles": [
+    ["hq", "airport", "road", "road", "road", "road", "road", "road", "road", "airport", "hq"],
+    [
+      "plain",
+      "plain",
+      "plain",
+      "mountain",
+      "plain",
+      "plain",
+      "plain",
+      "mountain",
+      "plain",
+      "plain",
+      "plain"
+    ],
+    [
+      "city",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "forest",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "city"
+    ],
+    ["plain", "road", "road", "road", "road", "road", "road", "road", "road", "road", "plain"],
+    [
+      "plain",
+      "plain",
+      "forest",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "forest",
+      "plain",
+      "plain"
+    ],
+    [
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "city",
+      "plain",
+      "city",
+      "plain",
+      "plain",
+      "plain",
+      "plain"
+    ],
+    [
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain"
+    ]
+  ],
+  "properties": [
+    { "id": "m5_p1_hq", "type": "hq", "owner": "p1", "x": 0, "y": 0 },
+    { "id": "m5_p1_air", "type": "airport", "owner": "p1", "x": 1, "y": 0 },
+    { "id": "m5_p1_c1", "type": "city", "owner": "p1", "x": 0, "y": 2 },
+    { "id": "m5_n_c1", "type": "city", "owner": null, "x": 4, "y": 5 },
+    { "id": "m5_n_c2", "type": "city", "owner": null, "x": 6, "y": 5 },
+    { "id": "m5_p2_c1", "type": "city", "owner": "p2", "x": 10, "y": 2 },
+    { "id": "m5_p2_air", "type": "airport", "owner": "p2", "x": 9, "y": 0 },
+    { "id": "m5_p2_hq", "type": "hq", "owner": "p2", "x": 10, "y": 0 }
+  ],
+  "units": [
+    { "id": "m5_p1_stealth", "owner": "p1", "type": "stealth_multirole", "x": 2, "y": 1 },
+    { "id": "m5_p1_fighter", "owner": "p1", "type": "air_superiority_fighter", "x": 2, "y": 2 },
+    { "id": "m5_p1_bomber", "owner": "p1", "type": "attack_jet", "x": 1, "y": 2 },
+    { "id": "m5_p1_uav", "owner": "p1", "type": "strike_uav", "x": 3, "y": 2 },
+    {
+      "id": "m5_p1_tacair",
+      "owner": "p1",
+      "type": "tactical_airlifter",
+      "x": 2,
+      "y": 4,
+      "loadedUnitIds": ["m5_p1_cargo_inf"]
+    },
+    {
+      "id": "m5_p1_cargo_inf",
+      "owner": "p1",
+      "type": "infantry_squad",
+      "x": 2,
+      "y": 4,
+      "isLoaded": true
+    },
+    {
+      "id": "m5_p1_stratair",
+      "owner": "p1",
+      "type": "strategic_airlifter",
+      "x": 1,
+      "y": 3,
+      "loadedUnitIds": ["m5_p1_cargo_tank"]
+    },
+    {
+      "id": "m5_p1_cargo_tank",
+      "owner": "p1",
+      "type": "main_battle_tank",
+      "x": 1,
+      "y": 3,
+      "isLoaded": true
+    },
+    { "id": "m5_p2_fighter", "owner": "p2", "type": "attack_copter", "x": 7, "y": 2 },
+    { "id": "m5_p2_tank", "owner": "p2", "type": "main_battle_tank", "x": 8, "y": 3 },
+    { "id": "m5_p2_inf", "owner": "p2", "type": "infantry_squad", "x": 9, "y": 1 }
+  ],
+  "objectives": [
+    {
+      "id": "m5_obj_stealth",
+      "label": "Engage Stealth on your Stealth Multirole",
+      "hint": "Select the Stealth Multirole at (2,1) and press Stealth to cloak from non-radar units.",
+      "highlightUnitIds": ["m5_p1_stealth"],
+      "rule": { "kind": "command_used", "commandType": "ENABLE_STEALTH" }
+    },
+    {
+      "id": "m5_obj_airlift",
+      "label": "Unload airlifted cargo or deploy from Airport",
+      "hint": "Fly your Strategic Airlifter along the Road and unload its Tank, or tap your Airport at (1,0) to build aircraft!",
+      "highlightUnitIds": ["m5_p1_stratair", "m5_p1_tacair"],
+      "rule": {
+        "kind": "command_used_any",
+        "commandTypes": ["UNLOAD_UNIT", "PRODUCE_UNIT", "SUPPLY_ADJACENT"]
+      }
+    },
+    {
+      "id": "m5_obj_win",
+      "label": "Win Air-Ground Supremacy",
+      "hint": "Clear Cobalt forces with your Fighter, Attack Jet, and Strike UAV or capture their HQ.",
+      "highlightUnitIds": ["m5_p1_fighter", "m5_p1_bomber", "m5_p1_uav"],
+      "rule": { "kind": "win_match" }
+    }
+  ],
+  "contextualPopups": [
+    {
+      "id": "m5_pop_stealth",
+      "trigger": { "kind": "unit_selected", "unitType": "stealth_multirole" },
+      "title": "Stealth Multirole — Cloak & Strike",
+      "body": "Stealth burns extra fuel each turn (8/turn) but hides the jet from ground forces and helicopters. Watch fuel closely and return to an Airport or Tactical Airlifter to refuel.",
+      "focusUnitType": "stealth_multirole",
+      "focusTerrainType": "airport"
+    },
+    {
+      "id": "m5_pop_airlifter",
+      "trigger": { "kind": "unit_selected", "unitType": "strategic_airlifter" },
+      "title": "Strategic Airlifter — Heavy Vehicle Drops",
+      "body": "Strategic Airlifters carry up to 2 Heavy Vehicles across the map in a single bound, but they can only unload onto Roads or Airports.",
+      "focusUnitType": "strategic_airlifter",
+      "focusTerrainType": "road"
+    }
+  ]
+}
