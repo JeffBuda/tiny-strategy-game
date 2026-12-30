@@ -2,7 +2,14 @@
  * Pure read-only tactical query helpers shared by `tacticsSession.ts` and UI derived hooks.
  * Strictly functional (zero mutation, zero `let`, zero classes).
  */
-import type { BattleEngineState, BattlePlayerId, BattleUnit, GridCoord } from './battle.types';
+import type {
+  BattleCommandRecord,
+  BattleEngineState,
+  BattlePlayerId,
+  BattleState,
+  BattleUnit,
+  GridCoord,
+} from './battle.types';
 import {
   canLoadCargo,
   CARDINAL_DELTAS,
@@ -358,4 +365,133 @@ export function extendUnitDragPath(
   if (appended) return appended;
 
   return findShortestPath(tac, config, unitId, nextCoord, allowFriendlyDest);
+}
+
+function compareUnitsInReadingOrder(a: BattleUnit, b: BattleUnit): number {
+  if (a.position.y !== b.position.y) return a.position.y - b.position.y;
+  if (a.position.x !== b.position.x) return a.position.x - b.position.x;
+  return a.id.localeCompare(b.id);
+}
+
+function isCoordAtOrAfter(pos: GridCoord, ref: GridCoord): boolean {
+  return pos.y > ref.y || (pos.y === ref.y && pos.x >= ref.x);
+}
+
+function isCoordAfter(pos: GridCoord, ref: GridCoord): boolean {
+  return pos.y > ref.y || (pos.y === ref.y && pos.x > ref.x);
+}
+
+function isSessionFocusInteractive(session: BattleState): boolean {
+  return (
+    !session.tactical.winState.isGameOver &&
+    !session.privacyCurtainActive &&
+    session.controllers[session.tactical.activePlayerId].kind !== 'ai'
+  );
+}
+
+function sliceCurrentTurnCommands(
+  commandLog: readonly BattleCommandRecord[]
+): readonly BattleCommandRecord[] {
+  const lastBoundaryIdx = commandLog.reduce(
+    (last, cmd, idx) => (cmd.type === 'BEGIN_TURN' || cmd.type === 'END_TURN' ? idx : last),
+    -1
+  );
+  return commandLog.slice(lastBoundaryIdx + 1);
+}
+
+function extractAssignedCandidateIds(
+  cmd: BattleCommandRecord,
+  state: BattleEngineState
+): readonly string[] {
+  switch (cmd.type) {
+    case 'WAIT_UNIT':
+    case 'CAPTURE_PROPERTY':
+    case 'SUPPLY_ADJACENT':
+    case 'SUBMERGE_UNIT':
+    case 'SURFACE_UNIT':
+    case 'ENABLE_STEALTH':
+    case 'DISABLE_STEALTH':
+    case 'FIRE_SILO':
+    case 'MOVE_UNIT':
+      return [cmd.unitId];
+    case 'ATTACK_UNIT':
+      return [cmd.attackerId];
+    case 'JOIN_UNITS':
+      return [cmd.targetUnitId];
+    case 'UNLOAD_UNIT':
+      return [cmd.cargoUnitId, cmd.transportId];
+    case 'PRODUCE_UNIT': {
+      const prop = state.properties[cmd.factoryId];
+      const spawned = prop ? findOnMapUnitAtCoord(state, prop.position) : null;
+      return spawned ? [spawned.id] : [];
+    }
+    default:
+      return [];
+  }
+}
+
+export function getReadyActiveUnits(state: BattleEngineState): readonly BattleUnit[] {
+  return Object.values(state.units)
+    .filter((u): u is BattleUnit => u !== undefined && isReadyActiveUnit(state, u))
+    .toSorted(compareUnitsInReadingOrder);
+}
+
+export function getAssignedActiveUnits(session: BattleState): readonly BattleUnit[] {
+  const tac = session.tactical;
+  const activePlayerId = tac.activePlayerId;
+  const isAssignedOnMap = (u: BattleUnit | undefined): u is BattleUnit =>
+    u?.owner === activePlayerId && !u.isLoaded && u.hasActed;
+
+  const rawIds = sliceCurrentTurnCommands(session.commandLog).flatMap((cmd) =>
+    extractAssignedCandidateIds(cmd, tac)
+  );
+  const dedupedIds = rawIds.reduce<readonly string[]>(
+    (acc, id) => [...acc.filter((existing) => existing !== id), id],
+    []
+  );
+  const fromLog = dedupedIds
+    .map((id) => tac.units[id])
+    .filter((u): u is BattleUnit => isAssignedOnMap(u));
+  const loggedIdSet = new Set(fromLog.map((u) => u.id));
+  const fallbackAssigned = Object.values(tac.units)
+    .filter((u): u is BattleUnit => isAssignedOnMap(u) && !loggedIdSet.has(u.id))
+    .toSorted(compareUnitsInReadingOrder);
+
+  return [...fallbackAssigned, ...fromLog];
+}
+
+export function findNextReadyUnit(session: BattleState): BattleUnit | null {
+  if (!isSessionFocusInteractive(session)) return null;
+  const ready = getReadyActiveUnits(session.tactical);
+  if (ready.length === 0) return null;
+
+  const pendingId = session.tactical.pendingAction?.unitId ?? null;
+  if (pendingId !== null) {
+    const others = ready.filter((u) => u.id !== pendingId);
+    if (others.length === 0) return null;
+    const pendingUnit = session.tactical.units[pendingId];
+    const refCoord = pendingUnit?.position ?? session.cursor;
+    return others.find((u) => isCoordAfter(u.position, refCoord)) ?? others[0];
+  }
+
+  if (session.selectedUnitId !== null) {
+    const selIdx = ready.findIndex((u) => u.id === session.selectedUnitId);
+    if (selIdx >= 0) {
+      return ready[(selIdx + 1) % ready.length] ?? null;
+    }
+  }
+
+  return ready.find((u) => isCoordAtOrAfter(u.position, session.cursor)) ?? ready[0];
+}
+
+export function findPrevAssignedUnit(session: BattleState): BattleUnit | null {
+  if (!isSessionFocusInteractive(session)) return null;
+  const assigned = getAssignedActiveUnits(session);
+  if (assigned.length === 0) return null;
+
+  const curIdx = assigned.findIndex((u) => coordsEqual(u.position, session.cursor));
+  if (curIdx >= 0) {
+    return assigned[(curIdx - 1 + assigned.length) % assigned.length] ?? null;
+  }
+  return assigned.at(-1) ?? null;
 }

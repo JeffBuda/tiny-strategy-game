@@ -269,4 +269,65 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
     expect(screen.getByTestId('battle-winner-banner')).toBeInTheDocument();
     expect(screen.getByTestId('btn-export-replay')).toBeInTheDocument();
   });
+
+  it('navigates focus with Next Unit and Prev Unit HUD buttons and centers the map viewport', async () => {
+    const user = userEvent.setup();
+    const view = renderStatefulBattle(createInitialGameState('hud-unit-focus-nav'));
+    const viewport = screen.getByTestId('battle-viewport');
+    const scrollToSpy = vi.fn();
+    viewport.scrollTo = scrollToSpy;
+
+    const prevBtn = screen.getByTestId('btn-prev-unit');
+    const nextBtn = screen.getByTestId('btn-next-unit');
+
+    // Initially no units are assigned: Prev Unit is disabled, Next Unit is enabled
+    expect(prevBtn).toBeDisabled();
+    expect(nextBtn).toBeEnabled();
+
+    // Click Next Unit -> selects and focuses the first ready unit and scrolls viewport using CSS tile coords
+    await user.click(nextBtn);
+    view.rerenderCurrent();
+    const firstId = view.getState().battle.selectedUnitId;
+    expect(firstId).not.toBeNull();
+    expect(scrollToSpy).toHaveBeenCalledTimes(1);
+
+    // Assign first unit via Wait -> Prev Unit becomes enabled
+    await user.click(screen.getByTestId('btn-battle-wait'));
+    view.rerenderCurrent();
+    expect(prevBtn).toBeEnabled();
+
+    // Click Next Unit -> focuses second ready unit; assign it via Wait too
+    await user.click(nextBtn);
+    view.rerenderCurrent();
+    const secondId = view.getState().battle.selectedUnitId;
+    expect(secondId).not.toBeNull();
+    expect(secondId).not.toBe(firstId);
+    const secondPos = secondId ? view.getState().battle.tactical.units[secondId]?.position : null;
+    await user.click(screen.getByTestId('btn-battle-wait'));
+    view.rerenderCurrent();
+
+    // Click Next Unit -> focuses third ready unit
+    await user.click(nextBtn);
+    view.rerenderCurrent();
+    const thirdId = view.getState().battle.selectedUnitId;
+    expect(thirdId).not.toBeNull();
+    expect(thirdId).not.toBe(secondId);
+
+    // Click Prev Unit -> moves focus back to most recently assigned unit (secondId)
+    await user.click(prevBtn);
+    view.rerenderCurrent();
+    expect(view.getState().battle.selectedUnitId).toBeNull();
+    expect(view.getState().battle.cursor).toEqual(secondPos);
+
+    // Click Prev Unit again -> moves focus to the earlier assigned unit (firstId)
+    const firstPos = firstId ? view.getState().battle.tactical.units[firstId]?.position : null;
+    await user.click(prevBtn);
+    view.rerenderCurrent();
+    expect(view.getState().battle.cursor).toEqual(firstPos);
+
+    // Click Next Unit -> returns focus to an unassigned unit to be assigned
+    await user.click(nextBtn);
+    view.rerenderCurrent();
+    expect(view.getState().battle.selectedUnitId).not.toBeNull();
+  });
 });

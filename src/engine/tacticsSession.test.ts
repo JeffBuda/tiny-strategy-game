@@ -729,4 +729,173 @@ describe('tacticsSession + curated JSON maps + live adapter', () => {
     expect(state.battle.tactical.pendingAction).toBeNull();
     expect(state.battle.tactical.units['p1-arty-1']?.position).toEqual({ x: 2, y: 5 });
   });
+
+  it('cycles Next Unit across unassigned units and Previous Unit across assigned units in reverse assignment order', () => {
+    let state = createInitialGameState('unit-focus-cycle-seed');
+
+    // Initially no units have been assigned yet -> prevAssignedUnit is null, nextReadyUnit exists
+    const startView = deriveBattleView(state.battle);
+    expect(startView.prevAssignedUnit).toBeNull();
+    expect(startView.nextReadyUnit).not.toBeNull();
+
+    // Pressing Prev Unit with zero assigned units is a clean no-op
+    const unchanged = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_PREV_UNIT' });
+    expect(unchanged).toBe(state);
+
+    // Cycle through every ready unit via BATTLE_FOCUS_NEXT_UNIT without triggering load/join
+    const expectedReadyCount = startView.activeReadyUnitCount;
+    const visitedIds: string[] = [];
+    for (let i = 0; i < expectedReadyCount; i += 1) {
+      state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_NEXT_UNIT' });
+      expect(state.battle.selectedUnitId).not.toBeNull();
+      visitedIds.push(state.battle.selectedUnitId ?? '');
+    }
+    expect(new Set(visitedIds).size).toBe(expectedReadyCount);
+
+    // One more Next Unit wraps back to the first visited unit
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_NEXT_UNIT' });
+    expect(state.battle.selectedUnitId).toBe(visitedIds[0]);
+
+    // Assign units in a specific chronological order:
+    // 1st: p1-tank-1 via WAIT
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 2 } });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_WAIT' });
+
+    // 2nd: p1-sub-1 via ATTACK
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 5, y: 4 } });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_ATTACK' });
+
+    // 3rd: p1-stealth-1 via STEALTH
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 1 } });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_TOGGLE_STEALTH' });
+
+    // 4th: produce a new infantry at factory (0, 3) (starts acted)
+    state = reduce(deepFreeze(state), {
+      type: 'BATTLE_PRODUCE_UNIT',
+      payload: { factoryId: 'p1-fac-n', unitType: 'infantry_squad' },
+    });
+    const producedUnit = Object.values(state.battle.tactical.units).find(
+      (u) => u?.owner === 'p1' && u.position.x === 0 && u.position.y === 3
+    );
+    expect(producedUnit?.hasActed).toBe(true);
+
+    // Focus a ready unit via Next Unit, then step backward through assigned units
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_NEXT_UNIT' });
+    const focusedReadyId = state.battle.selectedUnitId;
+    expect(focusedReadyId).not.toBeNull();
+
+    // 1st Prev Unit: most recently assigned (produced unit at 0,3)
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_PREV_UNIT' });
+    expect(state.battle.selectedUnitId).toBeNull();
+    expect(state.battle.cursor).toEqual({ x: 0, y: 3 });
+
+    // 2nd Prev Unit: p1-stealth-1 (3,1)
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_PREV_UNIT' });
+    expect(state.battle.cursor).toEqual({ x: 3, y: 1 });
+
+    // 3rd Prev Unit: p1-sub-1 (5,4)
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_PREV_UNIT' });
+    expect(state.battle.cursor).toEqual({ x: 5, y: 4 });
+
+    // 4th Prev Unit: p1-tank-1 (3,2)
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_PREV_UNIT' });
+    expect(state.battle.cursor).toEqual({ x: 3, y: 2 });
+
+    // 5th Prev Unit wraps back to the most recently assigned (0,3)
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_PREV_UNIT' });
+    expect(state.battle.cursor).toEqual({ x: 0, y: 3 });
+
+    // Next Unit from an assigned unit immediately jumps back to an unassigned ready unit
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_NEXT_UNIT' });
+    expect(state.battle.selectedUnitId).not.toBeNull();
+    const selAfterNext = state.battle.selectedUnitId
+      ? state.battle.tactical.units[state.battle.selectedUnitId]
+      : undefined;
+    expect(selAfterNext?.hasActed).toBe(false);
+  });
+
+  it('handles pending moves, restored saves without commandLog, unload/join, and non-interactive states for unit focus', () => {
+    let state = createInitialGameState('unit-focus-edge-cases');
+
+    // Load infantry into Bradley, then unload infantry (marks cargo acted) and assign Bradley via Wait
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 3 } });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 4 } });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 4 } });
+    state = reduce(deepFreeze(state), {
+      type: 'BATTLE_UNLOAD_UNIT',
+      payload: { cargoUnitId: 'p1-inf-1', destination: { x: 1, y: 4 } },
+    });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_WAIT' });
+
+    // Move Abrams (3,2) -> (4,2) into pendingAction while other ready units still exist
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 2 } });
+    state = reduce(deepFreeze(state), {
+      type: 'BATTLE_MOVE_UNIT',
+      payload: {
+        to: { x: 4, y: 2 },
+        path: [
+          { x: 3, y: 2 },
+          { x: 4, y: 2 },
+        ],
+      },
+    });
+    expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-tank-1');
+
+    // Prev Unit while pendingAction is active inspects previously assigned unit without dropping pendingAction
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_PREV_UNIT' });
+    expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-tank-1');
+    expect(state.battle.cursor).toEqual({ x: 2, y: 4 });
+
+    // Next Unit while pendingAction is active auto-commits Wait on Abrams and selects next ready unit
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_NEXT_UNIT' });
+    expect(state.battle.tactical.pendingAction).toBeNull();
+    expect(state.battle.tactical.units['p1-tank-1']?.hasActed).toBe(true);
+    expect(state.battle.selectedUnitId).not.toBeNull();
+
+    // Assign all remaining ready units except one, then put that final unit into pendingAction
+    while (deriveBattleView(state.battle).activeReadyUnitCount > 1) {
+      state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_NEXT_UNIT' });
+      state = reduce(deepFreeze(state), { type: 'BATTLE_WAIT' });
+    }
+    state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_NEXT_UNIT' });
+    const lastUnitId = state.battle.selectedUnitId;
+    expect(lastUnitId).not.toBeNull();
+    const lastUnit = lastUnitId ? state.battle.tactical.units[lastUnitId] : undefined;
+    const reach = deriveBattleView(state.battle).reachableCoords;
+    if (lastUnit && reach[0]) {
+      state = reduce(deepFreeze(state), {
+        type: 'BATTLE_MOVE_UNIT',
+        payload: { to: reach[0] },
+      });
+      // No other ready unit remains while the final unit is pending -> nextReadyUnit is null
+      expect(deriveBattleView(state.battle).nextReadyUnit).toBeNull();
+      const pendingNoop = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_NEXT_UNIT' });
+      expect(pendingNoop).toBe(state);
+    }
+    state = reduce(deepFreeze(state), { type: 'BATTLE_WAIT' });
+    expect(deriveBattleView(state.battle).nextReadyUnit).toBeNull();
+
+    // Restored save fallback: clearing commandLog still finds acted units in deterministic order
+    const restoredLike: GameState = {
+      ...state,
+      battle: {
+        ...state.battle,
+        commandLog: [{ type: 'BEGIN_TURN' }],
+        cursor: { x: 0, y: 0 },
+      },
+    };
+    const restoredView = deriveBattleView(restoredLike.battle);
+    expect(restoredView.prevAssignedUnit).not.toBeNull();
+    const focusedRestored = reduce(deepFreeze(restoredLike), { type: 'BATTLE_FOCUS_PREV_UNIT' });
+    expect(focusedRestored.battle.cursor).toEqual(restoredView.prevAssignedUnit?.position);
+
+    // Non-interactive states (AI turn, game over) disable both focus targets
+    const aiTurn = reduce(deepFreeze(state), { type: 'BATTLE_END_TURN' });
+    expect(deriveBattleView(aiTurn.battle).nextReadyUnit).toBeNull();
+    expect(deriveBattleView(aiTurn.battle).prevAssignedUnit).toBeNull();
+
+    const ended = reduce(deepFreeze(state), { type: 'BATTLE_SURRENDER' });
+    expect(deriveBattleView(ended.battle).nextReadyUnit).toBeNull();
+    expect(deriveBattleView(ended.battle).prevAssignedUnit).toBeNull();
+  });
 });
