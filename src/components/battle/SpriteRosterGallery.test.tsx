@@ -93,6 +93,7 @@ describe('SpriteRosterGallery & spriteRosterData', () => {
       />
     );
 
+    await user.click(screen.getByTestId('drawer-tab-units'));
     await user.click(screen.getByTestId('btn-open-roster'));
     expect(screen.getByTestId('sprite-roster-gallery')).toBeInTheDocument();
     await user.click(screen.getByTestId('btn-close-roster'));

@@ -116,6 +116,39 @@ export interface PlayerSlotView {
   readonly controller: BattlePlayerController;
 }
 
+export interface BattleUnitListItemView {
+  readonly id: string;
+  readonly type: string;
+  readonly name: string;
+  readonly shortName: string;
+  readonly owner: BattlePlayerId;
+  readonly ownerLabel: string;
+  readonly factionKey: 'crimson' | 'cobalt' | 'amber' | 'emerald' | 'neutral';
+  readonly position: GridCoord;
+  readonly visualHp: number;
+  readonly fuel: number;
+  readonly maxFuel: number;
+  readonly ammo: number;
+  readonly maxAmmo: number;
+  readonly hasActed: boolean;
+  readonly isLoaded: boolean;
+  readonly isSubmerged: boolean;
+  readonly isStealthed: boolean;
+  readonly cargoCount: number;
+  readonly isSelected: boolean;
+  readonly isActivePlayerUnit: boolean;
+}
+
+export type BattleLogCategory = 'turn' | 'combat' | 'capture' | 'production' | 'move' | 'utility';
+
+export interface BattleLogEntryView {
+  readonly id: number;
+  readonly turn: number;
+  readonly actorLabel: string;
+  readonly category: BattleLogCategory;
+  readonly text: string;
+}
+
 export interface BattleDerivedView {
   readonly mapWidth: number;
   readonly mapHeight: number;
@@ -123,6 +156,10 @@ export interface BattleDerivedView {
   readonly activeFactionLabel: string;
   readonly activeFactionKey: 'crimson' | 'cobalt' | 'amber' | 'emerald' | 'neutral';
   readonly activeFunds: number;
+  readonly activeIncome: number;
+  readonly activeUnitCount: number;
+  readonly activeReadyUnitCount: number;
+  readonly activePropertyCount: number;
   readonly isActivePlayerAi: boolean;
   readonly activeControllerLabel: string;
   readonly aiSpeed: BattleAiSpeed;
@@ -189,6 +226,8 @@ export interface BattleDerivedView {
     readonly options: readonly ProductionOptionView[];
   } | null;
   readonly playerScores: readonly PlayerScoreView[];
+  readonly unitsList: readonly BattleUnitListItemView[];
+  readonly battleLogEntries: readonly BattleLogEntryView[];
   readonly winnerLabel: string | null;
   readonly eliminatedLabel: string | null;
   readonly extendDragPath: (
@@ -606,6 +645,224 @@ export function getAllTerrainHelpCards(themeId: BattleThemeId): readonly Terrain
     .filter((card): card is TerrainHelpCard => card !== null);
 }
 
+function computeActivePlayerStats(battle: BattleState, config: TacticalGameConfig) {
+  const tac = battle.tactical;
+  const activePlayerId = tac.activePlayerId;
+  let activeIncome = 0;
+  let activePropertyCount = 0;
+  for (const prop of Object.values(tac.properties)) {
+    if (prop?.owner !== activePlayerId) continue;
+    activePropertyCount += 1;
+    activeIncome += config.terrain[prop.type]?.income ?? 0;
+  }
+
+  let activeUnitCount = 0;
+  let activeReadyUnitCount = 0;
+  for (const unit of Object.values(tac.units)) {
+    if (unit?.owner !== activePlayerId) continue;
+    activeUnitCount += 1;
+    if (!unit.hasActed && !unit.isLoaded) {
+      activeReadyUnitCount += 1;
+    }
+  }
+
+  return { activeIncome, activePropertyCount, activeUnitCount, activeReadyUnitCount };
+}
+
+function buildUnitsList(
+  battle: BattleState,
+  activeUnitId: string | null,
+  config: TacticalGameConfig
+): readonly BattleUnitListItemView[] {
+  const tac = battle.tactical;
+  const activePlayerId = tac.activePlayerId;
+  const items: BattleUnitListItemView[] = [];
+
+  for (const unit of Object.values(tac.units)) {
+    if (!unit) continue;
+    const isOwn = unit.owner === activePlayerId;
+    if (!isOwn) {
+      if (unit.isLoaded) continue;
+      const visible = findVisibleUnitAtCoord(tac, unit.position, activePlayerId, config);
+      if (visible?.id !== unit.id) continue;
+    }
+    const spec = config.units[unit.type];
+    if (!spec) continue;
+    const chrome = getUnitChrome(battle.themeId, unit.type);
+    items.push({
+      id: unit.id,
+      type: unit.type,
+      name: chrome.name,
+      shortName: chrome.shortName,
+      owner: unit.owner,
+      ownerLabel: getPlayerShortLabel(unit.owner),
+      factionKey: getFactionAtlasKey(unit.owner),
+      position: unit.position,
+      visualHp: toVisualHp(unit.hp, config),
+      fuel: unit.fuel,
+      maxFuel: spec.maxFuel,
+      ammo: unit.ammo,
+      maxAmmo: spec.maxAmmo,
+      hasActed: unit.hasActed,
+      isLoaded: unit.isLoaded,
+      isSubmerged: unit.isSubmerged,
+      isStealthed: unit.isStealthed,
+      cargoCount: unit.loadedUnitIds.length,
+      isSelected: unit.id === activeUnitId,
+      isActivePlayerUnit: isOwn,
+    });
+  }
+
+  items.sort((a, b) => {
+    if (a.isActivePlayerUnit !== b.isActivePlayerUnit) return a.isActivePlayerUnit ? -1 : 1;
+    const aReady = !a.hasActed && !a.isLoaded;
+    const bReady = !b.hasActed && !b.isLoaded;
+    if (aReady !== bReady) return aReady ? -1 : 1;
+    if (a.owner !== b.owner) return a.owner.localeCompare(b.owner);
+    return a.name.localeCompare(b.name);
+  });
+
+  return items;
+}
+
+function buildUnitNameLookup(battle: BattleState): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  for (const unit of Object.values(battle.initialTactical.units)) {
+    if (unit) names.set(unit.id, getUnitChrome(battle.themeId, unit.type).shortName);
+  }
+  for (const unit of Object.values(battle.tactical.units)) {
+    if (unit) names.set(unit.id, getUnitChrome(battle.themeId, unit.type).shortName);
+  }
+  return names;
+}
+
+function describeUtilityBattleCommand(
+  cmd: BattleState['commandLog'][number],
+  nameOf: (unitId: string) => string,
+  config: TacticalGameConfig
+): { readonly category: BattleLogCategory; readonly text: string } | null {
+  switch (cmd.type) {
+    case 'WAIT_UNIT':
+      return { category: 'utility', text: `${nameOf(cmd.unitId)} waited` };
+    case 'SUPPLY_ADJACENT':
+      return { category: 'utility', text: `${nameOf(cmd.unitId)} resupplied adjacent units` };
+    case 'LOAD_UNIT':
+      return {
+        category: 'utility',
+        text: `${nameOf(cmd.cargoUnitId)} boarded ${nameOf(cmd.transportId)}`,
+      };
+    case 'UNLOAD_UNIT':
+      return {
+        category: 'utility',
+        text: `${nameOf(cmd.cargoUnitId)} unloaded at (${cmd.destination.x}, ${cmd.destination.y})`,
+      };
+    case 'JOIN_UNITS':
+      return {
+        category: 'utility',
+        text: `${nameOf(cmd.sourceUnitId)} joined ${nameOf(cmd.targetUnitId)}`,
+      };
+    case 'SUBMERGE_UNIT':
+      return { category: 'utility', text: `${nameOf(cmd.unitId)} submerged` };
+    case 'SURFACE_UNIT':
+      return { category: 'utility', text: `${nameOf(cmd.unitId)} surfaced` };
+    case 'ENABLE_STEALTH':
+      return { category: 'utility', text: `${nameOf(cmd.unitId)} engaged stealth` };
+    case 'DISABLE_STEALTH':
+      return { category: 'utility', text: `${nameOf(cmd.unitId)} disengaged stealth` };
+    case 'SET_WEATHER':
+      return {
+        category: 'utility',
+        text: `Weather set to ${config.weather[cmd.weather]?.label ?? cmd.weather}`,
+      };
+    default:
+      return null;
+  }
+}
+
+function describeBattleCommand(
+  cmd: BattleState['commandLog'][number],
+  battle: BattleState,
+  unitNames: ReadonlyMap<string, string>,
+  config: TacticalGameConfig
+): { readonly category: BattleLogCategory; readonly text: string } | null {
+  const nameOf = (unitId: string): string => unitNames.get(unitId) ?? unitId;
+  const propLabel = (propId: string): string => {
+    const prop = battle.tactical.properties[propId] ?? battle.initialTactical.properties[propId];
+    return prop ? getTerrainLabel(battle.themeId, prop.type) : propId;
+  };
+
+  switch (cmd.type) {
+    case 'BEGIN_TURN':
+      return null;
+    case 'END_TURN':
+      return { category: 'turn', text: 'Ended turn' };
+    case 'PRODUCE_UNIT':
+      return {
+        category: 'production',
+        text: `Deployed ${getUnitChrome(battle.themeId, cmd.unitType).shortName} at ${propLabel(cmd.factoryId)}`,
+      };
+    case 'MOVE_UNIT': {
+      const dest = cmd.path.at(-1);
+      const coordText = dest ? `(${dest.x}, ${dest.y})` : 'destination';
+      return { category: 'move', text: `${nameOf(cmd.unitId)} moved to ${coordText}` };
+    }
+    case 'UNDO_MOVE':
+      return { category: 'move', text: 'Undid last move' };
+    case 'ATTACK_UNIT':
+      return {
+        category: 'combat',
+        text: `${nameOf(cmd.attackerId)} attacked ${nameOf(cmd.defenderId)}`,
+      };
+    case 'CAPTURE_PROPERTY':
+      return {
+        category: 'capture',
+        text: `${nameOf(cmd.unitId)} advanced capture on ${propLabel(cmd.propertyId)}`,
+      };
+    case 'FIRE_SILO':
+      return {
+        category: 'combat',
+        text: `${nameOf(cmd.unitId)} launched silo at (${cmd.targetCoord.x}, ${cmd.targetCoord.y})`,
+      };
+    case 'SURRENDER':
+      return { category: 'turn', text: `${getPlayerShortLabel(cmd.playerId)} surrendered` };
+    default:
+      return describeUtilityBattleCommand(cmd, nameOf, config);
+  }
+}
+
+function buildBattleLogEntries(
+  battle: BattleState,
+  config: TacticalGameConfig
+): readonly BattleLogEntryView[] {
+  const unitNames = buildUnitNameLookup(battle);
+  const order = battle.initialTactical.playerOrder;
+  let turn = battle.initialTactical.turn;
+  let playerIdx = Math.max(0, order.indexOf(battle.initialTactical.activePlayerId));
+  const entries: BattleLogEntryView[] = [];
+
+  for (const [i, cmd] of battle.commandLog.entries()) {
+    const actorId = order[playerIdx] ?? battle.initialTactical.activePlayerId;
+    const described = describeBattleCommand(cmd, battle, unitNames, config);
+    if (described) {
+      entries.push({
+        id: i + 1,
+        turn,
+        actorLabel: getPlayerShortLabel(actorId),
+        category: described.category,
+        text: described.text,
+      });
+    }
+    if (cmd.type === 'END_TURN' && order.length > 0) {
+      playerIdx = (playerIdx + 1) % order.length;
+      if (playerIdx === 0) {
+        turn += 1;
+      }
+    }
+  }
+
+  return entries;
+}
+
 export function deriveBattleView(battle: BattleState): BattleDerivedView {
   const config = getTacticalConfig();
   const tac = battle.tactical;
@@ -622,6 +879,7 @@ export function deriveBattleView(battle: BattleState): BattleDerivedView {
   const lockedForecast = buildLockedForecast(battle, activeUnitId, config);
   const overlays = buildOverlayCoords(battle, activeUnitId, config);
   const flags = buildActionFlags(battle, activeUnitId, lockedForecast, config);
+  const stats = computeActivePlayerStats(battle, config);
 
   return {
     mapWidth: tac.map.width,
@@ -630,6 +888,7 @@ export function deriveBattleView(battle: BattleState): BattleDerivedView {
     activeFactionLabel: getPlayerShortLabel(activePlayerId),
     activeFactionKey: getFactionAtlasKey(activePlayerId),
     activeFunds: tac.funds[activePlayerId],
+    ...stats,
     isActivePlayerAi,
     activeControllerLabel: formatControllerLabel(activeCtrl),
     aiSpeed: battle.aiSpeed,
@@ -666,6 +925,8 @@ export function deriveBattleView(battle: BattleState): BattleDerivedView {
       score: computePlayerScore(asTacticalState(tac), playerId, config),
       eliminated: tac.eliminatedPlayers.includes(playerId),
     })),
+    unitsList: buildUnitsList(battle, activeUnitId, config),
+    battleLogEntries: buildBattleLogEntries(battle, config),
     winnerLabel: tac.winState.winner ? getPlayerShortLabel(tac.winState.winner) : null,
     eliminatedLabel: battle.lastEliminatedPlayer
       ? getPlayerShortLabel(battle.lastEliminatedPlayer)

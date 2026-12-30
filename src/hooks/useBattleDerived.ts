@@ -4,6 +4,9 @@ import { deriveBattleView, type BattleDerivedView } from '@/game/tacticsAdapter'
 
 export type {
   BattleDerivedView,
+  BattleLogCategory,
+  BattleLogEntryView,
+  BattleUnitListItemView,
   CargoPassengerView,
   PlayerScoreView,
   ProductionOptionView,
