@@ -590,6 +590,39 @@ function BattleDrawerContainer({
   );
 }
 
+function useBattleUnitFocus(
+  derived: BattleDerivedView,
+  onDispatch: (action: GameAction) => void,
+  onCloseDrawer: () => void
+) {
+  const [focusRequest, setFocusRequest] = useState<MapFocusRequest | null>(null);
+
+  const handleFocusUnit = useCallback(
+    (unit: BattleUnitListItemView): void => {
+      onDispatch({ type: 'BATTLE_SELECT_TILE', payload: unit.position });
+      setFocusRequest((prev) => ({ coord: unit.position, seq: (prev?.seq ?? 0) + 1 }));
+      onCloseDrawer();
+    },
+    [onCloseDrawer, onDispatch]
+  );
+
+  const handleFocusNextUnit = useCallback((): void => {
+    const target = derived.nextReadyUnit;
+    if (!target) return;
+    onDispatch({ type: 'BATTLE_FOCUS_NEXT_UNIT' });
+    setFocusRequest((prev) => ({ coord: target.position, seq: (prev?.seq ?? 0) + 1 }));
+  }, [derived.nextReadyUnit, onDispatch]);
+
+  const handleFocusPrevUnit = useCallback((): void => {
+    const target = derived.prevAssignedUnit;
+    if (!target) return;
+    onDispatch({ type: 'BATTLE_FOCUS_PREV_UNIT' });
+    setFocusRequest((prev) => ({ coord: target.position, seq: (prev?.seq ?? 0) + 1 }));
+  }, [derived.prevAssignedUnit, onDispatch]);
+
+  return { focusRequest, handleFocusUnit, handleFocusNextUnit, handleFocusPrevUnit };
+}
+
 export function BattleScreen({
   state,
   showWipFeatures,
@@ -598,7 +631,6 @@ export function BattleScreen({
 }: BattleScreenProps) {
   const [scale, setScale] = useState<ZoomScale>(STATE_VISUALS.defaultScale);
   const [drawerTab, setDrawerTab] = useState<BattleDrawerTabId | null>(null);
-  const [focusRequest, setFocusRequest] = useState<MapFocusRequest | null>(null);
   const [showRoster, setShowRoster] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
@@ -611,6 +643,9 @@ export function BattleScreen({
     ? getTutorialMission(tutorial.activeMissionId)
     : null;
   const tutorialEval = activeMission ? evaluateTutorialObjectives(activeMission, battle) : null;
+  const handleCloseDrawer = useCallback(() => setDrawerTab(null), []);
+  const { focusRequest, handleFocusUnit, handleFocusNextUnit, handleFocusPrevUnit } =
+    useBattleUnitFocus(derived, onDispatch, handleCloseDrawer);
 
   const handleExportReplay = useCallback((): void => {
     const json = getReplayExportText(battle);
@@ -619,15 +654,6 @@ export function BattleScreen({
     });
     shareOrDownload(file);
   }, [battle]);
-
-  const handleFocusUnit = useCallback(
-    (unit: BattleUnitListItemView): void => {
-      onDispatch({ type: 'BATTLE_SELECT_TILE', payload: unit.position });
-      setFocusRequest((prev) => ({ coord: unit.position, seq: (prev?.seq ?? 0) + 1 }));
-      setDrawerTab(null);
-    },
-    [onDispatch]
-  );
 
   if (showRoster) {
     return (
@@ -694,7 +720,13 @@ export function BattleScreen({
           />
         </main>
 
-        <BattleHudBar battle={battle} derived={derived} onDispatch={onDispatch} />
+        <BattleHudBar
+          battle={battle}
+          derived={derived}
+          onDispatch={onDispatch}
+          onFocusNextUnit={handleFocusNextUnit}
+          onFocusPrevUnit={handleFocusPrevUnit}
+        />
 
         <BattleDrawerContainer
           state={state}

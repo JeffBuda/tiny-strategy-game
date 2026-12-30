@@ -416,7 +416,7 @@ export function BattleCanvas({
 
       if (focusRequest && focusRequest.seq !== lastFocusSeqRef.current) {
         lastFocusSeqRef.current = focusRequest.seq;
-        centerTileInViewport(node, focusRequest.coord, tilePx);
+        centerTileInViewport(node, focusRequest.coord, cssTilePx);
       }
 
       const handleWheel = (event: WheelEvent): void => {
@@ -428,7 +428,7 @@ export function BattleCanvas({
       node.addEventListener('wheel', handleWheel, { passive: false });
       return () => node.removeEventListener('wheel', handleWheel);
     },
-    [atlas, battle, derived, focusRequest, onScaleChange, scale, tilePx]
+    [atlas, battle, cssTilePx, derived, focusRequest, onScaleChange, scale]
   );
 
   // React 19 ref callback drives the rAF loop with zero useEffect calls (20 FPS idle, 60 FPS active).

@@ -60,6 +60,8 @@ import {
   extendUnitDragPath,
   findAttackableEnemies,
   findLoadAndJoinCoords,
+  findNextReadyUnit,
+  findPrevAssignedUnit,
   findPropertyAtCoord,
   findUnitReachableTiles,
   findValidUnloadCoords,
@@ -149,6 +151,12 @@ export interface BattleLogEntryView {
   readonly text: string;
 }
 
+export interface UnitFocusTargetView {
+  readonly id: string;
+  readonly position: GridCoord;
+  readonly shortName: string;
+}
+
 export interface BattleDerivedView {
   readonly mapWidth: number;
   readonly mapHeight: number;
@@ -218,6 +226,8 @@ export interface BattleDerivedView {
   readonly canWait: boolean;
   readonly canUndo: boolean;
   readonly canCancel: boolean;
+  readonly nextReadyUnit: UnitFocusTargetView | null;
+  readonly prevAssignedUnit: UnitFocusTargetView | null;
   readonly cargoPassengers: readonly CargoPassengerView[];
   readonly productionSheet: {
     readonly propertyId: string;
@@ -880,6 +890,8 @@ export function deriveBattleView(battle: BattleState): BattleDerivedView {
   const overlays = buildOverlayCoords(battle, activeUnitId, config);
   const flags = buildActionFlags(battle, activeUnitId, lockedForecast, config);
   const stats = computeActivePlayerStats(battle, config);
+  const nextReadyRaw = findNextReadyUnit(battle);
+  const prevAssignedRaw = findPrevAssignedUnit(battle);
 
   return {
     mapWidth: tac.map.width,
@@ -917,6 +929,20 @@ export function deriveBattleView(battle: BattleState): BattleDerivedView {
     visibilityGrid: computeVisibilityGridForActivePlayer(tac, config),
     lockedForecast,
     ...flags,
+    nextReadyUnit: nextReadyRaw
+      ? {
+          id: nextReadyRaw.id,
+          position: nextReadyRaw.position,
+          shortName: getUnitChrome(battle.themeId, nextReadyRaw.type).shortName,
+        }
+      : null,
+    prevAssignedUnit: prevAssignedRaw
+      ? {
+          id: prevAssignedRaw.id,
+          position: prevAssignedRaw.position,
+          shortName: getUnitChrome(battle.themeId, prevAssignedRaw.type).shortName,
+        }
+      : null,
     cargoPassengers: buildCargoPassengers(battle, activeUnitId, config),
     productionSheet: buildProductionSheet(battle, config),
     playerScores: tac.playerOrder.map((playerId) => ({
