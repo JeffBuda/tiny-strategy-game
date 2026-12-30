@@ -1,3 +1,4 @@
+import { resolveCaptureProperty } from './capture';
 import { resolveAttackUnit, resolveFireSilo } from './combat';
 import { resolveProduceUnit, resolveTurnStartEconomy } from './economy';
 import {
@@ -9,13 +10,9 @@ import {
   resolveWaitUnit,
 } from './movement';
 import { buildTraceEntry, hashState, replayWithStepper } from './trace';
-import {
-  resolveJoinUnits,
-  resolveLoadUnit,
-  resolveUnloadUnit,
-  type ActionResolution,
-} from './transport';
+import { resolveJoinUnits, resolveLoadUnit, resolveUnloadUnit } from './transport';
 import type {
+  ActionResolution,
   DomainEvent,
   PlayerId,
   ReplayResult,
@@ -28,6 +25,11 @@ import type {
   TacticalUnit,
   WeatherId,
 } from './types';
+import {
+  applyPostActionEliminations,
+  evaluateTurnLimitVictory,
+  neutralizePlayerProperties,
+} from './victory';
 
 export interface CreateTacticalStateInput {
   readonly seed: number;
@@ -35,6 +37,8 @@ export interface CreateTacticalStateInput {
   readonly fogOfWar?: boolean;
   readonly luckEnabled?: boolean;
   readonly weather?: WeatherId;
+  readonly propertyWinTarget?: number | null;
+  readonly maxTurns?: number | null;
   readonly map: TacticalMap;
   readonly units?: Readonly<Record<string, TacticalUnit | undefined>>;
   readonly properties?: Readonly<Record<string, TacticalProperty | undefined>>;
@@ -63,6 +67,8 @@ export function createTacticalState(
     fogOfWar: Boolean(input.fogOfWar),
     luckEnabled: input.luckEnabled ?? true,
     weather,
+    propertyWinTarget: input.propertyWinTarget ?? null,
+    maxTurns: input.maxTurns ?? null,
     pendingAction: null,
     rngState: { seed: input.seed >>> 0, callCount: 0 },
     configHash: config.configHash,
@@ -145,20 +151,30 @@ function handleBeginTurn(
     type: 'TURN_BEGAN',
     payload: { turn: state.turn, playerId: state.activePlayerId },
   };
-  const nextState: TacticalGameState = {
+  const baseState: TacticalGameState = {
     ...state,
     phase: 'ORDERS',
     units: economy.units,
+    properties: economy.properties,
     funds: economy.funds,
     pendingAction: null,
     traceSequence: seq,
   };
-  return accept(state, nextState, command, [beganEvent, ...economy.events]);
+  const baseEvents: readonly DomainEvent[] = [beganEvent, ...economy.events];
+  const postElim = applyPostActionEliminations(
+    state,
+    baseState,
+    config,
+    seq,
+    baseEvents.length + 1
+  );
+  return accept(state, postElim.nextState, command, [...baseEvents, ...postElim.events]);
 }
 
 function handleEndTurn(
   state: TacticalGameState,
-  command: Extract<TacticalCommand, { readonly type: 'END_TURN' }>
+  command: Extract<TacticalCommand, { readonly type: 'END_TURN' }>,
+  config: TacticalGameConfig
 ): StepResult {
   if (state.phase !== 'ORDERS') {
     return reject(state, `END_TURN is only valid in ORDERS (current: ${state.phase})`);
@@ -170,7 +186,7 @@ function handleEndTurn(
     state.activePlayerId
   );
   const nextTurn = wrapped ? state.turn + 1 : state.turn;
-  const nextState: TacticalGameState = {
+  const baseState: TacticalGameState = {
     ...state,
     turn: nextTurn,
     activePlayerId: nextPlayer,
@@ -187,12 +203,17 @@ function handleEndTurn(
       nextTurn,
     },
   };
-  return accept(state, nextState, command, [event]);
+  if (wrapped && state.maxTurns !== null && nextTurn > state.maxTurns) {
+    const turnLimit = evaluateTurnLimitVictory(baseState, config, seq, 2);
+    return accept(state, turnLimit.nextState, command, [event, turnLimit.event]);
+  }
+  return accept(state, baseState, command, [event]);
 }
 
 function handleSurrender(
   state: TacticalGameState,
-  command: Extract<TacticalCommand, { readonly type: 'SURRENDER' }>
+  command: Extract<TacticalCommand, { readonly type: 'SURRENDER' }>,
+  config: TacticalGameConfig
 ): StepResult {
   if (state.phase !== 'ORDERS') {
     return reject(state, `SURRENDER is only valid in ORDERS (current: ${state.phase})`);
@@ -213,6 +234,7 @@ function handleSurrender(
     if (!unit || unit.owner === command.playerId) return acc;
     return { ...acc, [id]: unit };
   }, {});
+  const nextProperties = neutralizePlayerProperties(state.properties, command.playerId, config);
 
   const surrenderedEvent: DomainEvent = {
     eventId: `evt-${seq}-1`,
@@ -231,6 +253,7 @@ function handleSurrender(
       ...state,
       eliminatedPlayers: nextEliminated,
       units: remainingUnits,
+      properties: nextProperties,
       phase: 'GAME_OVER',
       pendingAction: null,
       winState: { isGameOver: true, winner },
@@ -250,6 +273,7 @@ function handleSurrender(
     activePlayerId: rotated.nextPlayer,
     eliminatedPlayers: nextEliminated,
     units: remainingUnits,
+    properties: nextProperties,
     phase: command.playerId === state.activePlayerId ? 'TURN_START' : 'ORDERS',
     pendingAction: command.playerId === state.activePlayerId ? null : state.pendingAction,
     traceSequence: seq,
@@ -265,6 +289,7 @@ function checkPendingActionLock(state: TacticalGameState, command: TacticalComma
   if (command.type === 'UNLOAD_UNIT' && command.transportId === pending.unitId) return null;
   if (
     (command.type === 'WAIT_UNIT' ||
+      command.type === 'CAPTURE_PROPERTY' ||
       command.type === 'FIRE_SILO' ||
       command.type === 'SUPPLY_ADJACENT' ||
       command.type === 'SUBMERGE_UNIT' ||
@@ -313,11 +338,29 @@ function dispatchOrdersCommand(
       return finalizeOrdersResolution(state, command, resolveUndoMove(state, seq));
     case 'WAIT_UNIT':
       return finalizeOrdersResolution(state, command, resolveWaitUnit(state, command.unitId, seq));
-    case 'ATTACK_UNIT':
+    case 'ATTACK_UNIT': {
+      const attacked = resolveAttackUnit(
+        state,
+        command.attackerId,
+        command.defenderId,
+        config,
+        seq
+      );
+      if (!attacked.ok) return reject(state, attacked.reason);
+      const postElim = applyPostActionEliminations(
+        state,
+        attacked.nextState,
+        config,
+        seq,
+        attacked.events.length + 1
+      );
+      return accept(state, postElim.nextState, command, [...attacked.events, ...postElim.events]);
+    }
+    case 'CAPTURE_PROPERTY':
       return finalizeOrdersResolution(
         state,
         command,
-        resolveAttackUnit(state, command.attackerId, command.defenderId, config, seq)
+        resolveCaptureProperty(state, command.unitId, command.propertyId, config, seq)
       );
     case 'FIRE_SILO':
       return finalizeOrdersResolution(
@@ -421,9 +464,9 @@ export function step(
     case 'BEGIN_TURN':
       return handleBeginTurn(state, command, config);
     case 'END_TURN':
-      return handleEndTurn(state, command);
+      return handleEndTurn(state, command, config);
     case 'SURRENDER':
-      return handleSurrender(state, command);
+      return handleSurrender(state, command, config);
     default:
       return dispatchOrdersCommand(state, command, config);
   }

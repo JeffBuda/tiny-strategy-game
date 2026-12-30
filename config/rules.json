@@ -11,6 +11,8 @@
   "unloadedUnitCanAct": false,
   "airPassesOverSurfaceEnemies": true,
   "minVision": 1,
+  "hqCapturePropertyTransfer": "capturer",
+  "eliminationRule": "zero_units",
   "outOfFuelDestroyDomains": ["air"],
   "outOfFuelDestroyWhenSubmerged": true,
   "outOfFuelDestroyWhenStealthed": true,

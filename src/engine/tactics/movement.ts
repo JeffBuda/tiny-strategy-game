@@ -1,7 +1,9 @@
+import { resetPropertyCaptureAtCoord } from './capture';
 import { resupplyAdjacentUnits } from './economy';
 import { validateMovePath } from './pathfinding';
-import { syncNestedCargoPositions, type ActionResolution } from './transport';
+import { syncNestedCargoPositions } from './transport';
 import type {
+  ActionResolution,
   Coordinates,
   DomainEvent,
   TacticalGameConfig,
@@ -55,6 +57,11 @@ export function resolveMoveUnit(
     validated.finalCoord
   );
 
+  const movedOffTile = validated.traversedPath.length > 1;
+  const captureReset = movedOffTile
+    ? resetPropertyCaptureAtCoord(state.properties, unit.position, config)
+    : { properties: state.properties, interrupted: null };
+
   const movedEvent = makeEvent(seq, 1, 'UNIT_MOVED', {
     unitId,
     from: unit.position,
@@ -78,7 +85,13 @@ export function resolveMoveUnit(
     });
     return {
       ok: true,
-      nextState: { ...state, units: syncedUnits, pendingAction: null, traceSequence: seq },
+      nextState: {
+        ...state,
+        units: syncedUnits,
+        properties: captureReset.properties,
+        pendingAction: null,
+        traceSequence: seq,
+      },
       events: [movedEvent, fuelEvent, ambushEvent],
     };
   }
@@ -88,13 +101,15 @@ export function resolveMoveUnit(
     nextState: {
       ...state,
       units: syncedUnits,
+      properties: captureReset.properties,
       pendingAction: {
         unitId,
         from: unit.position,
         path: validated.traversedPath,
         fuelSpent: validated.fuelSpent,
-        moved: validated.traversedPath.length > 1,
+        moved: movedOffTile,
         canUndo: true,
+        interruptedCapture: captureReset.interrupted,
       },
       traceSequence: seq,
     },
@@ -102,7 +117,7 @@ export function resolveMoveUnit(
   };
 }
 
-/** Revert an uncommitted `MOVE_UNIT` (restores exact position, nested cargo, and fuel). */
+/** Revert an uncommitted `MOVE_UNIT` (restores exact position, nested cargo, capture progress, and fuel). */
 export function resolveUndoMove(state: TacticalGameState, seq: number): ActionResolution {
   const pending = state.pendingAction;
   if (!pending) return { ok: false, reason: 'no pending move to undo' };
@@ -122,10 +137,25 @@ export function resolveUndoMove(state: TacticalGameState, seq: number): ActionRe
     pending.unitId,
     pending.from
   );
+  const ic = pending.interruptedCapture;
+  const restoredProp = ic ? state.properties[ic.propertyId] : undefined;
+  const restoredProperties =
+    ic && restoredProp
+      ? {
+          ...state.properties,
+          [ic.propertyId]: { ...restoredProp, capturePoints: ic.priorCapturePoints },
+        }
+      : state.properties;
 
   return {
     ok: true,
-    nextState: { ...state, units: syncedUnits, pendingAction: null, traceSequence: seq },
+    nextState: {
+      ...state,
+      units: syncedUnits,
+      properties: restoredProperties,
+      pendingAction: null,
+      traceSequence: seq,
+    },
     events: [
       makeEvent(seq, 1, 'MOVE_UNDONE', {
         unitId: pending.unitId,

@@ -7,9 +7,11 @@ import weatherData from '../../../config/weather.json';
 import { canonicalJson, sha256Hex } from './sha256';
 import type {
   DomainKind,
+  EliminationRule,
   FactionConfig,
   FuelCostMode,
   HpScalingMode,
+  HqCapturePropertyTransfer,
   PlayerId,
   TacticalGameConfig,
   TacticalRulesConfig,
@@ -141,6 +143,12 @@ function validateRules(raw: unknown): {
   if (errors.length > 0) return { value: null, errors };
 
   const fuelMode: FuelCostMode = raw.fuelCostMode === 'perTile' ? 'perTile' : 'terrainCost';
+  const hqTransfer: HqCapturePropertyTransfer =
+    raw.hqCapturePropertyTransfer === 'neutral' ? 'neutral' : 'capturer';
+  const elimRule: EliminationRule =
+    raw.eliminationRule === 'zero_units_and_production'
+      ? 'zero_units_and_production'
+      : 'zero_units';
   const rules: TacticalRulesConfig = {
     schemaVersion: isPosNum(raw.schemaVersion) ? raw.schemaVersion : 1,
     hpMax: Number(raw.hpMax),
@@ -156,6 +164,8 @@ function validateRules(raw: unknown): {
     airPassesOverSurfaceEnemies:
       typeof raw.airPassesOverSurfaceEnemies === 'boolean' ? raw.airPassesOverSurfaceEnemies : true,
     minVision: isPosNum(raw.minVision) ? Math.trunc(raw.minVision) : 1,
+    hqCapturePropertyTransfer: hqTransfer,
+    eliminationRule: elimRule,
     outOfFuelDestroyDomains: oDomains,
     outOfFuelDestroyWhenSubmerged: Boolean(raw.outOfFuelDestroyWhenSubmerged),
     outOfFuelDestroyWhenStealthed: Boolean(raw.outOfFuelDestroyWhenStealthed),
