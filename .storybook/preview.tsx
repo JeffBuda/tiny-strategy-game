@@ -52,11 +52,11 @@ const preview: Preview = {
       values: [{ name: 'dark', value: 'hsl(var(--background))' }],
     },
     layout: 'fullscreen',
-    a11y: { manual: true },
   },
   initialGlobals: {
     viewport: MOBILE_VIEWPORT,
     viewportRotated: false,
+    a11y: { manual: true },
   },
   decorators: [withPhoneFrame],
 };

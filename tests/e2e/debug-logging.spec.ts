@@ -20,6 +20,10 @@ test.describe('Debug logging & console buffer persistence', () => {
     await expect(page.getByTestId('log-tab')).toContainText('Demo warning from Hello World');
 
     await page.reload();
+    const welcomeContinue = page.getByRole('button', { name: 'Continue' });
+    if (await welcomeContinue.isVisible()) {
+      await welcomeContinue.click();
+    }
     if (await toggle.isVisible()) {
       await toggle.click();
     }

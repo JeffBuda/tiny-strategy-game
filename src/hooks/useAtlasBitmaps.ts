@@ -19,7 +19,68 @@ interface AtlasStoreState {
   readonly error: string | null;
 }
 
-const FACTION_RAMP_KEYS: readonly FactionRampKey[] = ['1', '2', '3', '4'];
+function packHex(hex: string): number {
+  const c = hexToRgb(hex);
+  return (c.r << 16) | (c.g << 8) | c.b;
+}
+
+function applySolidFlash(data: Uint8ClampedArray): void {
+  const flash = hexToRgb(PALETTE.baseColors.W);
+  for (let i = 0; i < data.length; i += 4) {
+    if ((data[i + 3] ?? 0) === 0) continue;
+    data[i] = flash.r;
+    data[i + 1] = flash.g;
+    data[i + 2] = flash.b;
+  }
+}
+
+/** Fast in-place palette swap, Wait desaturation, or hit-flash pass on RGBA atlas pixels. */
+export function transformAtlasPixels(
+  data: Uint8ClampedArray,
+  faction: FactionId,
+  exhausted: boolean,
+  solidFlash = false
+): void {
+  if (solidFlash) {
+    applySolidFlash(data);
+    return;
+  }
+
+  const rampKey = (k: FactionRampKey) => hexToRgb(PALETTE.factions[faction][k]);
+  const s0 = packHex(PALETTE.factions.crimson['1']);
+  const s1 = packHex(PALETTE.factions.crimson['2']);
+  const s2 = packHex(PALETTE.factions.crimson['3']);
+  const s3 = packHex(PALETTE.factions.crimson['4']);
+  const d0 = rampKey('1');
+  const d1 = rampKey('2');
+  const d2 = rampKey('3');
+  const d3 = rampKey('4');
+  const inkPack = packHex(PALETTE.baseColors.K);
+
+  for (let i = 0; i < data.length; i += 4) {
+    if ((data[i + 3] ?? 0) === 0) continue;
+    const r = data[i] ?? 0;
+    const g = data[i + 1] ?? 0;
+    const b = data[i + 2] ?? 0;
+    const packed = (r << 16) | (g << 8) | b;
+    const match =
+      packed === s0 ? d0 : packed === s1 ? d1 : packed === s2 ? d2 : packed === s3 ? d3 : null;
+    const nr = match ? match.r : r;
+    const ng = match ? match.g : g;
+    const nb = match ? match.b : b;
+
+    if (exhausted && packed !== inkPack) {
+      const dim = exhaustRgb({ r: nr, g: ng, b: nb });
+      data[i] = dim.r;
+      data[i + 1] = dim.g;
+      data[i + 2] = dim.b;
+    } else if (match) {
+      data[i] = nr;
+      data[i + 1] = ng;
+      data[i + 2] = nb;
+    }
+  }
+}
 
 function buildVariantCanvas(
   baseImage: CanvasImageSource,
@@ -41,49 +102,7 @@ function buildVariantCanvas(
 
   const scanHeight = Math.max(1, Math.min(size, usedHeight));
   const imgData = ctx.getImageData(0, 0, size, scanHeight);
-  const data = imgData.data;
-
-  // Map canonical crimson ramp RGB -> target faction RGB
-  const swapMap = new Map<number, readonly [number, number, number]>();
-  for (const key of FACTION_RAMP_KEYS) {
-    const src = hexToRgb(PALETTE.factions.crimson[key]);
-    const dst = hexToRgb(PALETTE.factions[faction][key]);
-    const pack = (src.r << 16) | (src.g << 8) | src.b;
-    swapMap.set(pack, [dst.r, dst.g, dst.b]);
-  }
-  const ink = hexToRgb(PALETTE.baseColors.K);
-  const inkPack = (ink.r << 16) | (ink.g << 8) | ink.b;
-  const flash = hexToRgb(PALETTE.baseColors.W);
-
-  for (let i = 0; i < data.length; i += 4) {
-    const a = data[i + 3] ?? 0;
-    if (a === 0) continue;
-    if (solidFlash) {
-      data[i] = flash.r;
-      data[i + 1] = flash.g;
-      data[i + 2] = flash.b;
-      continue;
-    }
-    const r = data[i] ?? 0;
-    const g = data[i + 1] ?? 0;
-    const b = data[i + 2] ?? 0;
-    const packed = (r << 16) | (g << 8) | b;
-    const swapped = swapMap.get(packed);
-    const nr = swapped ? swapped[0] : r;
-    const ng = swapped ? swapped[1] : g;
-    const nb = swapped ? swapped[2] : b;
-
-    if (exhausted && packed !== inkPack) {
-      const dim = exhaustRgb({ r: nr, g: ng, b: nb });
-      data[i] = dim.r;
-      data[i + 1] = dim.g;
-      data[i + 2] = dim.b;
-    } else if (swapped) {
-      data[i] = nr;
-      data[i + 1] = ng;
-      data[i + 2] = nb;
-    }
-  }
+  transformAtlasPixels(imgData.data, faction, exhausted, solidFlash);
   ctx.putImageData(imgData, 0, 0);
   return canvas;
 }
