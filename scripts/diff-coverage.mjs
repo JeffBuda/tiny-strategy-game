@@ -50,17 +50,19 @@ const toRepoPath = (file, root) =>
     .split(path.sep)
     .join('/');
 
-/** lcov text -> Map<repo-relative file, Map<line, hits>>. */
+/** lcov text -> Map<repo-relative file, Map<line, hits>> (merges concatenated lcov parts). */
 function parseLcov(text, root) {
   const files = new Map();
   let current = null;
   for (const raw of text.split(/\r?\n/)) {
     if (raw.startsWith('SF:')) {
-      current = new Map();
-      files.set(toRepoPath(raw.slice(3), root), current);
+      const key = toRepoPath(raw.slice(3), root);
+      current = files.get(key) ?? new Map();
+      files.set(key, current);
     } else if (raw.startsWith('DA:') && current) {
       const [line, hits] = raw.slice(3).split(',');
-      current.set(Number(line), Number(hits));
+      const lineNum = Number(line);
+      current.set(lineNum, (current.get(lineNum) ?? 0) + Number(hits));
     } else if (raw === 'end_of_record') {
       current = null;
     }

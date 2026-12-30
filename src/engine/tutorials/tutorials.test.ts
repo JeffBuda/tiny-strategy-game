@@ -14,6 +14,12 @@ import {
   TUTORIAL_MISSION_IDS,
   TUTORIAL_MISSIONS,
 } from '@/engine/tutorials/index';
+import {
+  getAllTerrainHelpCards,
+  getAllUnitHelpCards,
+  getTerrainHelpCard,
+  getUnitHelpCard,
+} from '@/game/tacticsAdapter';
 import { parseSaveJson, serializeSave } from '@/lib/persistence';
 import { deepFreeze } from '@/test/deepFreeze';
 
@@ -221,5 +227,15 @@ describe('7-Mission Graduated Tutorial Campaign & Field Manual', () => {
     const evalSyn = evaluateTutorialObjectives(syntheticMission, m1Battle);
     expect(evalSyn.completedCount).toBe(0);
     expect(TUTORIAL_MISSION_IDS).toHaveLength(7);
+
+    // Context-sensitive Field Manual adapter helpers cover all 24 units & 15 terrains
+    expect(getAllUnitHelpCards('us-forces')).toHaveLength(24);
+    expect(getAllTerrainHelpCards('us-forces')).toHaveLength(15);
+    expect(getUnitHelpCard('us-forces', 'unknown_unit')).toBeNull();
+    expect(getTerrainHelpCard('us-forces', 'unknown_terrain')).toBeNull();
+    expect(getUnitHelpCard('us-forces', 'stealth_multirole')?.abilities).toContain(
+      'Can Cloak (Stealth)'
+    );
+    expect(getTerrainHelpCard('us-forces', 'silo')?.traits.length).toBeGreaterThan(0);
   });
 });
