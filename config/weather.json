@@ -1,0 +1,44 @@
+{
+  "defaultWeather": "clear",
+  "weather": {
+    "clear": {
+      "label": "Clear",
+      "visionModifier": 0,
+      "fuelBurnMultiplier": 1,
+      "moveCostMultipliers": {},
+      "terrainMoveOverrides": {}
+    },
+    "rain": {
+      "label": "Rain",
+      "visionModifier": -1,
+      "fuelBurnMultiplier": 1,
+      "moveCostMultipliers": {},
+      "terrainMoveOverrides": {
+        "plain": { "tires": 3, "treads": 2 },
+        "forest": { "tires": 3, "treads": 3 }
+      }
+    },
+    "snow": {
+      "label": "Snow",
+      "visionModifier": -1,
+      "fuelBurnMultiplier": 2,
+      "moveCostMultipliers": {
+        "foot": 2,
+        "tires": 2,
+        "treads": 2,
+        "air": 2,
+        "sea": 2,
+        "lander": 2
+      },
+      "terrainMoveOverrides": {
+        "road": { "foot": 1, "mech": 1, "tires": 1, "treads": 1 },
+        "bridge": { "foot": 1, "mech": 1, "tires": 1, "treads": 1 },
+        "city": { "foot": 1, "mech": 1, "tires": 1, "treads": 1 },
+        "factory": { "foot": 1, "mech": 1, "tires": 1, "treads": 1 },
+        "airport": { "foot": 1, "mech": 1, "tires": 1, "treads": 1 },
+        "port": { "foot": 1, "mech": 1, "tires": 1, "treads": 1 },
+        "hq": { "foot": 1, "mech": 1, "tires": 1, "treads": 1 }
+      }
+    }
+  }
+}

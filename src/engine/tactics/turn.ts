@@ -1,5 +1,19 @@
 import { resolveProduceUnit, resolveTurnStartEconomy } from './economy';
+import {
+  resolveMoveUnit,
+  resolveSetWeather,
+  resolveSupplyAdjacent,
+  resolveToggleConcealment,
+  resolveUndoMove,
+  resolveWaitUnit,
+} from './movement';
 import { buildTraceEntry, hashState, replayWithStepper } from './trace';
+import {
+  resolveJoinUnits,
+  resolveLoadUnit,
+  resolveUnloadUnit,
+  type ActionResolution,
+} from './transport';
 import type {
   DomainEvent,
   PlayerId,
@@ -11,11 +25,14 @@ import type {
   TacticalMap,
   TacticalProperty,
   TacticalUnit,
+  WeatherId,
 } from './types';
 
 export interface CreateTacticalStateInput {
   readonly seed: number;
   readonly playerOrder?: readonly PlayerId[];
+  readonly fogOfWar?: boolean;
+  readonly weather?: WeatherId;
   readonly map: TacticalMap;
   readonly units?: Readonly<Record<string, TacticalUnit | undefined>>;
   readonly properties?: Readonly<Record<string, TacticalProperty | undefined>>;
@@ -30,6 +47,10 @@ export function createTacticalState(
     input.playerOrder && input.playerOrder.length >= 2 ? input.playerOrder : ['p1', 'p2'];
   const firstPlayer = players.at(0) ?? 'p1';
   const baseFunds = config.rules.startingFunds;
+  const weather =
+    input.weather && config.weather[input.weather] !== undefined
+      ? input.weather
+      : config.defaultWeather;
 
   return {
     turn: 1,
@@ -37,6 +58,9 @@ export function createTacticalState(
     eliminatedPlayers: [],
     activePlayerId: firstPlayer,
     phase: 'TURN_START',
+    fogOfWar: Boolean(input.fogOfWar),
+    weather,
+    pendingAction: null,
     rngState: { seed: input.seed >>> 0, callCount: 0 },
     configHash: config.configHash,
     map: input.map,
@@ -122,6 +146,7 @@ function handleBeginTurn(
     phase: 'ORDERS',
     units: economy.units,
     funds: economy.funds,
+    pendingAction: null,
     traceSequence: seq,
   };
   return accept(state, nextState, command, [beganEvent, ...economy.events]);
@@ -146,6 +171,7 @@ function handleEndTurn(
     turn: nextTurn,
     activePlayerId: nextPlayer,
     phase: 'TURN_START',
+    pendingAction: null,
     traceSequence: seq,
   };
   const event: DomainEvent = {
@@ -202,6 +228,7 @@ function handleSurrender(
       eliminatedPlayers: nextEliminated,
       units: remainingUnits,
       phase: 'GAME_OVER',
+      pendingAction: null,
       winState: { isGameOver: true, winner },
       traceSequence: seq,
     };
@@ -220,9 +247,137 @@ function handleSurrender(
     eliminatedPlayers: nextEliminated,
     units: remainingUnits,
     phase: command.playerId === state.activePlayerId ? 'TURN_START' : 'ORDERS',
+    pendingAction: command.playerId === state.activePlayerId ? null : state.pendingAction,
     traceSequence: seq,
   };
   return accept(state, nextState, command, [surrenderedEvent]);
+}
+
+function checkPendingActionLock(state: TacticalGameState, command: TacticalCommand): string | null {
+  const pending = state.pendingAction;
+  if (!pending) return null;
+  if (command.type === 'UNDO_MOVE' || command.type === 'SURRENDER') return null;
+  if (command.type === 'UNLOAD_UNIT' && command.transportId === pending.unitId) return null;
+  if (
+    (command.type === 'WAIT_UNIT' ||
+      command.type === 'SUPPLY_ADJACENT' ||
+      command.type === 'SUBMERGE_UNIT' ||
+      command.type === 'SURFACE_UNIT' ||
+      command.type === 'ENABLE_STEALTH' ||
+      command.type === 'DISABLE_STEALTH') &&
+    command.unitId === pending.unitId
+  ) {
+    return null;
+  }
+  return `resolve pending action for unit "${pending.unitId}" first`;
+}
+
+function finalizeOrdersResolution(
+  state: TacticalGameState,
+  command: TacticalCommand,
+  resolution: ActionResolution
+): StepResult {
+  if (!resolution.ok) return reject(state, resolution.reason);
+  return accept(state, resolution.nextState, command, resolution.events);
+}
+
+function dispatchOrdersCommand(
+  state: TacticalGameState,
+  command: TacticalCommand,
+  config: TacticalGameConfig
+): StepResult {
+  if (state.phase !== 'ORDERS') {
+    return reject(state, `${command.type} is only valid in ORDERS (current: ${state.phase})`);
+  }
+  const seq = state.traceSequence + 1;
+  switch (command.type) {
+    case 'PRODUCE_UNIT':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveProduceUnit(state, command.factoryId, command.unitType, config, seq)
+      );
+    case 'MOVE_UNIT':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveMoveUnit(state, command.unitId, command.path, config, seq)
+      );
+    case 'UNDO_MOVE':
+      return finalizeOrdersResolution(state, command, resolveUndoMove(state, seq));
+    case 'WAIT_UNIT':
+      return finalizeOrdersResolution(state, command, resolveWaitUnit(state, command.unitId, seq));
+    case 'LOAD_UNIT':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveLoadUnit(state, command.cargoUnitId, command.transportId, command.path, config, seq)
+      );
+    case 'UNLOAD_UNIT':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveUnloadUnit(
+          state,
+          command.transportId,
+          command.cargoUnitId,
+          command.destination,
+          config,
+          seq
+        )
+      );
+    case 'JOIN_UNITS':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveJoinUnits(
+          state,
+          command.sourceUnitId,
+          command.targetUnitId,
+          command.path,
+          config,
+          seq
+        )
+      );
+    case 'SUBMERGE_UNIT':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveToggleConcealment(state, command.unitId, 'submerge', config, seq)
+      );
+    case 'SURFACE_UNIT':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveToggleConcealment(state, command.unitId, 'surface', config, seq)
+      );
+    case 'ENABLE_STEALTH':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveToggleConcealment(state, command.unitId, 'stealth_on', config, seq)
+      );
+    case 'DISABLE_STEALTH':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveToggleConcealment(state, command.unitId, 'stealth_off', config, seq)
+      );
+    case 'SUPPLY_ADJACENT':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveSupplyAdjacent(state, command.unitId, config, seq)
+      );
+    case 'SET_WEATHER':
+      return finalizeOrdersResolution(
+        state,
+        command,
+        resolveSetWeather(state, command.weather, config, seq)
+      );
+    default:
+      return reject(state, `command "${command.type}" is not implemented yet`);
+  }
 }
 
 /**
@@ -241,25 +396,18 @@ export function step(
   if (state.configHash !== config.configHash) {
     return reject(state, 'configHash mismatch between state and active config');
   }
+  const lockError = checkPendingActionLock(state, command);
+  if (lockError !== null) return reject(state, lockError);
 
   switch (command.type) {
     case 'BEGIN_TURN':
       return handleBeginTurn(state, command, config);
     case 'END_TURN':
       return handleEndTurn(state, command);
-    case 'PRODUCE_UNIT': {
-      if (state.phase !== 'ORDERS') {
-        return reject(state, `PRODUCE_UNIT is only valid in ORDERS (current: ${state.phase})`);
-      }
-      const seq = state.traceSequence + 1;
-      const produced = resolveProduceUnit(state, command.factoryId, command.unitType, config, seq);
-      if (!produced.ok) return reject(state, produced.reason);
-      return accept(state, produced.nextState, command, produced.events);
-    }
     case 'SURRENDER':
       return handleSurrender(state, command);
     default:
-      return reject(state, `command "${command.type}" is not implemented in Slice 1`);
+      return dispatchOrdersCommand(state, command, config);
   }
 }
 

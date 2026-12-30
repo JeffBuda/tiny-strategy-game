@@ -14,7 +14,9 @@ export type {
   DomainKind,
   FactionConfig,
   FactionRampConfig,
+  FuelCostMode,
   MoveType,
+  PendingUnitAction,
   PlayerId,
   PRNGState,
   ReplayResult,
@@ -37,6 +39,8 @@ export type {
   UnitArchetypeConfig,
   UnitChromeEntry,
   UnitTypeId,
+  WeatherArchetypeConfig,
+  WeatherId,
   WinState,
 } from './types';
 
@@ -47,6 +51,24 @@ export {
   type RawGameConfigInput,
 } from './configLoader';
 export { canLoadCargo, computePropertyIncome } from './economy';
+export {
+  CARDINAL_DELTAS,
+  findShortestPath,
+  getEffectiveMoveCost,
+  getReachableTiles,
+  getStepFuelCost,
+  validateMovePath,
+  type MoveAmbushInfo,
+  type MovePathValidationOptions,
+  type MovePathValidationResult,
+  type ReachableTile,
+} from './pathfinding';
 export { canonicalJson, sha256Hex } from './sha256';
 export { hashState } from './trace';
 export { createTacticalState, replay, step, type CreateTacticalStateInput } from './turn';
+export {
+  computeVisibilityMap,
+  getEffectiveVision,
+  isUnitVisibleToPlayer,
+  manhattanDistance,
+} from './visibility';

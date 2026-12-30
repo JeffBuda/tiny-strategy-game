@@ -43,13 +43,18 @@ Lock all type contracts, state models, and function signatures in this section p
 - **Zero-DOM Standalone Compilation**: `tsconfig.engine.json` compiles `src/engine/tactics/**` with `"lib": ["ES2023"]` (no `"DOM"`), enforced by `npm run typecheck:engine` in CI.
 - **Never-Throw Command Contract**: `step(state, cmd)` never throws on invalid commands; rejections return `{ ok: false, reason, nextState: state, events: [], traceEntry: null }` with strict referential identity (`nextState === state`).
 
-### Architectural Decisions Locked (Pre-Slice 1)
+### Architectural Decisions Locked (Pre-Slice 1 & Slice 2)
 
 - **Players**: 2–4 players (`p1..p4`), configurable per match, automatically skipping eliminated/surrendered players in turn order.
-- **Economy & Upkeep**: Start-of-turn property repairs cost proportional funds (`Math.floor(unitCost * repairedVisualHp / 10)`), capped at available funds so funds never drop below 0. Air units and submerged naval units reaching 0 fuel during `TURN_START` upkeep are destroyed (`UNIT_DESTROYED`, `reason: 'out_of_fuel'`); ground/surface units at 0 fuel remain immobile.
+- **Economy & Upkeep**: Start-of-turn property repairs cost proportional funds (`Math.floor(unitCost * repairedVisualHp / 10)`), capped at available funds so funds never drop below 0. Air units and submerged/stealthed units reaching 0 fuel during `TURN_START` upkeep are destroyed (`UNIT_DESTROYED`, `reason: 'out_of_fuel'`); ground/surface units at 0 fuel remain immobile.
 - **Production**: `PRODUCE_UNIT` is included in Slice 1 (`factory -> ground`, `airport -> air`, `port -> sea`, spawning with `hasActed: true`).
 - **Hashing**: Pure-TS synchronous SHA-256 for `hashState()` and `configHash`.
 - **Art Pipeline**: `1024×1024` power-of-two extruded atlas covering all 24 chunky US-vehicle-inspired 32×32 units (including stealth state for `stealth_multirole` / F-35 and submerged state for `attack_submarine`) and all 15 terrains (including `silo` ready & spent states), 100% original IP, plus a live Sprite & Terrain Roster Gallery.
+- **Slice 2 Movement, Weather, FoW & Composable Transports**:
+  - **Move-then-Act Sub-State**: `MOVE_UNIT` enters `pendingAction` (allowing `UNDO_MOVE`, `WAIT_UNIT`, `UNLOAD_UNIT`, `SUPPLY_ADJACENT`, `SUBMERGE_UNIT`/`SURFACE_UNIT`, or `ENABLE_STEALTH`/`DISABLE_STEALTH` before committing). Hidden-unit ambushes immediately halt the unit before the occupied tile, emit `UNIT_AMBUSHED`, set `hasActed: true`, and lock out undo.
+  - **Multi-Domain Pass-Through**: Friendly units pass through friendly tiles without stacking; air units fly over enemy ground & sea units (`airPassesOverSurfaceEnemies: true` in `config/rules.json`) while enemy air blocks enemy air.
+  - **Composable Nested Transports**: Cargo-initiated `LOAD_UNIT` and multi-slot recursive `UNLOAD_UNIT` preserve nested cargo trees (`Ship → Tiltrotor → IFV → Squad`) with synchronized coordinates, data-driven `unloadTerrainAllowlist` in `config/units.json`, and `unloadedUnitCanAct: false` in `config/rules.json`.
+  - **Join, Supply, FoW & Weather**: `JOIN_UNITS` merges HP/fuel/ammo, refunds proportional excess funds, and merges cargo if combined count fits `carryCapacity`. `TURN_START` auto-supply + manual `SUPPLY_ADJACENT` obey per-unit `resupplyDomains`. Pure `computeVisibilityMap` & `isUnitVisibleToPlayer` enforce FoW, mountain vision bonuses, forest/reef concealment, and stealth/submerged adjacency detection. Weather (`config/weather.json`: `clear`, `rain`, `snow`) modulates movement costs, vision, and upkeep fuel burn deterministically.
 
 ### Core Data Schemas
 
