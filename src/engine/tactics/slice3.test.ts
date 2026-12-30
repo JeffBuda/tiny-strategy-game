@@ -367,6 +367,9 @@ describe('Slice 3: Counterattacks, indirect move-or-fire, stealth/sub targeting,
       CONFIG
     );
     expect(artMoved.ok).toBe(true);
+    const artMovedPreview = previewCombat(artMoved.nextState, CONFIG, 'art', 'e1');
+    expect(artMovedPreview.canAttack).toBe(false);
+    expect(artMovedPreview.reason).toBe('sp_artillery cannot fire after moving');
     const artBlocked = step(
       artMoved.nextState,
       { type: 'ATTACK_UNIT', attackerId: 'art', defenderId: 'e1' },
@@ -375,8 +378,9 @@ describe('Slice 3: Counterattacks, indirect move-or-fire, stealth/sub targeting,
     expect(artBlocked.ok).toBe(false);
     expect(artBlocked.nextState).toBe(artMoved.nextState);
 
-    // Undo artillery move -> fire stationary -> NO counterattack!
+    // Undo artillery move -> preview & fire stationary -> NO counterattack!
     const artUndo = step(artMoved.nextState, { type: 'UNDO_MOVE' }, CONFIG);
+    expect(previewCombat(artUndo.nextState, CONFIG, 'art', 'e1').canAttack).toBe(true);
     const artShot = step(
       artUndo.nextState,
       { type: 'ATTACK_UNIT', attackerId: 'art', defenderId: 'e1' },
@@ -399,6 +403,7 @@ describe('Slice 3: Counterattacks, indirect move-or-fire, stealth/sub targeting,
       },
       CONFIG
     );
+    expect(previewCombat(tankMoved.nextState, CONFIG, 'tank', 'e2').canAttack).toBe(true);
     const tankShot = step(
       tankMoved.nextState,
       { type: 'ATTACK_UNIT', attackerId: 'tank', defenderId: 'e2' },

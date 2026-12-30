@@ -321,6 +321,11 @@ function handleTapWhilePending(
     session.tactical.activePlayerId,
     config
   );
+  const pendingUnit = session.tactical.units[pending.unitId];
+  const pendingLabel = pendingUnit
+    ? getUnitChrome(session.themeId, pendingUnit.type).shortName
+    : 'Unit';
+
   if (unitAt && unitAt.owner !== session.tactical.activePlayerId) {
     const preview = previewCombat(
       asTacticalState(session.tactical),
@@ -340,6 +345,14 @@ function handleTapWhilePending(
         statusMessage: `Target locked: ${targetName}. Tap Fire or tap target again.`,
       };
     }
+    if (pendingUnit && pending.moved && !config.units[pendingUnit.type]?.canMoveAndFire) {
+      return {
+        ...session,
+        cursor: coord,
+        targetMode: null,
+        statusMessage: `${pendingLabel} cannot fire after moving — Wait or Undo.`,
+      };
+    }
   }
 
   if (shouldAutoWaitAndSwitchTarget(session, pending.unitId, unitAt, coord, config)) {
@@ -348,11 +361,6 @@ function handleTapWhilePending(
       return handleTapUnselectedTile(waited, coord, config);
     }
   }
-
-  const pendingUnit = session.tactical.units[pending.unitId];
-  const pendingLabel = pendingUnit
-    ? getUnitChrome(session.themeId, pendingUnit.type).shortName
-    : 'Unit';
 
   return {
     ...session,
@@ -535,6 +543,7 @@ function finalizeMovedUnitSession(
     ? null
     : (findAttackableEnemies(nextTac, unit.id, config).at(0)?.unit.id ?? null);
   const label = getUnitChrome(session.themeId, unit.type).shortName;
+  const canMoveAndFire = config.units[unit.type]?.canMoveAndFire ?? true;
 
   return {
     ...session,
@@ -548,7 +557,9 @@ function finalizeMovedUnitSession(
     unitFacing: { ...session.unitFacing, [unit.id]: nextFacing },
     statusMessage: ambushed
       ? `${label} was ambushed in Fog of War!`
-      : `${label} moved. Choose an action or Undo.`,
+      : canMoveAndFire
+        ? `${label} moved. Choose an action or Undo.`
+        : `${label} moved (cannot fire after moving). Wait or Undo.`,
   };
 }
 
