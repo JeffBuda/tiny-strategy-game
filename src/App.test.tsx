@@ -16,8 +16,8 @@ describe('App integration (Tiny Strategy Battle, Bottom Drawer, Diagnostics Hub,
     render(<App />);
 
     expect(screen.getByTestId('hud-title')).toHaveTextContent('Island Strait Skirmish');
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '768'); // 12 * 32 * 2x
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('height', '576'); // 9 * 32 * 2x
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '1536'); // 12 * 64 * 2x
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('height', '1152'); // 9 * 64 * 2x
     expect(screen.getByTestId('battle-faction-badge')).toHaveTextContent('Day 1 · Crimson');
     expect(screen.getByTestId('battle-funds-badge')).toHaveTextContent(/\d+G/);
     expect(screen.getByTestId('battle-income-badge')).toHaveTextContent(/\+\d+G/);
@@ -26,13 +26,13 @@ describe('App integration (Tiny Strategy Battle, Bottom Drawer, Diagnostics Hub,
 
     // Switch integer zoom via floating controls
     await user.click(screen.getByTestId('btn-zoom-1x'));
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '384');
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '768');
     await user.click(screen.getByTestId('btn-zoom-in'));
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '768');
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '1536');
     await user.click(screen.getByTestId('btn-zoom-3x'));
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '1152');
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '2304');
     await user.click(screen.getByTestId('btn-zoom-out'));
-    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '768');
+    expect(screen.getByTestId('battle-canvas')).toHaveAttribute('width', '1536');
 
     // Open Debug drawer tab to run console commands
     await user.click(screen.getByTestId('drawer-tab-debug'));

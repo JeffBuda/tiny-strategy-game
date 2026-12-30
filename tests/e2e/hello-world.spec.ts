@@ -14,11 +14,11 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
     await expect(page.getByTestId('battle-units-badge')).toBeVisible();
     await expect(page.getByTestId('battle-properties-badge')).toBeVisible();
 
-    // Toggle integer zoom scales via floating controls
+    // Toggle integer zoom scales via floating controls (64px native art backing width: 12 * 64 * scale)
     await page.getByTestId('btn-zoom-1x').click();
-    await expect(page.getByTestId('battle-canvas')).toHaveAttribute('width', '384');
-    await page.getByTestId('btn-zoom-2x').click();
     await expect(page.getByTestId('battle-canvas')).toHaveAttribute('width', '768');
+    await page.getByTestId('btn-zoom-2x').click();
+    await expect(page.getByTestId('battle-canvas')).toHaveAttribute('width', '1536');
 
     // End turn switches active faction and records Battle Log entry
     await page.getByTestId('btn-battle-end-turn').click();

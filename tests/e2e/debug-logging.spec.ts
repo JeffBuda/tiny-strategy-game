@@ -23,7 +23,10 @@ test.describe('Debug logging & console buffer persistence', () => {
 
     await page.reload();
     await expect(page.getByTestId('hello-greeting')).toBeVisible();
-
+    const welcomeContinue = page.getByRole('button', { name: 'Continue' });
+    if (await welcomeContinue.isVisible()) {
+      await welcomeContinue.click();
+    }
     if (await toggle.isVisible()) {
       await toggle.click();
     }

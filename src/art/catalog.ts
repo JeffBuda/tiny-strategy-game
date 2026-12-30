@@ -1,9 +1,12 @@
 import manifestData from '../../assets.manifest.json' with { type: 'json' };
 import { buildFxTile, FX_TILE_IDS, type FxTileId } from './fx.ts';
 import { buildTerrainFrame, type TerrainId } from './terrain.ts';
+import { buildTerrainAutotileRows, type TerrainSpriteRow } from './terrainAutotiles.ts';
+import { buildTerrainTransitionRows } from './terrainTransitions.ts';
 import { buildUnitFrame, type UnitAnimState, type UnitTypeId } from './units.ts';
 
 export const ASSETS_MANIFEST = manifestData;
+export type { TerrainSpriteRow };
 
 export interface ManifestRow {
   readonly key: string;
@@ -83,7 +86,7 @@ const DOMAIN_IDS: Readonly<Record<string, 'ground' | 'water' | 'air' | undefined
   air: 'air',
 };
 
-/** Build every manifest row (17 terrain tiles + 24 unit states) in deterministic order. */
+/** Build every manifest row (17 canonical terrain tiles + 24 unit states) at 64x64. */
 export function buildManifestRows(): readonly ManifestRow[] {
   const rows: ManifestRow[] = [];
 
@@ -129,6 +132,14 @@ export function buildManifestRows(): readonly ManifestRow[] {
   }
 
   return rows;
+}
+
+export function buildTerrainAutotiles(): readonly TerrainSpriteRow[] {
+  return buildTerrainAutotileRows();
+}
+
+export function buildTerrainTransitions(): readonly TerrainSpriteRow[] {
+  return buildTerrainTransitionRows();
 }
 
 export function buildFxCatalog(): readonly FxSpriteEntry[] {

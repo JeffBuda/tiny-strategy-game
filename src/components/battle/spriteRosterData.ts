@@ -178,7 +178,7 @@ export interface PixelPaintContext {
   fillRect(x: number, y: number, w: number, h: number): void;
 }
 
-/** Paint a 32x32 indexed PixelGrid frame at integer scale with crisp nearest-neighbor blocks. */
+/** Paint a 64x64 (or any square) indexed PixelGrid frame at integer scale with horizontal run coalescing. */
 export function paintPixelGrid(
   ctx: PixelPaintContext,
   grid: readonly string[],
@@ -186,18 +186,29 @@ export function paintPixelGrid(
   exhausted: boolean,
   scale: ZoomScale
 ): void {
-  const size = 32 * scale;
+  const gridDim = grid.length > 0 ? grid.length : 64;
+  const size = gridDim * scale;
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, size, size);
   for (let y = 0; y < grid.length; y += 1) {
     const line = grid[y] ?? '';
-    for (let x = 0; x < line.length; x += 1) {
+    let x = 0;
+    while (x < line.length) {
       const ch = VALID_KEYS[line.charAt(x)];
-      if (!ch || ch === '.') continue;
+      if (!ch || ch === '.') {
+        x += 1;
+        continue;
+      }
+      let runEnd = x + 1;
+      while (runEnd < line.length && line.charAt(runEnd) === ch) {
+        runEnd += 1;
+      }
       const rgb = resolvePaletteRgb(ch, faction, exhausted);
-      if (!rgb) continue;
-      ctx.fillStyle = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
-      ctx.fillRect(x * scale, y * scale, scale, scale);
+      if (rgb) {
+        ctx.fillStyle = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+        ctx.fillRect(x * scale, y * scale, (runEnd - x) * scale, scale);
+      }
+      x = runEnd;
     }
   }
 }

@@ -4,9 +4,12 @@
  */
 
 export const STATE_VISUALS = {
-  tileSize: 32,
+  /** Native pixel-art resolution per tile in the spritesheet & runtime atlas (64x64). */
+  tileSize: 64,
+  /** Logical CSS base tile size at 1x zoom (2x zoom = 64 CSS px native 1:1 display). */
+  displayTileSize: 32,
   extrudeBorderPx: 1,
-  extrudedCellSize: 34,
+  extrudedCellSize: 66,
   defaultScale: 2,
   allowedScales: [1, 2, 3] as const,
 

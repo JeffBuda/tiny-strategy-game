@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { FactionId } from '@/art/palette';
+import { STATE_VISUALS } from '@/art/state-visuals.config';
 import { ActionButton } from '@/components/elements/ActionButton';
 import { ModalSheet } from '@/components/elements/ModalSheet';
 import { StatusBadge } from '@/components/elements/StatusBadge';
@@ -41,8 +42,8 @@ function UnitSpriteThumb({
   return (
     <canvas
       ref={bindCanvas}
-      width={32}
-      height={32}
+      width={STATE_VISUALS.tileSize}
+      height={STATE_VISUALS.tileSize}
       aria-hidden="true"
       className="pixelated-canvas h-10 w-10 shrink-0 rounded-lg border border-border bg-[#1B1E2E]"
     />

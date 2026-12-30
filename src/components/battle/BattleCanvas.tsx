@@ -41,6 +41,8 @@ interface DragGesture {
   readonly path: readonly GridCoord[];
 }
 
+const IDLE_FRAME_INTERVAL_MS = 50;
+
 interface PointerPoint {
   readonly x: number;
   readonly y: number;
@@ -178,10 +180,10 @@ function renderSnapshotFrame(
   snap: RenderFrameSnapshot,
   nowMs: number,
   combatStartMs: number | null
-): void {
+): boolean {
   const ctx = snap.atlas ? canvas.getContext('2d') : null;
-  if (!ctx || !snap.atlas) return;
-  renderBattleCanvas(ctx, {
+  if (!ctx || !snap.atlas) return false;
+  return renderBattleCanvas(ctx, {
     battle: snap.battle,
     atlas: snap.atlas,
     scale: snap.scale,
@@ -389,8 +391,11 @@ export function BattleCanvas({
   onDispatch,
 }: BattleCanvasProps) {
   const tilePx = STATE_VISUALS.tileSize * scale;
+  const cssTilePx = STATE_VISUALS.displayTileSize * scale;
   const canvasW = derived.mapWidth * tilePx;
   const canvasH = derived.mapHeight * tilePx;
+  const cssW = derived.mapWidth * cssTilePx;
+  const cssH = derived.mapHeight * cssTilePx;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
@@ -426,11 +431,14 @@ export function BattleCanvas({
     [atlas, battle, derived, focusRequest, onScaleChange, scale, tilePx]
   );
 
-  // React 19 ref callback with cleanup drives the rAF loop with zero useEffect calls.
+  // React 19 ref callback drives the rAF loop with zero useEffect calls (20 FPS idle, 60 FPS active).
   const bindCanvasLoop = useCallback((canvas: HTMLCanvasElement | null) => {
     canvasElRef.current = canvas;
     if (!canvas) return;
     let rafId = 0;
+    let lastDrawMs = -Infinity;
+    let lastDrawnSnap: RenderFrameSnapshot | null = null;
+    let combatActive = false;
     const frame = (nowMs: number) => {
       const snap = snapshotRef.current;
       const curEventId = snap.battle.lastCombatEvent?.eventId ?? 0;
@@ -438,7 +446,11 @@ export function BattleCanvas({
         lastEventIdRef.current = curEventId;
         combatStartMsRef.current = nowMs;
       }
-      renderSnapshotFrame(canvas, snap, nowMs, combatStartMsRef.current);
+      if (combatActive || snap !== lastDrawnSnap || nowMs - lastDrawMs >= IDLE_FRAME_INTERVAL_MS) {
+        lastDrawMs = nowMs;
+        lastDrawnSnap = snap;
+        combatActive = renderSnapshotFrame(canvas, snap, nowMs, combatStartMsRef.current);
+      }
       rafId = window.requestAnimationFrame(frame);
     };
     rafId = window.requestAnimationFrame(frame);
@@ -489,7 +501,7 @@ export function BattleCanvas({
             width={canvasW}
             height={canvasH}
             data-testid="battle-canvas"
-            style={{ width: `${canvasW}px`, height: `${canvasH}px` }}
+            style={{ width: `${cssW}px`, height: `${cssH}px` }}
             className="pixelated-canvas block origin-center transition-transform duration-75 select-none"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}

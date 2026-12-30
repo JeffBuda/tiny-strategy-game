@@ -1,14 +1,14 @@
 /**
  * Pure 2D canvas renderer for the Terrain & Properties Map Editor.
- * Reuses the extruded 32x32 pixel-art atlas and draws symmetry guide lines & hover highlight.
+ * Reuses the extruded 64x64 pixel-art atlas, shared auto-tiling/smooth transition resolver,
+ * and draws symmetry guide lines & hover highlight.
  */
 import { STATE_VISUALS, type ZoomScale } from '@/art/state-visuals.config';
 import type { GridCoord } from '@/engine/battle.types';
 import type { CustomMapDocument, EditorSymmetry } from '@/engine/mapEditor/mapEditor.types';
 import { getFactionAtlasKey } from '@/engine/tacticsCatalog';
 import type { LoadedAtlasSet } from '@/lib/renderer/atlasTypes';
-
-const ROAD_CONNECTORS = new Set(['road', 'bridge', 'city', 'factory', 'airport', 'port', 'hq']);
+import { resolveTerrainRenderLayers } from '@/lib/renderer/terrainAutotile';
 
 const FALLBACK_TERRAIN_COLORS: Readonly<Record<string, string>> = {
   plain: '#8ec95e',
@@ -28,40 +28,18 @@ const FALLBACK_TERRAIN_COLORS: Readonly<Record<string, string>> = {
   silo: '#64748b',
 };
 
-function resolveRoadKey(tiles: readonly (readonly string[])[], x: number, y: number): string {
-  const n = ROAD_CONNECTORS.has(tiles[y - 1]?.[x] ?? '');
-  const s = ROAD_CONNECTORS.has(tiles[y + 1]?.[x] ?? '');
-  const e = ROAD_CONNECTORS.has(tiles[y]?.[x + 1] ?? '');
-  const w = ROAD_CONNECTORS.has(tiles[y]?.[x - 1] ?? '');
-  return (n ? 1 : 0) + (s ? 1 : 0) > (e ? 1 : 0) + (w ? 1 : 0)
-    ? 'terrain:road_v:0'
-    : 'terrain:road_h:0';
-}
-
-function resolveEditorFrameKey(
-  terrain: string,
-  tiles: readonly (readonly string[])[],
-  x: number,
-  y: number
-): string {
-  if (terrain === 'plain') return 'terrain:plains:0';
-  if (terrain === 'road') return resolveRoadKey(tiles, x, y);
-  if (terrain === 'bridge') return 'terrain:bridge_h:0';
-  return `terrain:${terrain}:0`;
-}
-
 function drawSymmetryGuides(
   ctx: CanvasRenderingContext2D,
   widthPx: number,
   heightPx: number,
   symmetry: EditorSymmetry,
-  scale: ZoomScale
+  uiScale: number
 ): void {
   if (symmetry === 'none') return;
   ctx.save();
   ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
-  ctx.lineWidth = Math.max(2, scale);
-  ctx.setLineDash([6 * scale, 4 * scale]);
+  ctx.lineWidth = Math.max(2, uiScale);
+  ctx.setLineDash([6 * uiScale, 4 * uiScale]);
   if (symmetry === 'horizontal' || symmetry === 'rotational') {
     ctx.beginPath();
     ctx.moveTo(widthPx / 2, 0);
@@ -86,6 +64,7 @@ export function renderEditorMapCanvas(
   hoverCoord: GridCoord | null
 ): void {
   const tilePx = STATE_VISUALS.tileSize * scale;
+  const uiScale = tilePx / STATE_VISUALS.displayTileSize;
   const widthPx = doc.width * tilePx;
   const heightPx = doc.height * tilePx;
   ctx.imageSmoothingEnabled = false;
@@ -103,21 +82,28 @@ export function renderEditorMapCanvas(
       const dy = y * tilePx;
 
       if (atlas) {
-        const frameKey = resolveEditorFrameKey(terrain, doc.tiles, x, y);
-        const rect = atlas.manifest.frames[frameKey];
-        const faction = getFactionAtlasKey(prop?.owner ?? null);
+        const layers = resolveTerrainRenderLayers(terrain, doc.tiles, x, y, false, 0);
+        const baseKey = atlas.manifest.frames[layers.baseKey] ? layers.baseKey : layers.fallbackKey;
+        const rect = atlas.manifest.frames[baseKey];
+        const source = prop ? atlas.ready[getFactionAtlasKey(prop.owner)] : atlas.ready.crimson;
         if (rect) {
-          ctx.drawImage(
-            atlas.ready[faction],
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            dx,
-            dy,
-            tilePx,
-            tilePx
-          );
+          ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h, dx, dy, tilePx, tilePx);
+        }
+        for (const overlayKey of layers.overlays) {
+          const oRect = atlas.manifest.frames[overlayKey];
+          if (oRect) {
+            ctx.drawImage(
+              atlas.ready.crimson,
+              oRect.x,
+              oRect.y,
+              oRect.w,
+              oRect.h,
+              dx,
+              dy,
+              tilePx,
+              tilePx
+            );
+          }
         }
       } else {
         ctx.fillStyle = FALLBACK_TERRAIN_COLORS[terrain] ?? '#64748b';
@@ -125,18 +111,23 @@ export function renderEditorMapCanvas(
       }
 
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = Math.max(1, uiScale / 2);
       ctx.strokeRect(dx + 0.5, dy + 0.5, tilePx - 1, tilePx - 1);
     }
   }
 
-  drawSymmetryGuides(ctx, widthPx, heightPx, symmetry, scale);
+  drawSymmetryGuides(ctx, widthPx, heightPx, symmetry, uiScale);
 
   if (hoverCoord) {
     ctx.save();
     ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = Math.max(2, scale);
-    ctx.strokeRect(hoverCoord.x * tilePx + 1, hoverCoord.y * tilePx + 1, tilePx - 2, tilePx - 2);
+    ctx.lineWidth = Math.max(2, uiScale);
+    ctx.strokeRect(
+      hoverCoord.x * tilePx + uiScale,
+      hoverCoord.y * tilePx + uiScale,
+      tilePx - 2 * uiScale,
+      tilePx - 2 * uiScale
+    );
     ctx.restore();
   }
 }

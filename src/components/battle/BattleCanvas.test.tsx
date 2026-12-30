@@ -76,10 +76,10 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
     fireEvent.pointerDown(canvas, { pointerId: 11, clientX: 200, clientY: 100 });
     // Spread fingers outward (100px -> 150px) -> zooms 2x -> 3x
     fireEvent.pointerMove(canvas, { pointerId: 11, clientX: 250, clientY: 100 });
-    expect(canvas).toHaveAttribute('width', '1152');
+    expect(canvas).toHaveAttribute('width', '2304');
     // Pinch fingers inward (150px -> 90px) -> zooms 3x -> 2x
     fireEvent.pointerMove(canvas, { pointerId: 11, clientX: 190, clientY: 100 });
-    expect(canvas).toHaveAttribute('width', '768');
+    expect(canvas).toHaveAttribute('width', '1536');
     // Minor pinch movement previews scale transform and clears on release
     fireEvent.pointerMove(canvas, { pointerId: 11, clientX: 200, clientY: 100 });
     fireEvent.pointerUp(canvas, { pointerId: 11, clientX: 200, clientY: 100 });
@@ -88,9 +88,9 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
 
     // Ctrl+wheel zoom out to 1x and back in to 2x
     fireEvent.wheel(viewport, { ctrlKey: true, deltaY: 120 });
-    expect(canvas).toHaveAttribute('width', '384');
-    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -120 });
     expect(canvas).toHaveAttribute('width', '768');
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -120 });
+    expect(canvas).toHaveAttribute('width', '1536');
 
     // Tap tile (3, 2) where Crimson M1A2 Abrams starts
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 3 * 64 + 16, clientY: 2 * 64 + 16 });

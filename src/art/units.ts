@@ -1,3 +1,4 @@
+import { upscalePixelArt2x } from './pixel-grid.ts';
 import { buildAirUnitFrame, type AirUnitId } from './unitsAir.ts';
 import { buildGroundUnitFrame, type GroundUnitId } from './unitsGround.ts';
 import { buildSeaUnitFrame, type SeaUnitId } from './unitsSea.ts';
@@ -34,15 +35,18 @@ function isSeaId(id: UnitTypeId): id is SeaUnitId {
   return SEA_SET.has(id);
 }
 
+/** Build a crisp 64x64 unit frame via palette-preserving Scale2x/EPX refinement. */
 export function buildUnitFrame(id: UnitTypeId, state: UnitAnimState, frame: number): string[] {
+  let raw32: string[];
   if (isGroundId(id)) {
     const gState = state === 'move' || state === 'attack' ? state : 'idle';
-    return buildGroundUnitFrame(id, gState, frame);
-  }
-  if (isSeaId(id)) {
+    raw32 = buildGroundUnitFrame(id, gState, frame);
+  } else if (isSeaId(id)) {
     const sState = state === 'stealth' ? 'idle' : state;
-    return buildSeaUnitFrame(id, sState, frame);
+    raw32 = buildSeaUnitFrame(id, sState, frame);
+  } else {
+    const aState = state === 'submerged' ? 'idle' : state;
+    raw32 = buildAirUnitFrame(id, aState, frame);
   }
-  const aState = state === 'submerged' ? 'idle' : state;
-  return buildAirUnitFrame(id, aState, frame);
+  return upscalePixelArt2x(raw32, true);
 }
