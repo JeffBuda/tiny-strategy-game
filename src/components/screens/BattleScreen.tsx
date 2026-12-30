@@ -1,16 +1,21 @@
-import { useState } from 'react';
-import { Flame, Grid2x2, RotateCcw, Wrench } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { CloudRain, Download, Grid2x2, RotateCcw, SlidersHorizontal, Wrench } from 'lucide-react';
 import { STATE_VISUALS, type ZoomScale } from '@/art/state-visuals.config';
 import { BattleCanvas } from '@/components/battle/BattleCanvas';
 import { BattleHudBar } from '@/components/battle/BattleHudBar';
+import { MatchSetupSheet } from '@/components/battle/MatchSetupSheet';
+import { ProductionSheet } from '@/components/battle/ProductionSheet';
 import { SpriteRosterGallery } from '@/components/battle/SpriteRosterGallery';
 import { ActionButton } from '@/components/elements/ActionButton';
 import { ProgressMeter } from '@/components/elements/ProgressMeter';
 import { StatusBadge } from '@/components/elements/StatusBadge';
 import type { GameAction, GameState } from '@/engine/gameStateMachine.types';
+import { getReplayExportText } from '@/game/tacticsAdapter';
 import { useAtlasBitmaps } from '@/hooks/useAtlasBitmaps';
-import { useBattleDerived } from '@/hooks/useBattleDerived';
+import { useBattleDerived, type BattleDerivedView } from '@/hooks/useBattleDerived';
+import { APP_CONFIG } from '@/lib/appConfig';
 import { isControlEnabled } from '@/lib/featureFlags';
+import { shareOrDownload } from '@/lib/shareOrDownload';
 
 export interface BattleScreenProps {
   readonly state: GameState;
@@ -18,21 +23,196 @@ export interface BattleScreenProps {
   readonly onDispatch: (action: GameAction) => void;
 }
 
-const FACTION_LABELS: Readonly<Record<string, string>> = {
-  crimson: 'Crimson',
-  cobalt: 'Cobalt',
-  amber: 'Amber',
-  emerald: 'Emerald',
-};
+function StatusBadgesStrip({
+  state,
+  derived,
+  showWipFeatures,
+}: {
+  readonly state: GameState;
+  readonly derived: BattleDerivedView;
+  readonly showWipFeatures: boolean;
+}) {
+  const { battle } = state;
+  const factionTone = derived.activePlayerId === 'p1' ? 'danger' : 'action';
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <StatusBadge tone={factionTone} compact testId="battle-faction-badge">
+        {`Day ${battle.tactical.turn} · ${derived.activeFactionLabel}`}
+      </StatusBadge>
+      <StatusBadge tone="neutral" compact testId="battle-funds-badge" className="font-mono">
+        {`${derived.activeFunds}G`}
+      </StatusBadge>
+      <StatusBadge tone="neutral" compact testId="battle-weather-badge">
+        <CloudRain className="mr-1 inline h-3 w-3" aria-hidden="true" />
+        {derived.weatherLabel}
+      </StatusBadge>
+      {battle.tactical.fogOfWar ? (
+        <StatusBadge tone="caution" compact testId="battle-fow-badge">
+          FoW
+        </StatusBadge>
+      ) : null}
+      {!battle.tactical.luckEnabled ? (
+        <StatusBadge tone="neutral" compact testId="battle-chess-badge">
+          Chess
+        </StatusBadge>
+      ) : null}
+      {derived.activeCoFiredUp ? (
+        <StatusBadge tone="caution" compact testId="battle-firedup-badge">
+          {'FIRED UP!'}
+        </StatusBadge>
+      ) : null}
+      {isControlEnabled('dev.experimental-banner', showWipFeatures) ? (
+        <StatusBadge tone="caution" compact testId="wip-feature-badge">
+          WIP Mode Active
+        </StatusBadge>
+      ) : null}
+    </div>
+  );
+}
+
+function VictorySummaryBanner({
+  derived,
+  reason,
+  onExportReplay,
+  onReset,
+}: {
+  readonly derived: BattleDerivedView;
+  readonly reason: string | null;
+  readonly onExportReplay: () => void;
+  readonly onReset: () => void;
+}) {
+  return (
+    <section
+      data-testid="battle-winner-banner"
+      className="flex flex-col gap-2 rounded-2xl border border-success-border bg-success-bg p-3 text-success sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div>
+        <p className="text-title font-bold">
+          {`${derived.winnerLabel ?? 'Match'} Victory${reason ? ` — ${reason}` : ''}`}
+        </p>
+        <p className="font-mono text-label">
+          {derived.playerScores
+            .map((p) => `${p.label}: ${p.score}${p.eliminated ? ' (Out)' : ''}`)
+            .join(' · ')}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <ActionButton
+          size="sm"
+          variant="outline"
+          data-testid="btn-export-replay"
+          onClick={onExportReplay}
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          <span>Export Replay</span>
+        </ActionButton>
+        <ActionButton size="sm" variant="default" onClick={onReset}>
+          Play Again
+        </ActionButton>
+      </div>
+    </section>
+  );
+}
+
+function TopControlBar({
+  scale,
+  coPercent,
+  onScale,
+  onOpenSetup,
+  onReset,
+  onOpenRoster,
+  onOpenDiagnostics,
+}: {
+  readonly scale: ZoomScale;
+  readonly coPercent: number;
+  readonly onScale: (next: ZoomScale) => void;
+  readonly onOpenSetup: () => void;
+  readonly onReset: () => void;
+  readonly onOpenRoster: () => void;
+  readonly onOpenDiagnostics: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="w-24">
+        <ProgressMeter label="CO" value={coPercent} max={100} />
+      </div>
+
+      <div className="flex items-center gap-1" role="group" aria-label="Integer zoom scale">
+        {STATE_VISUALS.allowedScales.map((z) => (
+          <ActionButton
+            key={z}
+            size="sm"
+            variant={scale === z ? 'default' : 'outline'}
+            data-testid={`btn-zoom-${z}x`}
+            aria-pressed={scale === z}
+            onClick={() => onScale(z)}
+          >
+            {`${z}×`}
+          </ActionButton>
+        ))}
+      </div>
+
+      <ActionButton
+        size="sm"
+        variant="outline"
+        data-testid="btn-match-setup"
+        aria-label="New Match Setup"
+        onClick={onOpenSetup}
+      >
+        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Match</span>
+      </ActionButton>
+
+      <ActionButton
+        size="sm"
+        variant="outline"
+        data-testid="btn-battle-reset"
+        aria-label="Reset skirmish"
+        onClick={onReset}
+      >
+        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+      </ActionButton>
+
+      <ActionButton
+        size="sm"
+        variant="outline"
+        data-testid="btn-open-roster"
+        aria-label="Open Sprite and Terrain Roster"
+        onClick={onOpenRoster}
+      >
+        <Grid2x2 className="h-4 w-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Roster</span>
+      </ActionButton>
+
+      <ActionButton
+        size="sm"
+        variant="outline"
+        data-testid="btn-open-diagnostics"
+        aria-label="Open Diagnostics Hub"
+        onClick={onOpenDiagnostics}
+      >
+        <Wrench className="h-4 w-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Diagnostics</span>
+      </ActionButton>
+    </div>
+  );
+}
 
 export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScreenProps) {
   const [scale, setScale] = useState<ZoomScale>(STATE_VISUALS.defaultScale);
   const [showRoster, setShowRoster] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
   const { battle } = state;
   const atlasState = useAtlasBitmaps();
   const derived = useBattleDerived(battle);
-  const activeEco = battle.economies[battle.activeFaction];
-  const factionLabel = FACTION_LABELS[battle.activeFaction] ?? battle.activeFaction;
+
+  const handleExportReplay = useCallback((): void => {
+    const json = getReplayExportText(battle);
+    const file = new File([json], `${APP_CONFIG.slug}-replay.json`, {
+      type: 'application/json',
+    });
+    shareOrDownload(file);
+  }, [battle]);
 
   if (showRoster) {
     return <SpriteRosterGallery onClose={() => setShowRoster(false)} />;
@@ -40,134 +220,93 @@ export function BattleScreen({ state, showWipFeatures, onDispatch }: BattleScree
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
-      {/* Top Tactical Command Strip */}
       <section
         aria-label="Turn status and integer zoom controls"
         className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge
-            tone={battle.activeFaction === 'crimson' ? 'danger' : 'action'}
-            compact
-            testId="battle-faction-badge"
-          >
-            {`Day ${battle.day} · ${factionLabel}`}
-          </StatusBadge>
-          <StatusBadge tone="neutral" compact testId="battle-funds-badge" className="font-mono">
-            {`${activeEco.funds}G`}
-          </StatusBadge>
-          {activeEco.coPowerActive ? (
-            <StatusBadge tone="caution" compact testId="battle-firedup-badge">
-              {'FIRED UP!'}
-            </StatusBadge>
-          ) : null}
-          {isControlEnabled('dev.experimental-banner', showWipFeatures) ? (
-            <StatusBadge tone="caution" compact testId="wip-feature-badge">
-              WIP Mode Active
-            </StatusBadge>
-          ) : null}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* CO Power meter or trigger */}
-          <div className="flex items-center gap-2">
-            {derived.canActivateCoPower ? (
-              <ActionButton
-                size="sm"
-                variant="default"
-                data-testid="btn-co-power"
-                onClick={() => onDispatch({ type: 'BATTLE_ACTIVATE_CO_POWER' })}
-              >
-                <Flame className="h-4 w-4" aria-hidden="true" />
-                <span>{'CO Power!'}</span>
-              </ActionButton>
-            ) : (
-              <div className="w-28">
-                <ProgressMeter label="CO" value={derived.coMeterPercent} max={100} />
-              </div>
-            )}
-          </div>
-
-          {/* 1x / 2x / 3x Integer Zoom Toggles */}
-          <div className="flex items-center gap-1" role="group" aria-label="Integer zoom scale">
-            {STATE_VISUALS.allowedScales.map((z) => (
-              <ActionButton
-                key={z}
-                size="sm"
-                variant={scale === z ? 'default' : 'outline'}
-                data-testid={`btn-zoom-${z}x`}
-                aria-pressed={scale === z}
-                onClick={() => setScale(z)}
-              >
-                {`${z}×`}
-              </ActionButton>
-            ))}
-          </div>
-
-          <ActionButton
-            size="sm"
-            variant="outline"
-            data-testid="btn-battle-reset"
-            aria-label="Reset skirmish"
-            onClick={() => onDispatch({ type: 'BATTLE_RESET' })}
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          </ActionButton>
-
-          <ActionButton
-            size="sm"
-            variant="outline"
-            data-testid="btn-open-roster"
-            aria-label="Open Sprite and Terrain Roster"
-            onClick={() => setShowRoster(true)}
-          >
-            <Grid2x2 className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Roster</span>
-          </ActionButton>
-
-          <ActionButton
-            size="sm"
-            variant="outline"
-            data-testid="btn-open-diagnostics"
-            aria-label="Open Diagnostics Hub"
-            onClick={() => onDispatch({ type: 'SET_PHASE', payload: { phase: 'HELLO' } })}
-          >
-            <Wrench className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Diagnostics</span>
-          </ActionButton>
-        </div>
+        <StatusBadgesStrip state={state} derived={derived} showWipFeatures={showWipFeatures} />
+        <TopControlBar
+          scale={scale}
+          coPercent={derived.activeCoPercent}
+          onScale={setScale}
+          onOpenSetup={() => setShowSetup(true)}
+          onReset={() => onDispatch({ type: 'BATTLE_RESET' })}
+          onOpenRoster={() => setShowRoster(true)}
+          onOpenDiagnostics={() => onDispatch({ type: 'SET_PHASE', payload: { phase: 'HELLO' } })}
+        />
       </section>
 
-      {/* Victory Banner */}
-      {battle.winner ? (
+      {derived.eliminatedLabel && !battle.tactical.winState.isGameOver ? (
         <section
-          data-testid="battle-winner-banner"
-          className="flex items-center justify-between gap-3 rounded-2xl border border-success-border bg-success-bg p-3 text-success"
+          data-testid="battle-eliminated-banner"
+          className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-label font-semibold text-warning"
         >
-          <p className="text-title font-bold">
-            {`${FACTION_LABELS[battle.winner] ?? battle.winner} Victory!`}
-          </p>
-          <ActionButton
-            size="sm"
-            variant="default"
-            onClick={() => onDispatch({ type: 'BATTLE_RESET' })}
-          >
-            Play Again
-          </ActionButton>
+          {`${derived.eliminatedLabel} Eliminated`}
         </section>
       ) : null}
 
-      {/* 6-Layer Animated Integer-Scaled Canvas */}
-      <BattleCanvas
+      {battle.tactical.winState.isGameOver ? (
+        <VictorySummaryBanner
+          derived={derived}
+          reason={battle.victoryReason}
+          onExportReplay={handleExportReplay}
+          onReset={() => onDispatch({ type: 'BATTLE_RESET' })}
+        />
+      ) : null}
+
+      {battle.privacyCurtainActive ? (
+        <section
+          data-testid="battle-privacy-curtain"
+          className="flex min-h-[280px] flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-card p-6 text-center"
+        >
+          <p className="text-title font-bold text-foreground">
+            {`Pass Device to ${derived.activeFactionLabel}`}
+          </p>
+          <p className="text-body text-muted-foreground">
+            Fog of War is active. Tap Ready once the previous commander has looked away.
+          </p>
+          <ActionButton
+            variant="default"
+            data-testid="btn-privacy-ready"
+            onClick={() => onDispatch({ type: 'BATTLE_DISMISS_PRIVACY' })}
+          >
+            {`Ready — Start ${derived.activeFactionLabel} Turn`}
+          </ActionButton>
+        </section>
+      ) : (
+        <BattleCanvas
+          battle={battle}
+          derived={derived}
+          atlas={atlasState.atlas}
+          scale={scale}
+          onDispatch={onDispatch}
+        />
+      )}
+
+      <BattleHudBar battle={battle} derived={derived} onDispatch={onDispatch} />
+
+      {derived.productionSheet ? (
+        <ProductionSheet
+          open
+          propertyId={derived.productionSheet.propertyId}
+          propertyLabel={derived.productionSheet.propertyLabel}
+          factionKey={derived.productionSheet.factionKey}
+          funds={derived.activeFunds}
+          options={derived.productionSheet.options}
+          onProduce={(factoryId, unitType) =>
+            onDispatch({ type: 'BATTLE_PRODUCE_UNIT', payload: { factoryId, unitType } })
+          }
+          onClose={() => onDispatch({ type: 'BATTLE_CLOSE_PRODUCTION' })}
+        />
+      ) : null}
+
+      <MatchSetupSheet
+        open={showSetup}
         battle={battle}
         derived={derived}
-        atlas={atlasState.atlas}
-        scale={scale}
-        onDispatch={onDispatch}
+        onStartMatch={(options) => onDispatch({ type: 'BATTLE_NEW_MATCH', payload: { options } })}
+        onClose={() => setShowSetup(false)}
       />
-
-      {/* Safe-Area Bottom Unit / Terrain / Action HUD */}
-      <BattleHudBar battle={battle} derived={derived} onDispatch={onDispatch} />
     </div>
   );
 }

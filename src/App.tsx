@@ -11,6 +11,7 @@ import { LogTab } from '@/components/layout/drawer/LogTab';
 import { BattleScreen } from '@/components/screens/BattleScreen';
 import { HelloWorldScreen } from '@/components/screens/HelloWorldScreen';
 import { PlaygroundScreen } from '@/components/screens/PlaygroundScreen';
+import { getReplayExportText } from '@/game/tacticsAdapter';
 import { useAppInstall } from '@/hooks/useAppInstall';
 import { useDebugConsole } from '@/hooks/useDebugConsole';
 import { useIosInstallPrompt } from '@/hooks/useIosInstallPrompt';
@@ -44,6 +45,15 @@ export function App() {
     shareOrDownload(file);
   }, [game]);
 
+  const handleExportReplay = useCallback((): void => {
+    const file = new File(
+      [getReplayExportText(game.state.battle)],
+      `${APP_CONFIG.slug}-replay.json`,
+      { type: 'application/json' }
+    );
+    shareOrDownload(file);
+  }, [game.state.battle]);
+
   const handleEmitDebugLog = useCallback((): void => {
     appendDebugLog(
       'ui',
@@ -63,6 +73,7 @@ export function App() {
 
   const hudTitle = resolveHudTitle({
     gamePhase: game.state.gamePhase,
+    battleMapName: game.state.battle.mapName,
     minigameTitle: game.state.minigames.active?.kind,
   });
 
@@ -137,6 +148,7 @@ export function App() {
               showWipFeatures={showWipFeatures}
               onToggleShowWipFeatures={() => setShowWipFeatures((prev) => !prev)}
               onExportSave={handleExportSave}
+              onExportReplay={handleExportReplay}
               onImportSave={game.importSave}
               onNewRun={() => game.startNewRun()}
               onOpenIosGuide={() => setIosGuideOpen(true)}

@@ -1,122 +1,190 @@
-/** Pure leaf types for the deterministic Tiny Strategy tactical battle engine. */
+/**
+ * Pure leaf types for the live tactical battle session integrated into GameState.
+ * Structural parity with `TacticalGameState` from `src/engine/tactics/index.ts` is
+ * verified at compile time inside `src/engine/tacticsSession.ts` with zero type casts.
+ */
 
-export type FactionKind = 'crimson' | 'cobalt' | 'amber' | 'emerald' | 'neutral';
-export type PlayableFactionKind = Exclude<FactionKind, 'neutral'>;
-
-export type TerrainKind =
-  | 'plains'
-  | 'forest'
-  | 'mountain'
-  | 'road_h'
-  | 'road_v'
-  | 'bridge_h'
-  | 'sea'
-  | 'shoal'
-  | 'city'
-  | 'hq';
-
-export type UnitKind =
-  | 'infantry'
-  | 'tank'
-  | 'artillery'
-  | 'battleship'
-  | 'submarine'
-  | 'lander'
-  | 'copter'
-  | 'fighter'
-  | 'bomber';
-
-export type UnitDomain = 'ground' | 'water' | 'air';
-export type MoveClass = 'foot' | 'tread' | 'ship' | 'air';
-export type FacingDir = 'east' | 'west';
+export type BattlePlayerId = 'p1' | 'p2' | 'p3' | 'p4';
+export type BattleMapId = 'island-strait' | 'crossroads' | 'four-way-basin';
+export type BattleThemeId = 'us-forces' | 'generic-functional';
+export type BattleFacing = 'east' | 'west';
+export type BattleCoPowerTier = 'none' | 'power' | 'super';
+export type BattleTurnPhase = 'TURN_START' | 'ORDERS' | 'RESOLVING' | 'GAME_OVER';
 
 export interface GridCoord {
   readonly x: number;
   readonly y: number;
 }
 
-export interface TileState {
-  readonly x: number;
-  readonly y: number;
-  readonly terrain: TerrainKind;
-  readonly owner: FactionKind | null;
-  readonly capturePoints: number;
+export interface BattlePrngState {
+  readonly seed: number;
+  readonly callCount: number;
 }
 
-export interface UnitState {
+export interface BattleUnit {
   readonly id: string;
-  readonly type: UnitKind;
-  readonly faction: PlayableFactionKind;
-  readonly x: number;
-  readonly y: number;
+  readonly owner: BattlePlayerId;
+  readonly type: string;
   readonly hp: number;
-  readonly fuel: number;
   readonly ammo: number;
-  readonly acted: boolean;
-  readonly facing: FacingDir;
-  readonly submerged: boolean;
-  readonly capturing: boolean;
-  readonly repairedThisTurn: boolean;
+  readonly fuel: number;
+  readonly position: GridCoord;
+  readonly hasActed: boolean;
+  readonly isLoaded: boolean;
+  readonly loadedUnitIds: readonly string[];
+  readonly isSubmerged: boolean;
+  readonly isStealthed: boolean;
 }
 
-export interface DamageForecast {
-  readonly attackerId: string;
-  readonly defenderId: string;
-  readonly damagePercent: number;
-  readonly damageHp: number;
-  readonly counterPercent: number;
-  readonly counterHp: number;
-  readonly isIndirect: boolean;
+export interface BattleProperty {
+  readonly id: string;
+  readonly owner: BattlePlayerId | null;
+  readonly type: string;
+  readonly position: GridCoord;
+  readonly capturePoints: number;
+  readonly siloSpent?: boolean;
 }
+
+export interface BattleMapGrid {
+  readonly width: number;
+  readonly height: number;
+  readonly tiles: readonly (readonly string[])[];
+}
+
+export interface BattleWinState {
+  readonly isGameOver: boolean;
+  readonly winner: BattlePlayerId | null;
+}
+
+export interface BattleInterruptedCapture {
+  readonly propertyId: string;
+  readonly priorCapturePoints: number;
+}
+
+export interface BattlePendingAction {
+  readonly unitId: string;
+  readonly from: GridCoord;
+  readonly path: readonly GridCoord[];
+  readonly fuelSpent: number;
+  readonly moved: boolean;
+  readonly canUndo: boolean;
+  readonly interruptedCapture?: BattleInterruptedCapture | null;
+}
+
+export interface BattleEngineState {
+  readonly turn: number;
+  readonly playerOrder: readonly BattlePlayerId[];
+  readonly eliminatedPlayers: readonly BattlePlayerId[];
+  readonly activePlayerId: BattlePlayerId;
+  readonly phase: BattleTurnPhase;
+  readonly fogOfWar: boolean;
+  readonly luckEnabled: boolean;
+  readonly weather: string;
+  readonly propertyWinTarget: number | null;
+  readonly maxTurns: number | null;
+  readonly pendingAction: BattlePendingAction | null;
+  readonly rngState: BattlePrngState;
+  readonly configHash: string;
+  readonly map: BattleMapGrid;
+  readonly units: Readonly<Record<string, BattleUnit | undefined>>;
+  readonly properties: Readonly<Record<string, BattleProperty | undefined>>;
+  readonly funds: Readonly<Record<BattlePlayerId, number>>;
+  readonly coEnergy: Readonly<Record<BattlePlayerId, number>>;
+  readonly activeCoTier: Readonly<Record<BattlePlayerId, BattleCoPowerTier>>;
+  readonly winState: BattleWinState;
+  readonly traceSequence: number;
+  readonly nextUnitSeq: number;
+}
+
+export type BattleCommandRecord =
+  | { readonly type: 'BEGIN_TURN' }
+  | { readonly type: 'END_TURN' }
+  | { readonly type: 'PRODUCE_UNIT'; readonly factoryId: string; readonly unitType: string }
+  | { readonly type: 'MOVE_UNIT'; readonly unitId: string; readonly path: readonly GridCoord[] }
+  | { readonly type: 'UNDO_MOVE' }
+  | { readonly type: 'WAIT_UNIT'; readonly unitId: string }
+  | { readonly type: 'ATTACK_UNIT'; readonly attackerId: string; readonly defenderId: string }
+  | { readonly type: 'CAPTURE_PROPERTY'; readonly unitId: string; readonly propertyId: string }
+  | { readonly type: 'SUPPLY_ADJACENT'; readonly unitId: string }
+  | {
+      readonly type: 'LOAD_UNIT';
+      readonly cargoUnitId: string;
+      readonly transportId: string;
+      readonly path?: readonly GridCoord[];
+    }
+  | {
+      readonly type: 'UNLOAD_UNIT';
+      readonly transportId: string;
+      readonly cargoUnitId: string;
+      readonly destination: GridCoord;
+    }
+  | {
+      readonly type: 'JOIN_UNITS';
+      readonly sourceUnitId: string;
+      readonly targetUnitId: string;
+      readonly path?: readonly GridCoord[];
+    }
+  | { readonly type: 'SUBMERGE_UNIT'; readonly unitId: string }
+  | { readonly type: 'SURFACE_UNIT'; readonly unitId: string }
+  | { readonly type: 'ENABLE_STEALTH'; readonly unitId: string }
+  | { readonly type: 'DISABLE_STEALTH'; readonly unitId: string }
+  | { readonly type: 'SET_WEATHER'; readonly weather: string }
+  | { readonly type: 'FIRE_SILO'; readonly unitId: string; readonly targetCoord: GridCoord }
+  | {
+      readonly type: 'ACTIVATE_CO_POWER';
+      readonly playerId: BattlePlayerId;
+      readonly tier: 'power' | 'super';
+    }
+  | { readonly type: 'SURRENDER'; readonly playerId: BattlePlayerId };
+
+export interface BattleMatchOptions {
+  readonly mapId: BattleMapId;
+  readonly themeId: BattleThemeId;
+  readonly fogOfWar: boolean;
+  readonly skipPrivacyCurtain: boolean;
+  readonly luckEnabled: boolean;
+  readonly weather: string;
+  readonly maxTurns: number | null;
+  readonly propertyWinTarget: number | null;
+}
+
+export type BattleTargetMode =
+  | null
+  | { readonly kind: 'attack'; readonly targetUnitId: string }
+  | { readonly kind: 'unload'; readonly cargoUnitId: string }
+  | { readonly kind: 'silo'; readonly targetCoord: GridCoord | null };
 
 export interface CombatEvent {
   readonly eventId: number;
   readonly attackerId: string;
   readonly defenderId: string;
-  readonly attackerType: UnitKind;
-  readonly defenderType: UnitKind;
-  readonly attackerFaction: PlayableFactionKind;
-  readonly defenderFaction: PlayableFactionKind;
+  readonly attackerType: string;
+  readonly defenderType: string;
   readonly attackerPos: GridCoord;
   readonly defenderPos: GridCoord;
-  readonly isIndirect: boolean;
   readonly damageHp: number;
-  readonly damagePercent: number;
-  readonly defenderSurvived: boolean;
   readonly counterDamageHp: number;
-  readonly counterDamagePercent: number;
-  readonly attackerSurvived: boolean;
-}
-
-export interface PendingMove {
-  readonly unitId: string;
-  readonly from: GridCoord;
-  readonly to: GridCoord;
-  readonly fuelCost: number;
-}
-
-export interface FactionEconomy {
-  readonly funds: number;
-  readonly coMeter: number;
-  readonly coPowerActive: boolean;
+  readonly defenderSurvived: boolean;
 }
 
 export interface BattleState {
-  readonly width: number;
-  readonly height: number;
-  readonly day: number;
-  readonly activeFaction: PlayableFactionKind;
-  readonly winner: PlayableFactionKind | null;
-  readonly tiles: readonly TileState[];
-  readonly units: readonly UnitState[];
+  readonly mapId: BattleMapId;
+  readonly mapName: string;
+  readonly themeId: BattleThemeId;
+  readonly skipPrivacyCurtain: boolean;
+  readonly privacyCurtainActive: boolean;
+  readonly tactical: BattleEngineState;
+  readonly initialTactical: BattleEngineState;
+  readonly commandLog: readonly BattleCommandRecord[];
   readonly cursor: GridCoord;
   readonly selectedUnitId: string | null;
   readonly plannedPath: readonly GridCoord[];
-  readonly pendingMove: PendingMove | null;
-  readonly lockedTargetId: string | null;
-  readonly economies: Readonly<Record<PlayableFactionKind, FactionEconomy>>;
-  readonly nextEventId: number;
-  readonly nextUnitSeq: number;
+  readonly targetMode: BattleTargetMode;
+  readonly productionPropertyId: string | null;
+  readonly unitFacing: Readonly<Record<string, BattleFacing | undefined>>;
   readonly lastCombatEvent: CombatEvent | null;
+  readonly lastEliminatedPlayer: BattlePlayerId | null;
+  readonly victoryReason: string | null;
   readonly statusMessage: string;
+  readonly nextAnimEventId: number;
 }

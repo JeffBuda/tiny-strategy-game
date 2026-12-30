@@ -1,0 +1,191 @@
+{
+  "themeId": "generic-functional",
+  "label": "Generic Functional Designation",
+  "units": {
+    "infantry_squad": {
+      "name": "Infantry Squad",
+      "shortName": "Infantry",
+      "primaryWeapon": "Service Rifles",
+      "secondaryWeapon": null,
+      "notes": "Standard foot infantry capable of capturing properties and launching silos."
+    },
+    "anti_armor_squad": {
+      "name": "Anti-Armor Squad",
+      "shortName": "Anti-Armor",
+      "primaryWeapon": "Guided AT Launcher",
+      "secondaryWeapon": "Service Rifles",
+      "notes": "Heavy foot squad with anti-armor launchers and high mountain mobility."
+    },
+    "scout_car": {
+      "name": "Scout Car",
+      "shortName": "Scout",
+      "primaryWeapon": "Heavy Machine Gun",
+      "secondaryWeapon": null,
+      "notes": "Fast wheeled reconnaissance vehicle with extended sight range."
+    },
+    "supply_truck": {
+      "name": "Supply Truck",
+      "shortName": "Supply",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Logistics carrier transporting 1 foot squad and resupplying adjacent allies."
+    },
+    "ifv": {
+      "name": "Infantry Fighting Vehicle",
+      "shortName": "IFV",
+      "primaryWeapon": "Anti-Tank Missile",
+      "secondaryWeapon": "Autocannon",
+      "notes": "Armored tracked carrier transporting 1 foot squad into combat."
+    },
+    "main_battle_tank": {
+      "name": "Main Battle Tank",
+      "shortName": "MBT",
+      "primaryWeapon": "Main Tank Cannon",
+      "secondaryWeapon": "Coaxial MG",
+      "notes": "Balanced frontline armored assault vehicle."
+    },
+    "heavy_tank": {
+      "name": "Heavy Tank",
+      "shortName": "Heavy Tank",
+      "primaryWeapon": "Heavy Tank Cannon",
+      "secondaryWeapon": "Remote HMG",
+      "notes": "Maximum-armor breakthrough tank."
+    },
+    "sp_artillery": {
+      "name": "Self-Propelled Artillery",
+      "shortName": "Artillery",
+      "primaryWeapon": "155mm Howitzer",
+      "secondaryWeapon": null,
+      "notes": "Medium-range indirect fire artillery (range 2–3)."
+    },
+    "rocket_artillery": {
+      "name": "Rocket Artillery",
+      "shortName": "Rockets",
+      "primaryWeapon": "Long-Range Rockets",
+      "secondaryWeapon": null,
+      "notes": "Long-range indirect rocket battery (range 3–5)."
+    },
+    "mobile_aa": {
+      "name": "Mobile Anti-Air",
+      "shortName": "Mobile AA",
+      "primaryWeapon": "Short-Range SAM / Gun",
+      "secondaryWeapon": null,
+      "notes": "Direct-fire air defense and anti-infantry escort."
+    },
+    "sam_battery": {
+      "name": "SAM Battery",
+      "shortName": "SAM",
+      "primaryWeapon": "Long-Range SAM",
+      "secondaryWeapon": null,
+      "notes": "Indirect air defense battery (range 3–5)."
+    },
+    "utility_copter": {
+      "name": "Utility Helicopter",
+      "shortName": "Util Copter",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Airborne squad transport flying over surface terrain."
+    },
+    "heavy_tiltrotor": {
+      "name": "Heavy Tiltrotor",
+      "shortName": "Tiltrotor",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Heavy air transport carrying foot squads or sling-loading light vehicles."
+    },
+    "attack_copter": {
+      "name": "Attack Helicopter",
+      "shortName": "Gunship",
+      "primaryWeapon": "Air-to-Ground Missiles",
+      "secondaryWeapon": "Chain Gun",
+      "notes": "Rotary anti-armor and anti-infantry gunship."
+    },
+    "strike_uav": {
+      "name": "Strike UAV",
+      "shortName": "UAV",
+      "primaryWeapon": "Precision Guided Munitions",
+      "secondaryWeapon": null,
+      "notes": "Long-sightline unmanned recon and precision strike drone."
+    },
+    "attack_jet": {
+      "name": "Ground-Attack Jet",
+      "shortName": "Attack Jet",
+      "primaryWeapon": "Rotary Cannon",
+      "secondaryWeapon": "Air-to-Surface Missiles",
+      "notes": "Close air support aircraft targeting armor and naval hulls."
+    },
+    "air_superiority_fighter": {
+      "name": "Air Superiority Fighter",
+      "shortName": "Fighter",
+      "primaryWeapon": "BVR Air-to-Air Missiles",
+      "secondaryWeapon": "IR Missiles",
+      "notes": "Fast interceptor controlling airspace."
+    },
+    "stealth_multirole": {
+      "name": "Stealth Multirole Jet",
+      "shortName": "Stealth Jet",
+      "primaryWeapon": "Internal Missiles / Bombs",
+      "secondaryWeapon": "Internal Cannon",
+      "notes": "Cloak-capable multirole aircraft with stealth mode."
+    },
+    "tactical_airlifter": {
+      "name": "Tactical Airlifter",
+      "shortName": "Airlifter",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Medium airlift transport capable of carrying light vehicles and resupplying allies."
+    },
+    "strategic_airlifter": {
+      "name": "Strategic Airlifter",
+      "shortName": "Heavy Lift",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Heavy strategic airlifter transporting main battle tanks."
+    },
+    "guided_destroyer": {
+      "name": "Guided Destroyer",
+      "shortName": "Destroyer",
+      "primaryWeapon": "Anti-Air / Anti-Sub VLS",
+      "secondaryWeapon": "Deck Gun",
+      "notes": "Escort warship carrying up to 2 rotorcraft."
+    },
+    "missile_cruiser": {
+      "name": "Missile Cruiser",
+      "shortName": "Cruiser",
+      "primaryWeapon": "Long-Range Cruise Missiles",
+      "secondaryWeapon": "Naval Guns",
+      "notes": "Heavy naval bombardment warship (range 2–6)."
+    },
+    "attack_submarine": {
+      "name": "Attack Submarine",
+      "shortName": "Submarine",
+      "primaryWeapon": "Heavy Torpedoes",
+      "secondaryWeapon": "Cruise Missiles",
+      "notes": "Dive-capable submarine invisible unless adjacent or targeted by ASW."
+    },
+    "amphibious_lander": {
+      "name": "Amphibious Lander",
+      "shortName": "Lander",
+      "primaryWeapon": null,
+      "secondaryWeapon": null,
+      "notes": "Coastal amphibious transport carrying 2 ground units onto shoals."
+    }
+  },
+  "terrain": {
+    "plain": { "label": "Plains" },
+    "forest": { "label": "Forest" },
+    "mountain": { "label": "Mountain" },
+    "road": { "label": "Road" },
+    "river": { "label": "River" },
+    "bridge": { "label": "Bridge" },
+    "shoal": { "label": "Shoal" },
+    "sea": { "label": "Ocean" },
+    "reef": { "label": "Reef" },
+    "city": { "label": "City" },
+    "factory": { "label": "Factory" },
+    "airport": { "label": "Airport" },
+    "port": { "label": "Port" },
+    "hq": { "label": "HQ" },
+    "silo": { "label": "Missile Silo" }
+  }
+}

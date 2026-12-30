@@ -1,4 +1,10 @@
-import type { BattleState, GridCoord, PlayableFactionKind, UnitKind } from './battle.types';
+import type {
+  BattleMatchOptions,
+  BattlePlayerId,
+  BattleState,
+  BattleThemeId,
+  GridCoord,
+} from './battle.types';
 import type {
   MinigameInputLog,
   MinigameKind,
@@ -44,14 +50,38 @@ export type GameAction =
   | { readonly type: 'BATTLE_ATTACK'; readonly payload?: { readonly targetId?: string } }
   | { readonly type: 'BATTLE_WAIT' }
   | { readonly type: 'BATTLE_CAPTURE' }
-  | { readonly type: 'BATTLE_TOGGLE_DIVE' }
+  | { readonly type: 'BATTLE_TOGGLE_SUBMERGE' }
+  | { readonly type: 'BATTLE_TOGGLE_STEALTH' }
+  | { readonly type: 'BATTLE_SUPPLY' }
+  | { readonly type: 'BATTLE_START_UNLOAD'; readonly payload: { readonly cargoUnitId: string } }
+  | {
+      readonly type: 'BATTLE_UNLOAD_UNIT';
+      readonly payload: { readonly cargoUnitId: string; readonly destination: GridCoord };
+    }
+  | { readonly type: 'BATTLE_START_SILO' }
+  | {
+      readonly type: 'BATTLE_CONFIRM_SILO';
+      readonly payload?: { readonly targetCoord?: GridCoord };
+    }
+  | {
+      readonly type: 'BATTLE_PRODUCE_UNIT';
+      readonly payload: { readonly factoryId: string; readonly unitType: string };
+    }
+  | { readonly type: 'BATTLE_CLOSE_PRODUCTION' }
   | { readonly type: 'BATTLE_CANCEL' }
-  | { readonly type: 'BATTLE_ACTIVATE_CO_POWER' }
   | { readonly type: 'BATTLE_END_TURN' }
+  | { readonly type: 'BATTLE_DISMISS_PRIVACY' }
+  | { readonly type: 'BATTLE_SET_WEATHER'; readonly payload: { readonly weather: string } }
+  | { readonly type: 'BATTLE_SURRENDER' }
+  | { readonly type: 'BATTLE_SET_THEME'; readonly payload: { readonly themeId: BattleThemeId } }
+  | {
+      readonly type: 'BATTLE_NEW_MATCH';
+      readonly payload: { readonly options: Partial<BattleMatchOptions> };
+    }
   | { readonly type: 'BATTLE_RESET' }
   | {
       readonly type: 'BATTLE_DEBUG_FIRED_UP';
-      readonly payload: { readonly faction: PlayableFactionKind; readonly active: boolean };
+      readonly payload: { readonly playerId: BattlePlayerId; readonly active: boolean };
     }
   | {
       readonly type: 'BATTLE_DEBUG_SET_HP';
@@ -60,11 +90,19 @@ export type GameAction =
   | {
       readonly type: 'BATTLE_DEBUG_SPAWN';
       readonly payload: {
-        readonly unitType: UnitKind;
-        readonly faction: PlayableFactionKind;
+        readonly unitType: string;
+        readonly playerId: BattlePlayerId;
         readonly x: number;
         readonly y: number;
       };
+    }
+  | {
+      readonly type: 'BATTLE_DEBUG_SET_FUNDS';
+      readonly payload: { readonly playerId: BattlePlayerId; readonly amount: number };
+    }
+  | {
+      readonly type: 'BATTLE_DEBUG_SET_FOW';
+      readonly payload: { readonly enabled: boolean };
     };
 
 export interface WelcomeBackSummary {

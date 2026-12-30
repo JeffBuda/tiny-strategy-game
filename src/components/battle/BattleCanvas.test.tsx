@@ -22,6 +22,12 @@ beforeAll(() => {
       configurable: true,
     });
   }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    imageSmoothingEnabled: true,
+    fillStyle: '',
+    clearRect: vi.fn(),
+    fillRect: vi.fn(),
+  } as unknown as CanvasRenderingContext2D);
 });
 
 function renderStatefulBattle(initial: GameState) {
@@ -41,8 +47,8 @@ function renderStatefulBattle(initial: GameState) {
   return { ...utils, actions, onDispatch, getState: () => current, rerenderCurrent };
 }
 
-describe('BattleCanvas & BattleHudBar pointer/keyboard interactions', () => {
-  it('handles pointer tap, drag path tracing, pan, keyboard nav, and contextual HUD actions', async () => {
+describe('BattleCanvas, BattleHudBar, ProductionSheet & MatchSetupSheet interactions', () => {
+  it('handles pointer tap, drag path tracing, undo, stealth, dive, production, and match setup', async () => {
     const user = userEvent.setup();
     const initial = createInitialGameState('canvas-ui-test');
     const view = renderStatefulBattle(initial);
@@ -50,7 +56,6 @@ describe('BattleCanvas & BattleHudBar pointer/keyboard interactions', () => {
     const canvas = screen.getByTestId('battle-canvas');
     const viewport = screen.getByTestId('battle-viewport');
 
-    // Mock bounding rect (12x9 at 64px/tile = 768x576) and pointer capture APIs in jsdom
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
       x: 0,
       y: 0,
@@ -66,13 +71,13 @@ describe('BattleCanvas & BattleHudBar pointer/keyboard interactions', () => {
     canvas.hasPointerCapture = vi.fn(() => true);
     canvas.releasePointerCapture = vi.fn();
 
-    // Tap tile (3, 2) where Crimson Med Tank starts -> selects tank
+    // Tap tile (3, 2) where Crimson M1A2 Abrams starts
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 3 * 64 + 16, clientY: 2 * 64 + 16 });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 3 * 64 + 16, clientY: 2 * 64 + 16 });
     view.rerenderCurrent();
-    expect(view.getState().battle.selectedUnitId).toBe('os-tank-1');
+    expect(view.getState().battle.selectedUnitId).toBe('p1-tank-1');
+    expect(screen.getByTestId('hud-unit-card')).toHaveTextContent('M1A2 Abrams');
     expect(screen.getByTestId('btn-battle-wait')).toBeInTheDocument();
-    expect(screen.getByTestId('btn-battle-cancel')).toBeInTheDocument();
 
     // Drag path from (3,2) -> (4,2) -> (5,2) -> backtrack (4,2) and release
     fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 3 * 64 + 16, clientY: 2 * 64 + 16 });
@@ -81,12 +86,12 @@ describe('BattleCanvas & BattleHudBar pointer/keyboard interactions', () => {
     fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 4 * 64 + 16, clientY: 2 * 64 + 16 });
     fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 4 * 64 + 16, clientY: 2 * 64 + 16 });
     view.rerenderCurrent();
-    expect(view.getState().battle.pendingMove?.to).toEqual({ x: 4, y: 2 });
+    expect(view.getState().battle.tactical.pendingAction?.unitId).toBe('p1-tank-1');
 
     // Undo move via HUD button
     await user.click(screen.getByTestId('btn-battle-cancel'));
     view.rerenderCurrent();
-    expect(view.getState().battle.pendingMove).toBeNull();
+    expect(view.getState().battle.tactical.pendingAction).toBeNull();
 
     // Wait via HUD button
     await user.click(screen.getByTestId('btn-battle-wait'));
@@ -107,43 +112,104 @@ describe('BattleCanvas & BattleHudBar pointer/keyboard interactions', () => {
     fireEvent.pointerDown(canvas, { pointerId: 4, clientX: 5 * 64 + 10, clientY: 4 * 64 + 10 });
     fireEvent.pointerUp(canvas, { pointerId: 4, clientX: 5 * 64 + 10, clientY: 4 * 64 + 10 });
     view.rerenderCurrent();
+    expect(screen.getByTestId('btn-battle-fire')).toBeInTheDocument();
     await user.click(screen.getByTestId('btn-battle-dive'));
     view.rerenderCurrent();
+    expect(view.getState().battle.tactical.units['p1-sub-1']?.isSubmerged).toBe(true);
 
-    // Move infantry (1,2) onto neutral city (0,2) and click Capture
-    fireEvent.pointerDown(canvas, { pointerId: 5, clientX: 1 * 64 + 10, clientY: 2 * 64 + 10 });
-    fireEvent.pointerUp(canvas, { pointerId: 5, clientX: 1 * 64 + 10, clientY: 2 * 64 + 10 });
+    // Select F-35 (3,1) and click Stealth
+    fireEvent.pointerDown(canvas, { pointerId: 5, clientX: 3 * 64 + 10, clientY: 1 * 64 + 10 });
+    fireEvent.pointerUp(canvas, { pointerId: 5, clientX: 3 * 64 + 10, clientY: 1 * 64 + 10 });
     view.rerenderCurrent();
-    fireEvent.pointerDown(canvas, { pointerId: 6, clientX: 10, clientY: 2 * 64 + 10 });
-    fireEvent.pointerUp(canvas, { pointerId: 6, clientX: 10, clientY: 2 * 64 + 10 });
+    await user.click(screen.getByTestId('btn-battle-stealth'));
     view.rerenderCurrent();
+    expect(view.getState().battle.tactical.units['p1-stealth-1']?.isStealthed).toBe(true);
+
+    // Tap owned Factory at (0,3) -> ProductionSheet opens -> build Rifle Squad
+    fireEvent.pointerDown(canvas, { pointerId: 6, clientX: 10, clientY: 3 * 64 + 10 });
+    fireEvent.pointerUp(canvas, { pointerId: 6, clientX: 10, clientY: 3 * 64 + 10 });
+    view.rerenderCurrent();
+    expect(screen.getByTestId('production-sheet-list')).toBeInTheDocument();
+    await user.click(screen.getByTestId('btn-produce-infantry_squad'));
+    view.rerenderCurrent();
+    expect(view.getState().battle.productionPropertyId).toBeNull();
+
+    // Open Match Setup sheet, change selects/toggles, and launch a Fog of War + Chess Mode match
+    await user.click(screen.getByTestId('btn-match-setup'));
+    expect(screen.getByTestId('match-setup-sheet')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Skirmish map'), 'crossroads');
+    await user.selectOptions(screen.getByLabelText('Display theme'), 'generic-functional');
+    await user.selectOptions(screen.getByLabelText('Starting weather'), 'rain');
+    await user.selectOptions(screen.getByLabelText('Turn limit'), '10');
+    await user.click(screen.getByLabelText('Fog of War'));
+    await user.click(screen.getByLabelText('Chess Mode (Zero Combat Luck)'));
+    await user.click(screen.getByTestId('btn-launch-match'));
+    view.rerenderCurrent();
+    expect(view.getState().battle.mapId).toBe('crossroads');
+    expect(view.getState().battle.themeId).toBe('generic-functional');
+    expect(view.getState().battle.tactical.fogOfWar).toBe(true);
+    expect(view.getState().battle.tactical.luckEnabled).toBe(false);
+    expect(screen.getByTestId('battle-fow-badge')).toBeInTheDocument();
+    expect(screen.getByTestId('battle-chess-badge')).toBeInTheDocument();
+
+    // End turn triggers hotseat privacy curtain; clicking Ready dismisses it
+    await user.click(screen.getByTestId('btn-battle-end-turn'));
+    view.rerenderCurrent();
+    expect(screen.getByTestId('battle-privacy-curtain')).toBeInTheDocument();
+    await user.click(screen.getByTestId('btn-privacy-ready'));
+    view.rerenderCurrent();
+    expect(screen.queryByTestId('battle-privacy-curtain')).not.toBeInTheDocument();
+  });
+
+  it('renders cargo unload pills, silo targeting, capture, elimination toast, and victory summary', async () => {
+    const user = userEvent.setup();
+    let state = createInitialGameState('hud-extra-actions');
+    // Load infantry onto Bradley IFV -> select Bradley to show Cargo pills
+    state = reduce(state, { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 3 } });
+    state = reduce(state, { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 4 } });
+    state = reduce(state, { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 4 } });
+    const view = renderStatefulBattle(state);
+
+    expect(screen.getByTestId('hud-cargo-bar')).toBeInTheDocument();
+    await user.click(screen.getByTestId('btn-unload-p1-inf-1'));
+    view.rerenderCurrent();
+    expect(view.getState().battle.targetMode).toEqual({ kind: 'unload', cargoUnitId: 'p1-inf-1' });
+
+    // Unload onto (1, 4), then move a fresh infantry onto neutral silo (3, 3) and confirm launch
+    view.onDispatch({
+      type: 'BATTLE_UNLOAD_UNIT',
+      payload: { cargoUnitId: 'p1-inf-1', destination: { x: 1, y: 4 } },
+    });
+    view.onDispatch({ type: 'BATTLE_WAIT' });
+    view.onDispatch({
+      type: 'BATTLE_DEBUG_SPAWN',
+      payload: { unitType: 'infantry_squad', playerId: 'p1', x: 3, y: 3 },
+    });
+    view.onDispatch({ type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 3 } });
+    view.rerenderCurrent();
+    expect(screen.getByTestId('btn-battle-silo')).toBeInTheDocument();
+    await user.click(screen.getByTestId('btn-battle-silo'));
+    view.rerenderCurrent();
+    expect(screen.getByTestId('btn-battle-confirm-silo')).toBeInTheDocument();
+    await user.click(screen.getByTestId('btn-battle-confirm-silo'));
+    view.rerenderCurrent();
+    expect(view.getState().battle.tactical.properties['n-silo-w']?.siloSpent).toBe(true);
+
+    // Spawn infantry on neutral city (3, 0) and click Capture
+    view.onDispatch({
+      type: 'BATTLE_DEBUG_SPAWN',
+      payload: { unitType: 'infantry_squad', playerId: 'p1', x: 3, y: 0 },
+    });
+    view.onDispatch({ type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 0 } });
+    view.rerenderCurrent();
+    expect(screen.getByTestId('btn-battle-capture')).toBeInTheDocument();
     await user.click(screen.getByTestId('btn-battle-capture'));
     view.rerenderCurrent();
-    expect(view.getState().battle.statusMessage).toContain('Capturing');
 
-    // Fill CO meter and click CO Power button
-    view.onDispatch({
-      type: 'BATTLE_DEBUG_FIRED_UP',
-      payload: { faction: 'crimson', active: false },
-    });
-    const fullCo = reduce(view.getState(), {
-      type: 'BATTLE_DEBUG_FIRED_UP',
-      payload: { faction: 'crimson', active: true },
-    });
-    const readyCo: GameState = {
-      ...fullCo,
-      battle: {
-        ...fullCo.battle,
-        economies: {
-          ...fullCo.battle.economies,
-          crimson: { funds: 5000, coMeter: 100, coPowerActive: false },
-        },
-      },
-    };
-    view.rerender(
-      <BattleScreen state={readyCo} showWipFeatures={false} onDispatch={view.onDispatch} />
-    );
-    await user.click(screen.getByTestId('btn-co-power'));
-    expect(view.onDispatch).toHaveBeenCalledWith({ type: 'BATTLE_ACTIVATE_CO_POWER' });
+    // Surrender triggers Victory Summary Banner with Export Replay
+    view.onDispatch({ type: 'BATTLE_SURRENDER' });
+    view.rerenderCurrent();
+    expect(screen.getByTestId('battle-winner-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('btn-export-replay')).toBeInTheDocument();
   });
 });

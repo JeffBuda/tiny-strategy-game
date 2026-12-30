@@ -60,9 +60,17 @@ describe('debugConsole parser and registry', () => {
     // Tactical battle debug commands
     expect(registry.execute('phase battle', ctx).ok).toBe(true);
     expect(registry.execute('firedup crimson on', ctx).ok).toBe(true);
-    expect(registry.execute('hp os-tank-1 3', ctx).ok).toBe(true);
-    expect(registry.execute('spawn bomber yellow 4 4', ctx).ok).toBe(true);
+    expect(registry.execute('hp p1-tank-1 3', ctx).ok).toBe(true);
+    expect(registry.execute('spawn stealth_multirole yellow 4 4', ctx).ok).toBe(true);
     expect(registry.execute('spawn invalid yellow 4 4', ctx).ok).toBe(false);
+    expect(registry.execute('weather snow', ctx).ok).toBe(true);
+    expect(registry.execute('weather tornado', ctx).ok).toBe(false);
+    expect(registry.execute('fow on', ctx).ok).toBe(true);
+    expect(registry.execute('funds p1 12000', ctx).ok).toBe(true);
+    expect(registry.execute('produce infantry_squad p1-fac-n', ctx).ok).toBe(true);
+    expect(registry.execute('silo 5 5', ctx).ok).toBe(true);
+    expect(registry.execute('hash', ctx).output).toMatch(/^[0-9a-f]{64}$/);
+    expect(registry.execute('replay', ctx).output).toContain('BEGIN_TURN');
     expect(registry.execute('select 3 2', ctx).ok).toBe(true);
     expect(registry.execute('select bad coord', ctx).ok).toBe(false);
     expect(registry.execute('endturn', ctx).ok).toBe(true);

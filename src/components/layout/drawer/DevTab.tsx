@@ -12,6 +12,7 @@ export interface DevTabProps {
   readonly showWipFeatures: boolean;
   readonly onToggleShowWipFeatures: () => void;
   readonly onExportSave: () => void;
+  readonly onExportReplay?: () => void;
   readonly onImportSave: (json: string) => boolean;
   readonly onNewRun: () => void;
   readonly onOpenIosGuide: () => void;
@@ -26,6 +27,7 @@ export function DevTab({
   showWipFeatures,
   onToggleShowWipFeatures,
   onExportSave,
+  onExportReplay,
   onImportSave,
   onNewRun,
   onOpenIosGuide,
@@ -51,6 +53,16 @@ export function DevTab({
         <ActionButton variant="outline" className={ROW_BUTTON} onClick={onExportSave}>
           Export Save
         </ActionButton>
+        {onExportReplay ? (
+          <ActionButton
+            variant="outline"
+            className={ROW_BUTTON}
+            data-testid="btn-dev-export-replay"
+            onClick={onExportReplay}
+          >
+            Export Replay
+          </ActionButton>
+        ) : null}
         <InputControls.FileInput
           accept=".json"
           triggerLabel="Import Save"
