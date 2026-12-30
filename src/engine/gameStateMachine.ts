@@ -23,6 +23,8 @@ import {
   handleBattleDebugSpawn,
   handleBattleDismissPrivacyCurtain,
   handleBattleEndTurn,
+  handleBattleFocusNextUnit,
+  handleBattleFocusPrevUnit,
   handleBattleMove,
   handleBattleNewMatch,
   handleBattleProduce,
@@ -237,6 +239,10 @@ function reduceBattleUnitAction(state: GameState, action: GameAction): GameState
   switch (action.type) {
     case 'BATTLE_SELECT_TILE':
       return withBattle(state, handleBattleSelectTile(state.battle, action.payload));
+    case 'BATTLE_FOCUS_NEXT_UNIT':
+      return withBattle(state, handleBattleFocusNextUnit(state.battle));
+    case 'BATTLE_FOCUS_PREV_UNIT':
+      return withBattle(state, handleBattleFocusPrevUnit(state.battle));
     case 'BATTLE_SET_PATH':
       return withBattle(state, handleBattleSetPath(state.battle, action.payload.path));
     case 'BATTLE_MOVE_UNIT':

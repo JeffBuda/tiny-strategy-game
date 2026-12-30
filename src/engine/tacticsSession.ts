@@ -45,7 +45,9 @@ import {
   canUnitSupplyAtPosition,
   coordsEqual,
   findAttackableEnemies,
+  findNextReadyUnit,
   findOnMapUnitAtCoord,
+  findPrevAssignedUnit,
   findPropertyAtCoord,
   findValidUnloadCoords,
   findVisibleUnitAtCoord,
@@ -513,6 +515,58 @@ export function handleBattleSelectTile(session: BattleState, coord: GridCoord): 
   }
 
   return handleTapUnselectedTile(session, coord, config);
+}
+
+export function handleBattleFocusNextUnit(session: BattleState): BattleState {
+  const target = findNextReadyUnit(session);
+  if (!target) return session;
+
+  const baseSession = session.tactical.pendingAction !== null ? handleBattleWait(session) : session;
+  if (baseSession.tactical.pendingAction !== null) return baseSession;
+
+  const liveTarget = baseSession.tactical.units[target.id];
+  if (!liveTarget || !isReadyActiveUnit(baseSession.tactical, liveTarget)) return baseSession;
+
+  const config = getTacticalConfig();
+  const enemies = findAttackableEnemies(baseSession.tactical, liveTarget.id, config);
+  const firstTarget = enemies.at(0)?.unit.id ?? null;
+  const label = getUnitChrome(baseSession.themeId, liveTarget.type).shortName;
+
+  return {
+    ...baseSession,
+    cursor: liveTarget.position,
+    selectedUnitId: liveTarget.id,
+    plannedPath: [liveTarget.position],
+    targetMode: firstTarget ? { kind: 'attack', targetUnitId: firstTarget } : null,
+    productionPropertyId: null,
+    statusMessage: `${label} selected. Tap or drag to move.`,
+  };
+}
+
+export function handleBattleFocusPrevUnit(session: BattleState): BattleState {
+  const target = findPrevAssignedUnit(session);
+  if (!target) return session;
+
+  const label = getUnitChrome(session.themeId, target.type).shortName;
+  const statusMessage = `Focused previously assigned ${label} (${target.position.x}, ${target.position.y}).`;
+
+  if (session.tactical.pendingAction !== null) {
+    return {
+      ...session,
+      cursor: target.position,
+      statusMessage,
+    };
+  }
+
+  return {
+    ...session,
+    cursor: target.position,
+    selectedUnitId: null,
+    plannedPath: [],
+    targetMode: null,
+    productionPropertyId: null,
+    statusMessage,
+  };
 }
 
 export function handleBattleSetPath(session: BattleState, path: readonly GridCoord[]): BattleState {

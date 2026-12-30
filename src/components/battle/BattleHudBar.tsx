@@ -1,4 +1,6 @@
 import {
+  ChevronLeft,
+  ChevronRight,
   Crosshair,
   EyeOff,
   FastForward,
@@ -21,6 +23,8 @@ export interface BattleHudBarProps {
   readonly battle: BattleState;
   readonly derived: BattleDerivedView;
   readonly onDispatch: (action: GameAction) => void;
+  readonly onFocusNextUnit: () => void;
+  readonly onFocusPrevUnit: () => void;
 }
 
 function renderDefenseStars(count: number): string {
@@ -298,12 +302,69 @@ function shouldEmphasizeWait(battle: BattleState, derived: BattleDerivedView): b
   );
 }
 
-function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
+function UnitFocusButtons({
+  derived,
+  isGameOver,
+  onFocusPrevUnit,
+  onFocusNextUnit,
+}: {
+  readonly derived: BattleDerivedView;
+  readonly isGameOver: boolean;
+  readonly onFocusPrevUnit: () => void;
+  readonly onFocusNextUnit: () => void;
+}) {
+  const blocked = isGameOver || derived.isActivePlayerAi;
+  return (
+    <div role="group" aria-label="Unit focus navigation" className="inline-flex items-center gap-1">
+      <ActionButton
+        size="sm"
+        variant="outline"
+        data-testid="btn-prev-unit"
+        aria-label="Prev Unit — focus previous assigned unit"
+        title="Focus previous assigned unit"
+        disabled={blocked || derived.prevAssignedUnit === null}
+        className="h-9 min-h-[36px] gap-1 px-2.5"
+        onClick={onFocusPrevUnit}
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        <span>Prev Unit</span>
+      </ActionButton>
+      <ActionButton
+        size="sm"
+        variant="outline"
+        data-testid="btn-next-unit"
+        aria-label="Next Unit — focus next unit to be assigned"
+        title="Focus next unit to be assigned"
+        disabled={blocked || derived.nextReadyUnit === null}
+        className="h-9 min-h-[36px] gap-1 px-2.5"
+        onClick={onFocusNextUnit}
+      >
+        <span>Next Unit</span>
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      </ActionButton>
+    </div>
+  );
+}
+
+function TacticalActions({
+  battle,
+  derived,
+  onDispatch,
+  onFocusNextUnit,
+  onFocusPrevUnit,
+}: BattleHudBarProps) {
   const isGameOver = battle.tactical.winState.isGameOver;
   const emphasizeWait = shouldEmphasizeWait(battle, derived);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <AiTurnButtons derived={derived} isGameOver={isGameOver} onDispatch={onDispatch} />
+
+      <UnitFocusButtons
+        derived={derived}
+        isGameOver={isGameOver}
+        onFocusPrevUnit={onFocusPrevUnit}
+        onFocusNextUnit={onFocusNextUnit}
+      />
 
       {derived.canFire ? (
         <ActionButton
@@ -360,7 +421,13 @@ function TacticalActions({ battle, derived, onDispatch }: BattleHudBarProps) {
   );
 }
 
-export function BattleHudBar({ battle, derived, onDispatch }: BattleHudBarProps) {
+export function BattleHudBar({
+  battle,
+  derived,
+  onDispatch,
+  onFocusNextUnit,
+  onFocusPrevUnit,
+}: BattleHudBarProps) {
   return (
     <section
       aria-label="Tactical unit and terrain HUD"
@@ -376,7 +443,13 @@ export function BattleHudBar({ battle, derived, onDispatch }: BattleHudBarProps)
               pendingUnitId={battle.tactical.pendingAction?.unitId ?? null}
             />
           </div>
-          <TacticalActions battle={battle} derived={derived} onDispatch={onDispatch} />
+          <TacticalActions
+            battle={battle}
+            derived={derived}
+            onDispatch={onDispatch}
+            onFocusNextUnit={onFocusNextUnit}
+            onFocusPrevUnit={onFocusPrevUnit}
+          />
         </div>
 
         {derived.cargoPassengers.length > 0 ? (

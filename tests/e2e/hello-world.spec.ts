@@ -20,6 +20,20 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
     await page.getByTestId('btn-zoom-2x').click();
     await expect(page.getByTestId('battle-canvas')).toHaveAttribute('width', '1536');
 
+    // Next Unit / Prev Unit focus navigation in Battle HUD
+    await expect(page.getByTestId('btn-prev-unit')).toBeDisabled();
+    await expect(page.getByTestId('btn-next-unit')).toBeEnabled();
+    await page.getByTestId('btn-next-unit').click();
+    await expect(page.getByTestId('btn-battle-wait')).toBeVisible();
+    await page.getByTestId('btn-battle-wait').click();
+    await expect(page.getByTestId('btn-prev-unit')).toBeEnabled();
+    await page.getByTestId('btn-next-unit').click();
+    await expect(page.getByTestId('btn-battle-wait')).toBeVisible();
+    await page.getByTestId('btn-prev-unit').click();
+    await expect(page.getByTestId('battle-status-line')).toContainText(
+      'Focused previously assigned'
+    );
+
     // End turn switches active faction and records Battle Log entry
     await page.getByTestId('btn-battle-end-turn').click();
     await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 1 · Cobalt');
