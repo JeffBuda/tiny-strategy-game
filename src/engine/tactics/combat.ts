@@ -1,7 +1,8 @@
+import { resetPropertyCaptureAtCoord } from './capture';
 import { collectNestedCargoIds } from './economy';
 import { nextRngInt } from './prng';
-import type { ActionResolution } from './transport';
 import type {
+  ActionResolution,
   CombatPreview,
   Coordinates,
   DomainEvent,
@@ -559,6 +560,11 @@ export function resolveAttackUnit(
   if (nextDefHp <= 0) {
     const lostDefIds = collectNestedCargoIds(state.units, defenderId);
     const unitsAfter = scrubUnits({ ...state.units, [attackerId]: attackerAfterShot }, lostDefIds);
+    const propsAfter = resetPropertyCaptureAtCoord(
+      state.properties,
+      defender.position,
+      config
+    ).properties;
     const destroyEvents = lostDefIds.map((id, i) =>
       makeEvent(seq, 2 + i, 'UNIT_DESTROYED', {
         unitId: id,
@@ -587,6 +593,7 @@ export function resolveAttackUnit(
       nextState: {
         ...state,
         units: unitsAfter,
+        properties: propsAfter,
         coEnergy: nextCo,
         rngState: atkRoll.nextRngState,
         pendingAction: null,
@@ -634,6 +641,10 @@ export function resolveAttackUnit(
     counter.destroyedAttackerIds.length > 0
       ? scrubUnits(baseUpdated, counter.destroyedAttackerIds)
       : baseUpdated;
+  const finalProperties =
+    counter.destroyedAttackerIds.length > 0
+      ? resetPropertyCaptureAtCoord(state.properties, attacker.position, config).properties
+      : state.properties;
   const totalAtkCo = atkCo1 + counter.attackerCoDelta;
   const totalDefCo = defCo1 + counter.defenderCoDelta;
   const nextCo = {
@@ -658,6 +669,7 @@ export function resolveAttackUnit(
     nextState: {
       ...state,
       units: finalUnits,
+      properties: finalProperties,
       coEnergy: nextCo,
       rngState: counter.rngState,
       pendingAction: null,

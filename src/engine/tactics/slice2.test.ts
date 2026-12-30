@@ -1258,13 +1258,26 @@ describe('Slice 2: Pending action lifecycle, UNDO_MOVE, composable nested transp
 
 describe('Slice 2: Property-based movement invariants & deterministic golden replay', () => {
   it('preserves unique unit coordinates, valid bounds, and non-negative fuel across 1,000 randomized moves', () => {
+    const compactMap: TacticalMap = {
+      width: 5,
+      height: 4,
+      tiles: [
+        ['hq', 'road', 'plain', 'forest', 'plain'],
+        ['plain', 'plain', 'plain', 'plain', 'plain'],
+        ['plain', 'forest', 'plain', 'road', 'plain'],
+        ['plain', 'plain', 'plain', 'plain', 'hq'],
+      ],
+    };
     const initial = deepFreeze(
-      startOrdersState({
-        u1: makeUnit({ id: 'u1', type: 'infantry_squad', position: { x: 1, y: 1 } }),
-        u2: makeUnit({ id: 'u2', type: 'main_battle_tank', position: { x: 3, y: 3 } }),
-        u3: makeUnit({ id: 'u3', type: 'utility_copter', position: { x: 4, y: 4 } }),
-        e1: makeUnit({ id: 'e1', type: 'infantry_squad', owner: 'p2', position: { x: 5, y: 2 } }),
-      })
+      startOrdersState(
+        {
+          u1: makeUnit({ id: 'u1', type: 'infantry_squad', position: { x: 0, y: 1 } }),
+          u2: makeUnit({ id: 'u2', type: 'main_battle_tank', position: { x: 2, y: 2 } }),
+          u3: makeUnit({ id: 'u3', type: 'utility_copter', position: { x: 3, y: 1 } }),
+          e1: makeUnit({ id: 'e1', type: 'infantry_squad', owner: 'p2', position: { x: 4, y: 3 } }),
+        },
+        { map: compactMap }
+      )
     );
 
     const unitIds = ['u1', 'u2', 'u3'] as const;
@@ -1273,29 +1286,44 @@ describe('Slice 2: Property-based movement invariants & deterministic golden rep
         fc.array(
           fc.record({
             unitIdx: fc.integer({ min: 0, max: 2 }),
-            tileIdx: fc.integer({ min: 0, max: 40 }),
+            tileIdx: fc.integer({ min: 0, max: 20 }),
             undo: fc.boolean(),
           }),
-          { minLength: 20, maxLength: 25 }
+          { minLength: 25, maxLength: 25 }
         ),
         (actions) => {
           const finalState = actions.reduce<TacticalGameState>((cur, act) => {
-            const unitId = unitIds[act.unitIdx] ?? 'u1';
-            const unit = cur.units[unitId];
-            if (!unit || unit.hasActed) {
-              const e1 = step(cur, { type: 'END_TURN' }, CONFIG);
-              const b2 = step(e1.nextState, { type: 'BEGIN_TURN' }, CONFIG);
-              const e2 = step(b2.nextState, { type: 'END_TURN' }, CONFIG);
-              const b3 = step(e2.nextState, { type: 'BEGIN_TURN' }, CONFIG);
-              return b3.nextState;
-            }
-            const reachable = getReachableTiles(cur, CONFIG, unitId);
+            const readyIds = unitIds.filter((id) => {
+              const u = cur.units[id];
+              return u !== undefined && !u.hasActed;
+            });
+            const readyState =
+              readyIds.length > 0
+                ? cur
+                : step(
+                    step(
+                      step(
+                        step(cur, { type: 'END_TURN' }, CONFIG).nextState,
+                        { type: 'BEGIN_TURN' },
+                        CONFIG
+                      ).nextState,
+                      { type: 'END_TURN' },
+                      CONFIG
+                    ).nextState,
+                    { type: 'BEGIN_TURN' },
+                    CONFIG
+                  ).nextState;
+            const pool = readyIds.length > 0 ? readyIds : unitIds;
+            const unitId = pool[act.unitIdx % pool.length] ?? 'u1';
+            const unit = readyState.units[unitId];
+            if (!unit || unit.hasActed) return readyState;
+            const reachable = getReachableTiles(readyState, CONFIG, unitId);
             const target =
               reachable[act.tileIdx % Math.max(1, reachable.length)]?.coord ?? unit.position;
-            const path = findShortestPath(cur, CONFIG, unitId, target);
-            if (!path) return cur;
-            const moved = step(cur, { type: 'MOVE_UNIT', unitId, path }, CONFIG);
-            if (!moved.ok) return cur;
+            const path = findShortestPath(readyState, CONFIG, unitId, target);
+            if (!path) return readyState;
+            const moved = step(readyState, { type: 'MOVE_UNIT', unitId, path }, CONFIG);
+            if (!moved.ok) return readyState;
             assertUniqueOnMapCoords(moved.nextState);
             if (moved.nextState.pendingAction && act.undo) {
               const undone = step(moved.nextState, { type: 'UNDO_MOVE' }, CONFIG);
@@ -1316,7 +1344,7 @@ describe('Slice 2: Property-based movement invariants & deterministic golden rep
           }
         }
       ),
-      { numRuns: 45 }
+      { numRuns: 40 }
     );
   });
 

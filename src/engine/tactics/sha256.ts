@@ -21,22 +21,23 @@ const INITIAL_H: readonly number[] = [
 const rotr = (x: number, n: number): number => ((x >>> n) | (x << (32 - n))) >>> 0;
 const add32 = (...nums: readonly number[]): number => nums.reduce((acc, n) => (acc + n) >>> 0, 0);
 
+function encodeCodePoint(ch: string): readonly number[] {
+  const code = ch.codePointAt(0) ?? 0;
+  if (code < 0x80) return [code];
+  if (code < 0x800) return [0xc0 | (code >> 6), 0x80 | (code & 0x3f)];
+  if (code < 0x10000) {
+    return [0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f)];
+  }
+  return [
+    0xf0 | (code >> 18),
+    0x80 | ((code >> 12) & 0x3f),
+    0x80 | ((code >> 6) & 0x3f),
+    0x80 | (code & 0x3f),
+  ];
+}
+
 function utf8Bytes(str: string): readonly number[] {
-  return Array.from(str).reduce<readonly number[]>((acc, ch) => {
-    const code = ch.codePointAt(0) ?? 0;
-    if (code < 0x80) return [...acc, code];
-    if (code < 0x800) return [...acc, 0xc0 | (code >> 6), 0x80 | (code & 0x3f)];
-    if (code < 0x10000) {
-      return [...acc, 0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f)];
-    }
-    return [
-      ...acc,
-      0xf0 | (code >> 18),
-      0x80 | ((code >> 12) & 0x3f),
-      0x80 | ((code >> 6) & 0x3f),
-      0x80 | (code & 0x3f),
-    ];
-  }, []);
+  return Array.from(str).flatMap(encodeCodePoint);
 }
 
 function padMessage(bytes: readonly number[]): readonly number[] {

@@ -12,6 +12,8 @@ export type TransportClass = string;
 export type WeatherId = string;
 export type FuelCostMode = 'terrainCost' | 'perTile';
 export type HpScalingMode = 'visual' | 'exact';
+export type HqCapturePropertyTransfer = 'capturer' | 'neutral';
+export type EliminationRule = 'zero_units' | 'zero_units_and_production';
 export type CoPowerTier = 'none' | 'power' | 'super';
 export type WeaponSlot = 'primary' | 'secondary';
 export type DomainKind = 'ground' | 'air' | 'sea';
@@ -66,6 +68,8 @@ export interface TacticalRulesConfig {
   readonly unloadedUnitCanAct: boolean;
   readonly airPassesOverSurfaceEnemies: boolean;
   readonly minVision: number;
+  readonly hqCapturePropertyTransfer: HqCapturePropertyTransfer;
+  readonly eliminationRule: EliminationRule;
   readonly outOfFuelDestroyDomains: readonly DomainKind[];
   readonly outOfFuelDestroyWhenSubmerged: boolean;
   readonly outOfFuelDestroyWhenStealthed: boolean;
@@ -214,6 +218,11 @@ export interface WinState {
   readonly winner: PlayerId | null;
 }
 
+export interface InterruptedCaptureSnapshot {
+  readonly propertyId: string;
+  readonly priorCapturePoints: number;
+}
+
 export interface PendingUnitAction {
   readonly unitId: string;
   readonly from: Coordinates;
@@ -221,6 +230,7 @@ export interface PendingUnitAction {
   readonly fuelSpent: number;
   readonly moved: boolean;
   readonly canUndo: boolean;
+  readonly interruptedCapture?: InterruptedCaptureSnapshot | null;
 }
 
 export interface TacticalGameState {
@@ -232,6 +242,8 @@ export interface TacticalGameState {
   readonly fogOfWar: boolean;
   readonly luckEnabled: boolean;
   readonly weather: WeatherId;
+  readonly propertyWinTarget: number | null;
+  readonly maxTurns: number | null;
   readonly pendingAction: PendingUnitAction | null;
   readonly rngState: PRNGState;
   readonly configHash: string;
@@ -338,6 +350,14 @@ export interface StepRejection {
 }
 
 export type StepResult = StepSuccess | StepRejection;
+
+export type ActionResolution =
+  | {
+      readonly ok: true;
+      readonly nextState: TacticalGameState;
+      readonly events: readonly DomainEvent[];
+    }
+  | { readonly ok: false; readonly reason: string };
 
 export interface CombatPreview {
   readonly canAttack: boolean;

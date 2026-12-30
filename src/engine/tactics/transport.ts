@@ -1,6 +1,8 @@
+import { resetPropertyCaptureAtCoord } from './capture';
 import { canLoadCargo } from './economy';
 import { findShortestPath, getEffectiveMoveCost, validateMovePath } from './pathfinding';
 import type {
+  ActionResolution,
   Coordinates,
   DomainEvent,
   TacticalGameConfig,
@@ -14,14 +16,6 @@ import {
   inBounds,
   manhattanDistance,
 } from './visibility';
-
-export type ActionResolution =
-  | {
-      readonly ok: true;
-      readonly nextState: TacticalGameState;
-      readonly events: readonly DomainEvent[];
-    }
-  | { readonly ok: false; readonly reason: string };
 
 function makeEvent(
   seq: number,
@@ -109,6 +103,7 @@ export function resolveLoadUnit(
   });
   if (!validated.ok) return validated;
 
+  const captureReset = resetPropertyCaptureAtCoord(state.properties, cargo.position, config);
   if (validated.ambushedBy) {
     const stoppedUnit: TacticalUnit = {
       ...cargo,
@@ -123,7 +118,13 @@ export function resolveLoadUnit(
     );
     return {
       ok: true,
-      nextState: { ...state, units: unitsSynced, pendingAction: null, traceSequence: seq },
+      nextState: {
+        ...state,
+        units: unitsSynced,
+        properties: captureReset.properties,
+        pendingAction: null,
+        traceSequence: seq,
+      },
       events: [
         makeEvent(seq, 1, 'UNIT_MOVED', {
           unitId: cargoUnitId,
@@ -160,7 +161,13 @@ export function resolveLoadUnit(
 
   return {
     ok: true,
-    nextState: { ...state, units: syncedUnits, pendingAction: null, traceSequence: seq },
+    nextState: {
+      ...state,
+      units: syncedUnits,
+      properties: captureReset.properties,
+      pendingAction: null,
+      traceSequence: seq,
+    },
     events: [
       makeEvent(seq, 1, 'UNIT_LOADED', {
         cargoUnitId,
@@ -322,6 +329,7 @@ export function resolveJoinUnits(
   });
   if (!validated.ok) return validated;
 
+  const captureReset = resetPropertyCaptureAtCoord(state.properties, source.position, config);
   if (validated.ambushedBy) {
     const haltedSource: TacticalUnit = {
       ...source,
@@ -336,7 +344,13 @@ export function resolveJoinUnits(
     );
     return {
       ok: true,
-      nextState: { ...state, units: syncedUnits, pendingAction: null, traceSequence: seq },
+      nextState: {
+        ...state,
+        units: syncedUnits,
+        properties: captureReset.properties,
+        pendingAction: null,
+        traceSequence: seq,
+      },
       events: [
         makeEvent(seq, 1, 'UNIT_MOVED', {
           unitId: sourceUnitId,
@@ -408,6 +422,7 @@ export function resolveJoinUnits(
     nextState: {
       ...state,
       units: syncedUnits,
+      properties: captureReset.properties,
       funds: nextFunds,
       pendingAction: null,
       traceSequence: seq,

@@ -1,3 +1,4 @@
+import { resetCapturesAtCoords } from './capture';
 import type {
   Coordinates,
   DomainEvent,
@@ -136,6 +137,7 @@ export function computePropertyIncome(
 
 export interface TurnStartEconomyResult {
   readonly units: Readonly<Record<string, TacticalUnit | undefined>>;
+  readonly properties: Readonly<Record<string, TacticalProperty | undefined>>;
   readonly funds: Readonly<Record<PlayerId, number>>;
   readonly events: readonly DomainEvent[];
 }
@@ -356,8 +358,17 @@ export function resolveTurnStartEconomy(
     }
   );
 
+  const destroyedCoords = [...destroyedSet]
+    .map((id) => state.units[id]?.position)
+    .filter((pos): pos is Coordinates => pos !== undefined);
+  const nextProperties =
+    destroyedCoords.length > 0
+      ? resetCapturesAtCoords(state.properties, destroyedCoords, config)
+      : state.properties;
+
   return {
     units: autoSupplyPass.units,
+    properties: nextProperties,
     funds: { ...state.funds, [playerId]: repairPass.funds },
     events: [incomeEvent, ...destroyEvents, ...supplyEvents, upkeepEvent],
   };

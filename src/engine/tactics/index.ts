@@ -14,10 +14,13 @@ export type {
   CoPowerTier,
   DomainEvent,
   DomainKind,
+  EliminationRule,
   FactionConfig,
   FactionRampConfig,
   FuelCostMode,
   HpScalingMode,
+  HqCapturePropertyTransfer,
+  InterruptedCaptureSnapshot,
   MoveType,
   PendingUnitAction,
   PlayerId,
@@ -69,9 +72,21 @@ export {
   type ReachableTile,
 } from './pathfinding';
 export { nextRngFloat, nextRngInt } from './prng';
+export {
+  deserializeGameState,
+  deserializeReplay,
+  SERIALIZATION_SCHEMA_VERSION,
+  serializeGameState,
+  serializeReplay,
+  type DeserializeReplayResult,
+  type DeserializeStateResult,
+  type SerializedReplayEnvelope,
+  type SerializedStateEnvelope,
+} from './serialization';
 export { canonicalJson, sha256Hex } from './sha256';
 export { hashState } from './trace';
 export { createTacticalState, replay, step, type CreateTacticalStateInput } from './turn';
+export { computePlayerScore } from './victory';
 export {
   computeVisibilityMap,
   getEffectiveVision,
