@@ -4,6 +4,29 @@
  * verified at compile time inside `src/engine/tacticsSession.ts` with zero type casts.
  */
 
+export interface CustomMapProperty {
+  readonly id: string;
+  readonly type: string;
+  readonly owner: BattlePlayerId | null;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface CustomMapDocument {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly width: number;
+  readonly height: number;
+  readonly tiles: readonly (readonly string[])[];
+  readonly properties: readonly CustomMapProperty[];
+  readonly playerOrder: readonly BattlePlayerId[];
+  readonly startingFunds: Readonly<Partial<Record<BattlePlayerId, number>>>;
+  readonly defaultPropertyWinTarget: number | null;
+  readonly defaultMaxTurns: number | null;
+  readonly updatedAtMs: number;
+}
+
 export type BattlePlayerId = 'p1' | 'p2' | 'p3' | 'p4';
 export type BattleMapId = 'island-strait' | 'crossroads' | 'four-way-basin';
 export type BattleThemeId = 'us-forces' | 'generic-functional';
@@ -211,6 +234,7 @@ export interface CombatEvent {
 export interface BattleState {
   readonly mapId: BattleMapId;
   readonly mapName: string;
+  readonly customMap: CustomMapDocument | null;
   readonly themeId: BattleThemeId;
   readonly skipPrivacyCurtain: boolean;
   readonly privacyCurtainActive: boolean;

@@ -431,6 +431,7 @@ export function createTutorialBattleSession(
   const baseBattle: BattleState = {
     mapId: DEFAULT_MAP_ID,
     mapName: `Mission ${mission.order}: ${mission.title}`,
+    customMap: null,
     themeId,
     skipPrivacyCurtain: true,
     privacyCurtainActive: false,

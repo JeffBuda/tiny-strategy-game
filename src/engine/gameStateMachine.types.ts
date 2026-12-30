@@ -7,6 +7,7 @@ import type {
   BattleThemeId,
   GridCoord,
 } from './battle.types';
+import type { CustomMapDocument } from './mapEditor/mapEditor.types';
 import type {
   MinigameInputLog,
   MinigameKind,
@@ -95,6 +96,13 @@ export type GameAction =
   | {
       readonly type: 'BATTLE_NEW_MATCH';
       readonly payload: { readonly options: Partial<BattleMatchOptions> };
+    }
+  | {
+      readonly type: 'BATTLE_START_CUSTOM_MAP';
+      readonly payload: {
+        readonly map: CustomMapDocument;
+        readonly options?: Partial<BattleMatchOptions>;
+      };
     }
   | { readonly type: 'BATTLE_RESET' }
   | {

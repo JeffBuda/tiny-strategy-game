@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGameReducer, createInitialGameState } from '@/engine/gameStateMachine';
 import { getTacticalConfig } from '@/engine/tacticsCatalog';
+import { createStarterCustomMap } from '@/engine/mapEditor/index';
 import { createInitialBattleSession } from '@/engine/tacticsSession';
+import { renderEditorMapCanvas } from '@/lib/renderer/renderEditorCanvas';
 import {
   asTacticalState,
   computeVisibilityGridForActivePlayer,
@@ -275,5 +277,18 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
       combatStartMs: null,
     });
     expect(activeDefault).toBe(false);
+  });
+
+  it('renders custom map editor canvas with atlas sprites, fallback colors, symmetry guides, and hover tile', () => {
+    const { ctx } = makeMockCtx();
+    const atlas = makeStubAtlas();
+    const doc = createStarterCustomMap('render-ed-1', { width: 8, height: 6 });
+
+    renderEditorMapCanvas(ctx, doc, atlas, 2, 'rotational', { x: 2, y: 2 });
+    renderEditorMapCanvas(ctx, doc, null, 1, 'horizontal', null);
+    renderEditorMapCanvas(ctx, doc, null, 1, 'vertical', null);
+    renderEditorMapCanvas(ctx, doc, null, 1, 'none', null);
+    expect(ctx.strokeRect).toHaveBeenCalled();
+    expect(ctx.fillRect).toHaveBeenCalled();
   });
 });

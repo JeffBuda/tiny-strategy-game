@@ -10,6 +10,7 @@ import type { MinigameRegistry } from './minigames/minigame.types';
 import { normalizeLog } from './minigames/replay';
 import { hashSeed, nextRandomInt } from './prng';
 import {
+  createCustomMapBattleSession,
   createInitialBattleSession,
   handleBattleAttack,
   handleBattleCancel,
@@ -284,6 +285,21 @@ function handleBattleResetAction(state: GameState): GameState {
       },
     };
   }
+  if (state.battle.customMap) {
+    return withBattle(
+      state,
+      createCustomMapBattleSession(state.seed, state.battle.customMap, {
+        themeId: state.battle.themeId,
+        fogOfWar: state.battle.tactical.fogOfWar,
+        skipPrivacyCurtain: state.battle.skipPrivacyCurtain,
+        luckEnabled: state.battle.tactical.luckEnabled,
+        weather: state.battle.tactical.weather,
+        maxTurns: state.battle.tactical.maxTurns,
+        propertyWinTarget: state.battle.tactical.propertyWinTarget,
+        controllers: state.battle.controllers,
+      })
+    );
+  }
   return withBattle(
     state,
     createInitialBattleSession(state.seed, {
@@ -300,7 +316,40 @@ function handleBattleResetAction(state: GameState): GameState {
   );
 }
 
+function reduceBattleDebugAction(state: GameState, action: GameAction): GameState | null {
+  switch (action.type) {
+    case 'BATTLE_DEBUG_SET_HP':
+      return withBattle(
+        state,
+        handleBattleDebugSetHp(state.battle, action.payload.unitId, action.payload.hp)
+      );
+    case 'BATTLE_DEBUG_SPAWN':
+      return withBattle(
+        state,
+        handleBattleDebugSpawn(
+          state.battle,
+          action.payload.unitType,
+          action.payload.playerId,
+          action.payload.x,
+          action.payload.y
+        )
+      );
+    case 'BATTLE_DEBUG_SET_FUNDS':
+      return withBattle(
+        state,
+        handleBattleDebugSetFunds(state.battle, action.payload.playerId, action.payload.amount)
+      );
+    case 'BATTLE_DEBUG_SET_FOW':
+      return withBattle(state, handleBattleDebugSetFow(state.battle, action.payload.enabled));
+    default:
+      return null;
+  }
+}
+
 function reduceBattleMetaAction(state: GameState, action: GameAction): GameState | null {
+  const debugNext = reduceBattleDebugAction(state, action);
+  if (debugNext !== null) return debugNext;
+
   switch (action.type) {
     case 'BATTLE_PRODUCE_UNIT':
       return withBattle(
@@ -349,31 +398,24 @@ function reduceBattleMetaAction(state: GameState, action: GameAction): GameState
           activePopupId: null,
         },
       };
+    case 'BATTLE_START_CUSTOM_MAP':
+      return {
+        ...state,
+        gamePhase: 'BATTLE',
+        battle: createCustomMapBattleSession(
+          state.seed,
+          action.payload.map,
+          action.payload.options
+        ),
+        tutorial: {
+          ...state.tutorial,
+          activeMissionId: null,
+          briefingOpen: false,
+          activePopupId: null,
+        },
+      };
     case 'BATTLE_RESET':
       return handleBattleResetAction(state);
-    case 'BATTLE_DEBUG_SET_HP':
-      return withBattle(
-        state,
-        handleBattleDebugSetHp(state.battle, action.payload.unitId, action.payload.hp)
-      );
-    case 'BATTLE_DEBUG_SPAWN':
-      return withBattle(
-        state,
-        handleBattleDebugSpawn(
-          state.battle,
-          action.payload.unitType,
-          action.payload.playerId,
-          action.payload.x,
-          action.payload.y
-        )
-      );
-    case 'BATTLE_DEBUG_SET_FUNDS':
-      return withBattle(
-        state,
-        handleBattleDebugSetFunds(state.battle, action.payload.playerId, action.payload.amount)
-      );
-    case 'BATTLE_DEBUG_SET_FOW':
-      return withBattle(state, handleBattleDebugSetFow(state.battle, action.payload.enabled));
     default:
       return null;
   }

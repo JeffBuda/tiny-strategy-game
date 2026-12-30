@@ -10,14 +10,19 @@ import type {
   BattleState,
   BattleThemeId,
 } from '@/engine/battle.types';
-import { encodeControllerPreset } from '@/game/tacticsAdapter';
+import { encodeControllerPreset, type CustomMapDocument } from '@/game/tacticsAdapter';
 import type { BattleDerivedView } from '@/hooks/useBattleDerived';
+import { useCustomMaps } from '@/hooks/useCustomMaps';
 
 export interface MatchSetupSheetProps {
   readonly open: boolean;
   readonly battle: BattleState;
   readonly derived: BattleDerivedView;
   readonly onStartMatch: (options: BattleMatchOptions) => void;
+  readonly onStartCustomMap?: (
+    map: CustomMapDocument,
+    options: Partial<BattleMatchOptions>
+  ) => void;
   readonly onClose: () => void;
 }
 
@@ -72,14 +77,42 @@ function ControllerGrid({
   );
 }
 
+function resolveSelectedMapInfo(
+  selectedValue: string,
+  derived: BattleDerivedView,
+  customMaps: readonly CustomMapDocument[]
+) {
+  if (selectedValue.startsWith('custom:')) {
+    const id = selectedValue.slice('custom:'.length);
+    const custom = customMaps.find((m) => m.id === id) ?? null;
+    if (custom) {
+      return {
+        custom,
+        playerCount: custom.playerOrder.length,
+        description: custom.description,
+      };
+    }
+  }
+  const builtin = derived.mapSummaries.find((m) => m.id === selectedValue);
+  return {
+    custom: null,
+    playerCount: builtin?.playerCount ?? 2,
+    description: builtin?.description ?? '',
+  };
+}
+
 export function MatchSetupSheet({
   open,
   battle,
   derived,
   onStartMatch,
+  onStartCustomMap,
   onClose,
 }: MatchSetupSheetProps) {
-  const [mapId, setMapId] = useState<BattleMapId>(battle.mapId);
+  const { maps: customMaps } = useCustomMaps();
+  const [selectedMapKey, setSelectedMapKey] = useState<string>(() =>
+    battle.customMap ? `custom:${battle.customMap.id}` : battle.mapId
+  );
   const [themeId, setThemeId] = useState<BattleThemeId>(battle.themeId);
   const [weather, setWeather] = useState<string>(battle.tactical.weather);
   const [fogOfWar, setFogOfWar] = useState<boolean>(battle.tactical.fogOfWar);
@@ -92,8 +125,17 @@ export function MatchSetupSheet({
     Readonly<Record<BattlePlayerId, BattlePlayerController>>
   >(battle.controllers);
 
-  const selectedMap = derived.mapSummaries.find((m) => m.id === mapId);
-  const playerCount = selectedMap?.playerCount ?? 2;
+  const mapInfo = resolveSelectedMapInfo(selectedMapKey, derived, customMaps);
+  const mapOptions = [
+    ...derived.mapSummaries.map((m) => ({
+      value: m.id,
+      label: `${m.name} (${m.width}×${m.height}, ${m.playerCount}P)`,
+    })),
+    ...customMaps.map((m) => ({
+      value: `custom:${m.id}`,
+      label: `Custom: ${m.name} (${m.width}×${m.height}, ${m.playerOrder.length}P)`,
+    })),
+  ];
 
   const handleChangeController = (playerId: BattlePlayerId, presetValue: string): void => {
     const match = derived.controllerPresets.find((p) => p.value === presetValue);
@@ -103,17 +145,22 @@ export function MatchSetupSheet({
 
   const handleLaunch = (): void => {
     const parsedLimit = turnLimitRaw === 'none' ? null : Number(turnLimitRaw);
-    onStartMatch({
-      mapId,
+    const maxTurns = parsedLimit !== null && Number.isFinite(parsedLimit) ? parsedLimit : null;
+    const sharedOpts = {
       themeId,
       weather,
       fogOfWar,
       skipPrivacyCurtain: skipPrivacy,
       luckEnabled: !chessMode,
-      maxTurns: parsedLimit !== null && Number.isFinite(parsedLimit) ? parsedLimit : null,
+      maxTurns,
       propertyWinTarget: null,
       controllers,
-    });
+    };
+    if (mapInfo.custom && onStartCustomMap) {
+      onStartCustomMap(mapInfo.custom, sharedOpts);
+    } else {
+      onStartMatch({ ...sharedOpts, mapId: toMapId(selectedMapKey, battle.mapId) });
+    }
     onClose();
   };
 
@@ -134,20 +181,17 @@ export function MatchSetupSheet({
           <p className="text-label font-semibold text-muted-foreground">Skirmish Map</p>
           <InputControls.SelectField
             ariaLabel="Skirmish map"
-            value={mapId}
-            onChange={(val) => setMapId(toMapId(val, mapId))}
-            options={derived.mapSummaries.map((m) => ({
-              value: m.id,
-              label: `${m.name} (${m.width}×${m.height}, ${m.playerCount}P)`,
-            }))}
+            value={selectedMapKey}
+            onChange={setSelectedMapKey}
+            options={mapOptions}
           />
-          {selectedMap ? (
-            <p className="text-label text-muted-foreground">{selectedMap.description}</p>
+          {mapInfo.description ? (
+            <p className="text-label text-muted-foreground">{mapInfo.description}</p>
           ) : null}
         </div>
 
         <ControllerGrid
-          playerCount={playerCount}
+          playerCount={mapInfo.playerCount}
           controllers={controllers}
           derived={derived}
           onChangeController={handleChangeController}

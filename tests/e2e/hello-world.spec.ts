@@ -106,4 +106,21 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
     await page.getByTestId('btn-tutorial-exit').click();
     await expect(page.getByTestId('hud-title')).toHaveText('Island Strait Skirmish');
   });
+
+  test('creates, saves, and plays a custom map in the Map Editor', async ({ page }) => {
+    await page.goto('./');
+    await page.getByTestId('btn-open-map-editor').click();
+    await expect(page.getByTestId('map-editor-screen')).toBeVisible();
+    await expect(page.getByTestId('editor-validation-ok')).toBeVisible();
+
+    await page.getByTestId('input-editor-map-name').fill('Cobalt Crossing');
+    await page.getByTestId('btn-terrain-forest').click();
+    await page.getByTestId('map-editor-canvas').click({ position: { x: 80, y: 80 } });
+    await page.getByTestId('btn-editor-save').click();
+    await expect(page.getByTestId('editor-notice')).toContainText('Saved "Cobalt Crossing"');
+
+    await page.getByTestId('btn-editor-play').click();
+    await expect(page.getByTestId('hud-title')).toHaveText('Cobalt Crossing');
+    await expect(page.getByTestId('battle-canvas')).toBeVisible();
+  });
 });
