@@ -330,4 +330,72 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
     view.rerenderCurrent();
     expect(view.getState().battle.selectedUnitId).not.toBeNull();
   });
+
+  it('supports single-finger and two-finger touch panning at 2x and 3x zoom with non-clipping scroll wrapper', async () => {
+    const user = userEvent.setup();
+    const view = renderStatefulBattle(createInitialGameState('touch-pan-zoom'));
+    const canvas = screen.getByTestId('battle-canvas');
+    const viewport = screen.getByTestId('battle-viewport');
+    const wrapper = viewport.firstElementChild;
+
+    expect(wrapper).toHaveClass('w-fit', 'min-w-full');
+    expect(canvas).toHaveClass('shrink-0');
+
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 16,
+      y: 16,
+      left: 16,
+      top: 16,
+      right: 784,
+      bottom: 592,
+      width: 768,
+      height: 576,
+      toJSON: () => ({}),
+    });
+
+    // Guard against WebKit throwing on setPointerCapture / releasePointerCapture for touch pointers
+    canvas.setPointerCapture = vi.fn(() => {
+      throw new Error('InvalidStateError');
+    });
+    canvas.hasPointerCapture = vi.fn(() => true);
+    canvas.releasePointerCapture = vi.fn(() => {
+      throw new Error('NotFoundError');
+    });
+
+    // Non-passive touchmove on canvas calls preventDefault so iOS does not hijack panning
+    const touchMove = new Event('touchmove', { bubbles: true, cancelable: true });
+    canvas.dispatchEvent(touchMove);
+    expect(touchMove.defaultPrevented).toBe(true);
+
+    // Zoom to 3x and pan with single finger, including returning within the 8px dead-zone
+    await user.click(screen.getByTestId('btn-zoom-3x'));
+    expect(canvas).toHaveAttribute('width', '2304');
+
+    viewport.scrollLeft = 200;
+    viewport.scrollTop = 180;
+    fireEvent.pointerDown(canvas, { pointerId: 21, clientX: 250, clientY: 220 });
+    fireEvent.pointerMove(canvas, { pointerId: 21, clientX: 150, clientY: 140 });
+    expect(viewport.scrollLeft).toBe(300);
+    expect(viewport.scrollTop).toBe(260);
+    // Moving back within 8px of the start point continues updating scroll smoothly once panning started
+    fireEvent.pointerMove(canvas, { pointerId: 21, clientX: 247, clientY: 218 });
+    expect(viewport.scrollLeft).toBe(203);
+    expect(viewport.scrollTop).toBe(182);
+    fireEvent.pointerUp(canvas, { pointerId: 21, clientX: 247, clientY: 218 });
+    expect(view.getState().battle.selectedUnitId).toBeNull();
+
+    // Two-finger pan shifts viewport scroll by midpoint delta without triggering tap selection
+    viewport.scrollLeft = 100;
+    viewport.scrollTop = 90;
+    fireEvent.pointerDown(canvas, { pointerId: 31, clientX: 120, clientY: 140 });
+    fireEvent.pointerDown(canvas, { pointerId: 32, clientX: 220, clientY: 140 });
+    // Move both fingers together by (-40, -30) -> scrollLeft +40, scrollTop +30 (distance unchanged)
+    fireEvent.pointerMove(canvas, { pointerId: 31, clientX: 80, clientY: 110 });
+    fireEvent.pointerMove(canvas, { pointerId: 32, clientX: 180, clientY: 110 });
+    expect(viewport.scrollLeft).toBe(140);
+    expect(viewport.scrollTop).toBe(120);
+    fireEvent.pointerUp(canvas, { pointerId: 32, clientX: 180, clientY: 110 });
+    fireEvent.pointerUp(canvas, { pointerId: 31, clientX: 80, clientY: 110 });
+    expect(view.getState().battle.selectedUnitId).toBeNull();
+  });
 });

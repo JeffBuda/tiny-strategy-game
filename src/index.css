@@ -135,6 +135,8 @@
     image-rendering: crisp-edges;
     image-rendering: pixelated;
     touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
   }
 
   @keyframes drawer-slide-up {

@@ -42,14 +42,24 @@ interface DragGesture {
 }
 
 const IDLE_FRAME_INTERVAL_MS = 50;
+const PAN_DRAG_THRESHOLD_PX = 8;
+const CANVAS_STAGE_PADDING_PX = 16;
 
 interface PointerPoint {
   readonly x: number;
   readonly y: number;
 }
 
+interface PinchMetrics {
+  readonly dist: number;
+  readonly midX: number;
+  readonly midY: number;
+}
+
 interface PinchGesture {
   readonly startDist: number;
+  readonly lastMidX: number;
+  readonly lastMidY: number;
 }
 
 const KEY_DELTAS: Readonly<Record<string, GridCoord | undefined>> = {
@@ -69,12 +79,37 @@ function stepZoomScale(current: ZoomScale, delta: -1 | 1): ZoomScale {
   return scales[nextIdx] ?? current;
 }
 
-function getTwoPointerDistance(pointers: ReadonlyMap<number, PointerPoint>): number | null {
+function getTwoPointerMetrics(pointers: ReadonlyMap<number, PointerPoint>): PinchMetrics | null {
   const iter = pointers.values();
   const a = iter.next();
   const b = iter.next();
   if (a.done || b.done) return null;
-  return Math.max(1, Math.hypot(a.value.x - b.value.x, a.value.y - b.value.y));
+  return {
+    dist: Math.max(1, Math.hypot(a.value.x - b.value.x, a.value.y - b.value.y)),
+    midX: (a.value.x + b.value.x) / 2,
+    midY: (a.value.y + b.value.y) / 2,
+  };
+}
+
+function trySetPointerCapture(canvas: HTMLCanvasElement, pointerId: number): void {
+  if (typeof canvas.setPointerCapture !== 'function') return;
+  try {
+    canvas.setPointerCapture(pointerId);
+  } catch {
+    // Ignore rejection for inactive or synthetic touch pointers on WebKit.
+  }
+}
+
+function tryReleasePointerCapture(canvas: HTMLCanvasElement | null, pointerId: number): void {
+  if (!canvas || typeof canvas.releasePointerCapture !== 'function') return;
+  if (typeof canvas.hasPointerCapture === 'function' && !canvas.hasPointerCapture(pointerId)) {
+    return;
+  }
+  try {
+    canvas.releasePointerCapture(pointerId);
+  } catch {
+    // Ignore release errors when pointer capture was already dropped.
+  }
 }
 
 function tileFromPointer(
@@ -115,10 +150,10 @@ function advanceDragGesture(
   const dx = e.clientX - drag.startClientX;
   const dy = e.clientY - drag.startClientY;
   if (drag.mode === 'pan') {
-    if (Math.hypot(dx, dy) > 8) {
+    if (drag.moved || Math.hypot(dx, dy) > PAN_DRAG_THRESHOLD_PX) {
       viewport.scrollLeft = drag.startScrollLeft - dx;
       viewport.scrollTop = drag.startScrollTop - dy;
-      return { ...drag, moved: true };
+      return drag.moved ? drag : { ...drag, moved: true };
     }
     return drag;
   }
@@ -132,14 +167,18 @@ function advanceDragGesture(
   return drag;
 }
 
-function updatePinchZoom(
+function updatePinchGesture(
   pinch: PinchGesture,
-  currentDist: number,
+  metrics: PinchMetrics,
   canvas: HTMLCanvasElement,
+  viewport: HTMLDivElement,
   scaleRef: React.RefObject<ZoomScale>,
   onScaleChange: (next: ZoomScale) => void
 ): PinchGesture {
-  const ratio = currentDist / pinch.startDist;
+  viewport.scrollLeft -= metrics.midX - pinch.lastMidX;
+  viewport.scrollTop -= metrics.midY - pinch.lastMidY;
+
+  const ratio = metrics.dist / pinch.startDist;
   const delta: -1 | 1 | 0 =
     ratio >= PINCH_ZOOM_IN_RATIO ? 1 : ratio <= PINCH_ZOOM_OUT_RATIO ? -1 : 0;
 
@@ -150,12 +189,12 @@ function updatePinchZoom(
       scaleRef.current = next;
     }
     canvas.style.transform = '';
-    return { startDist: currentDist };
+    return { startDist: metrics.dist, lastMidX: metrics.midX, lastMidY: metrics.midY };
   }
 
   const clamped = Math.max(0.82, Math.min(1.22, ratio));
   canvas.style.transform = `scale(${clamped.toFixed(3)})`;
-  return pinch;
+  return { ...pinch, lastMidX: metrics.midX, lastMidY: metrics.midY };
 }
 
 function finishSinglePointerDrag(
@@ -200,8 +239,14 @@ function renderSnapshotFrame(
 }
 
 function centerTileInViewport(viewport: HTMLDivElement, coord: GridCoord, tilePx: number): void {
-  const targetX = Math.max(0, (coord.x + 0.5) * tilePx - viewport.clientWidth / 2);
-  const targetY = Math.max(0, (coord.y + 0.5) * tilePx - viewport.clientHeight / 2);
+  const targetX = Math.max(
+    0,
+    CANVAS_STAGE_PADDING_PX + (coord.x + 0.5) * tilePx - viewport.clientWidth / 2
+  );
+  const targetY = Math.max(
+    0,
+    CANVAS_STAGE_PADDING_PX + (coord.y + 0.5) * tilePx - viewport.clientHeight / 2
+  );
   if (typeof viewport.scrollTo === 'function') {
     viewport.scrollTo({ left: targetX, top: targetY, behavior: 'smooth' });
     return;
@@ -294,12 +339,16 @@ function useBattlePointerGestures({
       if (!canvas || !viewport) return;
 
       activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      canvas.setPointerCapture(e.pointerId);
+      trySetPointerCapture(canvas, e.pointerId);
 
-      const pinchDist = getTwoPointerDistance(activePointersRef.current);
-      if (pinchDist !== null) {
+      const pinch = getTwoPointerMetrics(activePointersRef.current);
+      if (pinch !== null) {
         dragRef.current = null;
-        pinchRef.current = { startDist: pinchDist };
+        pinchRef.current = {
+          startDist: pinch.dist,
+          lastMidX: pinch.midX,
+          lastMidY: pinch.midY,
+        };
         return;
       }
 
@@ -310,17 +359,16 @@ function useBattlePointerGestures({
         derived.mapWidth,
         derived.mapHeight
       );
-      if (!coord) return;
-      const onSel = isPathDragStart(battle, derived, coord);
+      const pathStart = coord !== null && isPathDragStart(battle, derived, coord) ? coord : null;
       dragRef.current = {
-        mode: onSel ? 'path' : 'pan',
+        mode: pathStart ? 'path' : 'pan',
         pointerId: e.pointerId,
         startClientX: e.clientX,
         startClientY: e.clientY,
         startScrollLeft: viewport.scrollLeft,
         startScrollTop: viewport.scrollTop,
         moved: false,
-        path: onSel ? [coord] : [],
+        path: pathStart ? [pathStart] : [],
       };
     },
     [battle, canvasElRef, derived, viewportRef]
@@ -335,12 +383,15 @@ function useBattlePointerGestures({
       if (activePointersRef.current.has(e.pointerId)) {
         activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       }
-      const pinchDist = pinchRef.current ? getTwoPointerDistance(activePointersRef.current) : null;
-      if (pinchRef.current && pinchDist !== null) {
-        pinchRef.current = updatePinchZoom(
+      const pinchMetrics = pinchRef.current
+        ? getTwoPointerMetrics(activePointersRef.current)
+        : null;
+      if (pinchRef.current && pinchMetrics !== null) {
+        pinchRef.current = updatePinchGesture(
           pinchRef.current,
-          pinchDist,
+          pinchMetrics,
           canvas,
+          viewport,
           scaleRef,
           onScaleChangeRef.current
         );
@@ -358,7 +409,7 @@ function useBattlePointerGestures({
     (e: React.PointerEvent<HTMLCanvasElement>, commitTap: boolean) => {
       const canvas = canvasElRef.current;
       activePointersRef.current.delete(e.pointerId);
-      if (canvas?.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      tryReleasePointerCapture(canvas, e.pointerId);
 
       if (pinchRef.current) {
         if (activePointersRef.current.size < 2) {
@@ -435,6 +486,10 @@ export function BattleCanvas({
   const bindCanvasLoop = useCallback((canvas: HTMLCanvasElement | null) => {
     canvasElRef.current = canvas;
     if (!canvas) return;
+    const preventNativeTouchScroll = (event: TouchEvent): void => {
+      if (event.cancelable) event.preventDefault();
+    };
+    canvas.addEventListener('touchmove', preventNativeTouchScroll, { passive: false });
     let rafId = 0;
     let lastDrawMs = -Infinity;
     let lastDrawnSnap: RenderFrameSnapshot | null = null;
@@ -454,7 +509,10 @@ export function BattleCanvas({
       rafId = window.requestAnimationFrame(frame);
     };
     rafId = window.requestAnimationFrame(frame);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      canvas.removeEventListener('touchmove', preventNativeTouchScroll);
+      window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const { handlePointerDown, handlePointerMove, releasePointer } = useBattlePointerGestures({
@@ -493,16 +551,16 @@ export function BattleCanvas({
         aria-label="Tiny Strategy Game tactical battle map"
         data-testid="battle-viewport"
         onKeyDown={handleKeyDown}
-        className="h-full w-full overflow-auto focus:ring-2 focus:ring-ring focus:outline-hidden focus:ring-inset"
+        className="h-full w-full overflow-auto overscroll-contain focus:ring-2 focus:ring-ring focus:outline-hidden focus:ring-inset"
       >
-        <div className="flex min-h-full min-w-full items-center justify-center p-4">
+        <div className="flex min-h-full w-fit min-w-full items-center justify-center p-4">
           <canvas
             ref={bindCanvasLoop}
             width={canvasW}
             height={canvasH}
             data-testid="battle-canvas"
             style={{ width: `${cssW}px`, height: `${cssH}px` }}
-            className="pixelated-canvas block origin-center transition-transform duration-75 select-none"
+            className="pixelated-canvas block shrink-0 origin-center transition-transform duration-75 select-none"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={(e) => releasePointer(e, true)}
