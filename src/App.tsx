@@ -94,7 +94,7 @@ export function App() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="flex min-h-(--app-height) flex-col bg-background text-foreground">
       <PwaUpdatePrompt />
 
       {game.state.gamePhase === 'BATTLE' ? (
