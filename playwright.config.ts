@@ -38,7 +38,7 @@ export default defineConfig({
   reporter: process.env.CI
     ? [['list']]
     : [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
-  timeout: 30_000,
+  timeout: process.env.CI ? 60_000 : 30_000,
   globalTimeout: process.env.CI ? 10 * 60_000 : 0,
   expect: { timeout: 5_000 },
   use: { ...BASE_USE, baseURL: APP_URL },

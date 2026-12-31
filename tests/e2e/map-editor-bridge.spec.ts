@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { dismissWelcomeBannerIfPresent, trackPageErrors, waitForSavedBattleState } from './helpers';
+import {
+  dismissWelcomeBannerIfPresent,
+  finishAiTurn,
+  trackPageErrors,
+  waitForSavedBattleState,
+} from './helpers';
 
 test.describe('Map Editor -> Playable Match E2E bridge & reload persistence', () => {
   test('creates, validates, saves, launches custom map, plays 2 full turns, reloads, and resumes cleanly', async ({
@@ -36,15 +41,11 @@ test.describe('Map Editor -> Playable Match E2E bridge & reload persistence', ()
 
     // 4. Play Turn 1: End Turn -> Cobalt AI completes -> Day 2 Crimson
     await page.getByTestId('btn-battle-end-turn').click();
-    await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 1 · Cobalt');
-    await page.getByTestId('btn-ai-skip').click();
-    await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 2 · Crimson');
+    await finishAiTurn(page, 'Day 2 · Crimson');
 
     // 5. Play Turn 2: End Turn -> Cobalt AI completes -> Day 3 Crimson
     await page.getByTestId('btn-battle-end-turn').click();
-    await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 2 · Cobalt');
-    await page.getByTestId('btn-ai-skip').click();
-    await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 3 · Crimson');
+    await finishAiTurn(page, 'Day 3 · Crimson');
 
     // 6. Wait for IndexedDB persistence commit, reload page, and verify clean resume
     await waitForSavedBattleState(page, { turn: 3, mapName: customName });
