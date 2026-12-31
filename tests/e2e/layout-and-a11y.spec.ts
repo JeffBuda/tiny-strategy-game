@@ -141,6 +141,102 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
       expect(afterPan).not.toBeNull();
       expect(afterPan?.scrollLeft).toBeGreaterThanOrEqual(100);
       expect(afterPan?.scrollTop).toBeGreaterThanOrEqual(70);
+
+      // Pan back all the way to the leftmost column (scrollLeft === 0) via touch drag
+      const afterPanLeft = await page.evaluate(
+        ({ sx, sy }) => {
+          const vp = document.querySelector<HTMLElement>('[data-testid="battle-viewport"]');
+          const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="battle-canvas"]');
+          if (!vp || !canvas) return null;
+          vp.scrollLeft = vp.scrollWidth;
+          const maxScrollLeft = vp.scrollLeft;
+          // Two consecutive right-ward drags from left-ish area pan all the way back to scrollLeft = 0
+          for (let i = 0; i < 4 && vp.scrollLeft > 0; i += 1) {
+            const start = Math.max(40, sx - 120);
+            const end = start + 260;
+            canvas.dispatchEvent(
+              new PointerEvent('pointerdown', {
+                bubbles: true,
+                pointerId: 20 + i,
+                pointerType: 'touch',
+                isPrimary: true,
+                clientX: start,
+                clientY: sy,
+              })
+            );
+            canvas.dispatchEvent(
+              new PointerEvent('pointermove', {
+                bubbles: true,
+                pointerId: 20 + i,
+                pointerType: 'touch',
+                isPrimary: true,
+                clientX: end,
+                clientY: sy,
+              })
+            );
+            canvas.dispatchEvent(
+              new PointerEvent('pointerup', {
+                bubbles: true,
+                pointerId: 20 + i,
+                pointerType: 'touch',
+                isPrimary: true,
+                clientX: end,
+                clientY: sy,
+              })
+            );
+          }
+          const vpRect = vp.getBoundingClientRect();
+          const cRect = canvas.getBoundingClientRect();
+          return {
+            maxScrollLeft,
+            scrollLeft: vp.scrollLeft,
+            canvasLeft: cRect.left,
+            vpLeft: vpRect.left,
+          };
+        },
+        { sx: startX, sy: startY }
+      );
+
+      expect(afterPanLeft).not.toBeNull();
+      expect(afterPanLeft?.maxScrollLeft).toBeGreaterThan(200);
+      expect(afterPanLeft?.scrollLeft).toBe(0);
+      expect(afterPanLeft?.canvasLeft).toBeGreaterThanOrEqual(afterPanLeft?.vpLeft ?? 0);
     }
+  });
+
+  test('renders Map Editor with viewport-locked HUD/map/bottom drawer cleanly on mobile and desktop and passes axe', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./');
+    await page.getByTestId('drawer-tab-game').click();
+    await page.getByTestId('btn-open-map-editor').click();
+    await expect(page.getByTestId('map-editor-screen')).toBeVisible();
+
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
+    );
+    expect(mobileOverflow).toBe(false);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    for (const tab of ['palette', 'tools', 'map', 'library']) {
+      await page.getByTestId(`editor-drawer-tab-${tab}`).click();
+      await expect(page.getByTestId('editor-drawer-sheet')).toBeVisible();
+      const tabOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      );
+      expect(tabOverflow).toBe(false);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    }
+    await page.getByTestId('btn-editor-drawer-collapse').click();
+    await expect(page.getByTestId('editor-drawer-sheet')).not.toBeVisible();
+
+    // Desktop viewport check
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const desktopOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
+    );
+    expect(desktopOverflow).toBe(false);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 });

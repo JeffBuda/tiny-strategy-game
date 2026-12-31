@@ -9,9 +9,13 @@ const reduce = createGameReducer();
 
 class MockPointerEvent extends MouseEvent {
   readonly pointerId: number;
+  readonly pointerType: string;
+  readonly isPrimary: boolean;
   constructor(type: string, params: PointerEventInit = {}) {
     super(type, params);
     this.pointerId = params.pointerId ?? 1;
+    this.pointerType = params.pointerType ?? '';
+    this.isPrimary = params.isPrimary ?? false;
   }
 }
 
@@ -338,8 +342,11 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
     const viewport = screen.getByTestId('battle-viewport');
     const wrapper = viewport.firstElementChild;
 
+    expect(viewport).toHaveClass('touch-none');
     expect(wrapper).toHaveClass('w-fit', 'min-w-full');
-    expect(canvas).toHaveClass('shrink-0');
+    expect(wrapper).not.toHaveClass('justify-center');
+    expect(wrapper).not.toHaveClass('items-center');
+    expect(canvas).toHaveClass('m-auto', 'shrink-0');
 
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
       x: 16,
@@ -362,12 +369,66 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
       throw new Error('NotFoundError');
     });
 
-    // Non-passive touchmove on canvas calls preventDefault so iOS does not hijack panning
+    // Non-passive touchmove on canvas or viewport calls preventDefault so iOS does not hijack panning
     const touchMove = new Event('touchmove', { bubbles: true, cancelable: true });
     canvas.dispatchEvent(touchMove);
     expect(touchMove.defaultPrevented).toBe(true);
 
+    // At 2x zoom, pan from far right all the way back to the left edge (scrollLeft = 0)
+    // including immediate direction reversal after clamping at max scroll and at 0
+    Object.defineProperty(viewport, 'clientWidth', { value: 390, configurable: true });
+    Object.defineProperty(viewport, 'scrollWidth', { value: 800, configurable: true });
+    Object.defineProperty(viewport, 'clientHeight', { value: 548, configurable: true });
+    Object.defineProperty(viewport, 'scrollHeight', { value: 608, configurable: true });
+
+    viewport.scrollLeft = 360;
+    viewport.scrollTop = 40;
+    fireEvent.pointerDown(canvas, { pointerId: 19, clientX: 250, clientY: 200 });
+    // Drag past right clamp (410), then reverse right to pan left immediately without dead zone
+    fireEvent.pointerMove(canvas, { pointerId: 19, clientX: 100, clientY: 200 });
+    expect(viewport.scrollLeft).toBe(410);
+    fireEvent.pointerMove(canvas, { pointerId: 19, clientX: 150, clientY: 200 });
+    expect(viewport.scrollLeft).toBe(360);
+    // Continue dragging right onto window outside viewport -> reaches scrollLeft = 0
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { pointerId: 19, clientX: 560, clientY: 200 })
+    );
+    expect(viewport.scrollLeft).toBe(0);
+    window.dispatchEvent(
+      new PointerEvent('pointerup', { pointerId: 19, clientX: 560, clientY: 200 })
+    );
+    expect(view.getState().battle.selectedUnitId).toBeNull();
+
+    // Dragging starting from the stage padding around the canvas also pans and handles window cancel
+    viewport.scrollLeft = 180;
+    fireEvent.pointerDown(viewport, { pointerId: 20, clientX: 10, clientY: 200 });
+    fireEvent.pointerMove(viewport, { pointerId: 20, clientX: 110, clientY: 200 });
+    expect(viewport.scrollLeft).toBe(80);
+    window.dispatchEvent(
+      new PointerEvent('pointercancel', { pointerId: 20, clientX: 110, clientY: 200 })
+    );
+
+    // Ignore secondary mouse button presses
+    viewport.scrollLeft = 120;
+    fireEvent.pointerDown(canvas, {
+      pointerId: 22,
+      pointerType: 'mouse',
+      button: 2,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(canvas, {
+      pointerId: 22,
+      pointerType: 'mouse',
+      button: 2,
+      clientX: 200,
+      clientY: 100,
+    });
+    expect(viewport.scrollLeft).toBe(120);
+
     // Zoom to 3x and pan with single finger, including returning within the 8px dead-zone
+    Object.defineProperty(viewport, 'scrollWidth', { value: 1184, configurable: true });
+    Object.defineProperty(viewport, 'scrollHeight', { value: 896, configurable: true });
     await user.click(screen.getByTestId('btn-zoom-3x'));
     expect(canvas).toHaveAttribute('width', '2304');
 
@@ -384,7 +445,7 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
     fireEvent.pointerUp(canvas, { pointerId: 21, clientX: 247, clientY: 218 });
     expect(view.getState().battle.selectedUnitId).toBeNull();
 
-    // Two-finger pan shifts viewport scroll by midpoint delta without triggering tap selection
+    // Two-finger pan shifts viewport scroll by midpoint delta and hands off smoothly to 1-finger pan
     viewport.scrollLeft = 100;
     viewport.scrollTop = 90;
     fireEvent.pointerDown(canvas, { pointerId: 31, clientX: 120, clientY: 140 });
@@ -394,8 +455,24 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
     fireEvent.pointerMove(canvas, { pointerId: 32, clientX: 180, clientY: 110 });
     expect(viewport.scrollLeft).toBe(140);
     expect(viewport.scrollTop).toBe(120);
+    // Lift second finger and keep dragging first finger right -> pans all the way back to scrollLeft = 0
     fireEvent.pointerUp(canvas, { pointerId: 32, clientX: 180, clientY: 110 });
-    fireEvent.pointerUp(canvas, { pointerId: 31, clientX: 80, clientY: 110 });
+    fireEvent.pointerMove(canvas, { pointerId: 31, clientX: 260, clientY: 110 });
+    expect(viewport.scrollLeft).toBe(0);
+    fireEvent.pointerUp(canvas, { pointerId: 31, clientX: 260, clientY: 110 });
     expect(view.getState().battle.selectedUnitId).toBeNull();
+
+    // A new primary pointer clears any orphaned ghost pointer so 1-finger panning never locks into pinch
+    fireEvent.pointerDown(canvas, { pointerId: 40, clientX: 100, clientY: 100 });
+    viewport.scrollLeft = 150;
+    fireEvent.pointerDown(canvas, {
+      pointerId: 41,
+      isPrimary: true,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(canvas, { pointerId: 41, clientX: 260, clientY: 100 });
+    expect(viewport.scrollLeft).toBe(0);
+    fireEvent.pointerUp(canvas, { pointerId: 41, clientX: 260, clientY: 100 });
   });
 });
