@@ -667,22 +667,18 @@ export function BattleScreen({
 
   if (showEditor) {
     return (
-      <div className="min-h-dvh bg-background p-4 text-foreground sm:p-6">
-        <main>
-          <MapEditorScreen
-            themeId={battle.themeId}
-            initialMap={battle.customMap}
-            onPlayCustomMap={(map) => {
-              onDispatch({
-                type: 'BATTLE_START_CUSTOM_MAP',
-                payload: { map, options: { themeId: battle.themeId } },
-              });
-              setShowEditor(false);
-            }}
-            onClose={() => setShowEditor(false)}
-          />
-        </main>
-      </div>
+      <MapEditorScreen
+        themeId={battle.themeId}
+        initialMap={battle.customMap}
+        onPlayCustomMap={(map) => {
+          onDispatch({
+            type: 'BATTLE_START_CUSTOM_MAP',
+            payload: { map, options: { themeId: battle.themeId } },
+          });
+          setShowEditor(false);
+        }}
+        onClose={() => setShowEditor(false)}
+      />
     );
   }
 

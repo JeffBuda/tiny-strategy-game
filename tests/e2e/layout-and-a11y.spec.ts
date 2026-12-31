@@ -203,4 +203,40 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
       expect(afterPanLeft?.canvasLeft).toBeGreaterThanOrEqual(afterPanLeft?.vpLeft ?? 0);
     }
   });
+
+  test('renders Map Editor with viewport-locked HUD/map/bottom drawer cleanly on mobile and desktop and passes axe', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./');
+    await page.getByTestId('drawer-tab-game').click();
+    await page.getByTestId('btn-open-map-editor').click();
+    await expect(page.getByTestId('map-editor-screen')).toBeVisible();
+
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
+    );
+    expect(mobileOverflow).toBe(false);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    for (const tab of ['palette', 'tools', 'map', 'library']) {
+      await page.getByTestId(`editor-drawer-tab-${tab}`).click();
+      await expect(page.getByTestId('editor-drawer-sheet')).toBeVisible();
+      const tabOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      );
+      expect(tabOverflow).toBe(false);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    }
+    await page.getByTestId('btn-editor-drawer-collapse').click();
+    await expect(page.getByTestId('editor-drawer-sheet')).not.toBeVisible();
+
+    // Desktop viewport check
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const desktopOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
+    );
+    expect(desktopOverflow).toBe(false);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
 });

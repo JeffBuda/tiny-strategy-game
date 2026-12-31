@@ -137,17 +137,28 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
     await expect(page.getByTestId('hud-title')).toHaveText('Island Strait Skirmish');
   });
 
-  test('creates, saves, and plays a custom map in the Map Editor from Game drawer tab', async ({
+  test('creates, saves, and plays a custom map in the Map Editor HUD/drawer flow', async ({
     page,
   }) => {
     await page.goto('./');
     await page.getByTestId('drawer-tab-game').click();
     await page.getByTestId('btn-open-map-editor').click();
     await expect(page.getByTestId('map-editor-screen')).toBeVisible();
+    await expect(page.getByTestId('editor-top-hud')).toBeVisible();
+    await expect(page.getByTestId('editor-hud-bar')).toBeVisible();
+    await expect(page.getByTestId('editor-drawer-bar')).toBeVisible();
     await expect(page.getByTestId('editor-validation-ok')).toBeVisible();
 
+    // Rename map inside Map bottom drawer tab
+    await page.getByTestId('editor-drawer-tab-map').click();
     await page.getByTestId('input-editor-map-name').fill('Cobalt Crossing');
+    await expect(page.getByTestId('editor-hud-title')).toHaveText('Cobalt Crossing');
+
+    // Pick Forest brush inside Palette drawer tab (auto-closes drawer back to canvas)
+    await page.getByTestId('editor-drawer-tab-palette').click();
     await page.getByTestId('btn-terrain-forest').click();
+    await expect(page.getByTestId('editor-drawer-sheet')).not.toBeVisible();
+
     await page.getByTestId('map-editor-canvas').click({ position: { x: 80, y: 80 } });
     await page.getByTestId('btn-editor-save').click();
     await expect(page.getByTestId('editor-notice')).toContainText('Saved "Cobalt Crossing"');
