@@ -304,14 +304,68 @@ export function findShortestPath(
   return reconstructPath(best, destKey);
 }
 
+interface TraversedStep {
+  readonly coord: Coordinates;
+  readonly moveCost: number;
+  readonly fuelSpent: number;
+}
+
 interface WalkState {
   readonly ok: boolean;
   readonly reason: string;
   readonly halted: boolean;
   readonly moveCost: number;
   readonly fuelSpent: number;
-  readonly traversed: readonly Coordinates[];
+  readonly traversed: readonly TraversedStep[];
   readonly ambushedBy: MoveAmbushInfo | null;
+}
+
+function backtrackToUnoccupiedStep(
+  traversed: readonly TraversedStep[],
+  state: TacticalGameState,
+  unit: TacticalUnit
+): readonly TraversedStep[] {
+  const lastFreeIdx = traversed.reduce((bestIdx, entry, idx) => {
+    if (coordsEqual(entry.coord, unit.position)) return idx;
+    const occupant = findOnMapUnitAt(state, entry.coord);
+    return !occupant || occupant.id === unit.id ? idx : bestIdx;
+  }, 0);
+  return traversed.slice(0, lastFreeIdx + 1);
+}
+
+function resolveOccupiedStep(
+  acc: WalkState,
+  nextCoord: Coordinates,
+  isLast: boolean,
+  state: TacticalGameState,
+  config: TacticalGameConfig,
+  unit: TacticalUnit,
+  occupant: TacticalUnit,
+  allowOccupiedEnd: boolean
+): WalkState | null {
+  if (occupant.owner === unit.owner) {
+    return isLast && !allowOccupiedEnd
+      ? { ...acc, ok: false, reason: 'cannot end move on an occupied friendly tile' }
+      : null;
+  }
+  const visible = isUnitVisibleToPlayer(state, config, occupant.id, unit.owner);
+  const blocks = enemyBlocksPassThrough(config, unit, occupant);
+  if (!visible) {
+    if (!blocks && !isLast) return null;
+    const safeTraversed = backtrackToUnoccupiedStep(acc.traversed, state, unit);
+    const safeLast = safeTraversed.at(-1);
+    return {
+      ...acc,
+      halted: true,
+      moveCost: safeLast?.moveCost ?? 0,
+      fuelSpent: safeLast?.fuelSpent ?? 0,
+      traversed: safeTraversed,
+      ambushedBy: { unitId: occupant.id, coord: nextCoord },
+    };
+  }
+  return isLast || blocks
+    ? { ...acc, ok: false, reason: `path blocked by enemy unit "${occupant.id}"` }
+    : null;
 }
 
 function walkPathStep(
@@ -326,7 +380,7 @@ function walkPathStep(
   allowOccupiedEnd: boolean
 ): WalkState {
   if (!acc.ok || acc.halted) return acc;
-  const prevCoord = acc.traversed.at(-1) ?? unit.position;
+  const prevCoord = acc.traversed.at(-1)?.coord ?? unit.position;
   if (!inBounds(state, nextCoord)) {
     return {
       ...acc,
@@ -356,37 +410,26 @@ function walkPathStep(
     };
   }
 
-  const isLast = idx === totalSteps - 1;
   const occupant = findOnMapUnitAt(state, nextCoord);
   if (occupant && occupant.id !== unit.id) {
-    if (occupant.owner === unit.owner) {
-      if (isLast && !allowOccupiedEnd) {
-        return { ...acc, ok: false, reason: 'cannot end move on an occupied friendly tile' };
-      }
-    } else {
-      const visible = isUnitVisibleToPlayer(state, config, occupant.id, unit.owner);
-      const blocks = enemyBlocksPassThrough(config, unit, occupant);
-      if (!visible) {
-        if (blocks || isLast) {
-          return {
-            ...acc,
-            halted: true,
-            ambushedBy: { unitId: occupant.id, coord: nextCoord },
-          };
-        }
-      } else {
-        if (isLast || blocks) {
-          return { ...acc, ok: false, reason: `path blocked by enemy unit "${occupant.id}"` };
-        }
-      }
-    }
+    const blocked = resolveOccupiedStep(
+      acc,
+      nextCoord,
+      idx === totalSteps - 1,
+      state,
+      config,
+      unit,
+      occupant,
+      allowOccupiedEnd
+    );
+    if (blocked) return blocked;
   }
 
   return {
     ...acc,
     moveCost: nextMove,
     fuelSpent: nextFuel,
-    traversed: [...acc.traversed, nextCoord],
+    traversed: [...acc.traversed, { coord: nextCoord, moveCost: nextMove, fuelSpent: nextFuel }],
   };
 }
 
@@ -432,7 +475,7 @@ export function validateMovePath(
     halted: false,
     moveCost: 0,
     fuelSpent: 0,
-    traversed: [unit.position],
+    traversed: [{ coord: unit.position, moveCost: 0, fuelSpent: 0 }],
     ambushedBy: null,
   };
   const walked = steps.reduce<WalkState>(
@@ -451,10 +494,11 @@ export function validateMovePath(
     initial
   );
   if (!walked.ok) return { ok: false, reason: walked.reason };
+  const traversedCoords = walked.traversed.map((entry) => entry.coord);
   return {
     ok: true,
-    finalCoord: walked.traversed.at(-1) ?? unit.position,
-    traversedPath: walked.traversed,
+    finalCoord: traversedCoords.at(-1) ?? unit.position,
+    traversedPath: traversedCoords,
     moveCost: walked.moveCost,
     fuelSpent: walked.fuelSpent,
     ambushedBy: walked.ambushedBy,
