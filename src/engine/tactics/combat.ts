@@ -141,21 +141,13 @@ function computeStrikeDamage(
 
 function checkTurnAttackConstraints(
   state: TacticalGameState,
-  attacker: TacticalUnit,
-  attackerSpec: UnitArchetypeConfig
+  attacker: TacticalUnit
 ): string | null {
   if (attacker.owner !== state.activePlayerId) {
     return 'attacker does not belong to active player';
   }
   if (attacker.hasActed) {
     return 'attacker has already acted this turn';
-  }
-  if (
-    state.pendingAction?.unitId === attacker.id &&
-    state.pendingAction.moved &&
-    !attackerSpec.canMoveAndFire
-  ) {
-    return `${attacker.type} cannot fire after moving`;
   }
   return null;
 }
@@ -186,8 +178,15 @@ function validateAttackEligibility(
   const attackerSpec = config.units[attacker.type];
   if (!attackerSpec) return { ok: false, reason: `unknown attacker archetype "${attacker.type}"` };
   if (enforceActiveTurn) {
-    const turnErr = checkTurnAttackConstraints(state, attacker, attackerSpec);
+    const turnErr = checkTurnAttackConstraints(state, attacker);
     if (turnErr !== null) return { ok: false, reason: turnErr };
+  }
+  if (
+    state.pendingAction?.unitId === attacker.id &&
+    state.pendingAction.moved &&
+    !attackerSpec.canMoveAndFire
+  ) {
+    return { ok: false, reason: `${attacker.type} cannot fire after moving` };
   }
   if (!isUnitVisibleToPlayer(state, config, defenderId, attacker.owner)) {
     return { ok: false, reason: 'target unit is not visible' };

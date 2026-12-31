@@ -698,6 +698,38 @@ describe('tacticsSession + curated JSON maps + live adapter', () => {
     }
   });
 
+  it('does not lock targets or enable Fire after moving an indirect unit (sp_artillery)', () => {
+    let state = createInitialGameState('starter-seed-1');
+
+    // Select Paladin SP Artillery at (2, 5) and move to (5, 6) — distance 2 from p2-cruiser-1 at (6, 5)
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 5 } });
+    expect(state.battle.selectedUnitId).toBe('p1-arty-1');
+
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 5, y: 6 } });
+    expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-arty-1');
+    expect(state.battle.tactical.pendingAction?.moved).toBe(true);
+    expect(state.battle.targetMode).toBeNull();
+    expect(state.battle.statusMessage).toContain('cannot fire after moving');
+
+    const movedView = deriveBattleView(state.battle);
+    expect(movedView.canFire).toBe(false);
+    expect(movedView.lockedForecast).toBeNull();
+    expect(movedView.attackRangeCoords).toEqual([]);
+    expect(movedView.canWait).toBe(true);
+    expect(movedView.canUndo).toBe(true);
+
+    // Tapping an enemy within nominal range (6, 5) must not lock target or enable Fire
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 6, y: 5 } });
+    expect(state.battle.targetMode).toBeNull();
+    expect(state.battle.statusMessage).toBe('Paladin cannot fire after moving — Wait or Undo.');
+    expect(deriveBattleView(state.battle).canFire).toBe(false);
+
+    // Undo restores the artillery to (2, 5) in a single click since no bogus targetMode was set
+    state = reduce(deepFreeze(state), { type: 'BATTLE_CANCEL' });
+    expect(state.battle.tactical.pendingAction).toBeNull();
+    expect(state.battle.tactical.units['p1-arty-1']?.position).toEqual({ x: 2, y: 5 });
+  });
+
   it('cycles Next Unit across unassigned units and Previous Unit across assigned units in reverse assignment order', () => {
     let state = createInitialGameState('unit-focus-cycle-seed');
 
