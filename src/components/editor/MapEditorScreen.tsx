@@ -1,35 +1,27 @@
-import { useCallback, useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Download,
-  Eraser,
-  FlipHorizontal2,
-  FolderOpen,
-  PaintBucket,
-  Pencil,
-  Play,
-  Redo2,
-  Save,
-  Trash2,
-  Undo2,
-} from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
 import { STATE_VISUALS, type ZoomScale } from '@/art/state-visuals.config';
-import { SpritePreviewBadge } from '@/components/battle/SpritePreviewBadge';
+import {
+  EditorBottomDrawerNav,
+  EditorBottomDrawerSheet,
+  type EditorDrawerTabId,
+} from '@/components/editor/EditorBottomDrawer';
+import { EditorHudBar } from '@/components/editor/EditorHudBar';
+import { EditorTopHud } from '@/components/editor/EditorTopHud';
 import { MapEditorCanvas } from '@/components/editor/MapEditorCanvas';
-import { MapLibraryModal } from '@/components/editor/MapLibraryModal';
+import { LibraryDrawerTab } from '@/components/editor/drawer/LibraryDrawerTab';
+import { MapSettingsDrawerTab } from '@/components/editor/drawer/MapSettingsDrawerTab';
+import { PaletteDrawerTab } from '@/components/editor/drawer/PaletteDrawerTab';
+import { ToolsDrawerTab } from '@/components/editor/drawer/ToolsDrawerTab';
+import type { EditorCanvasMode } from '@/components/editor/editorConstants';
 import { ActionButton } from '@/components/elements/ActionButton';
-import { SelectField, TextField } from '@/components/elements/InputControls';
-import { StatusBadge } from '@/components/elements/StatusBadge';
-import type { BattleThemeId } from '@/engine/battle.types';
+import type { BattleThemeId, GridCoord } from '@/engine/battle.types';
 import {
   applyEditorToolAt,
   clearEditorMap,
   createMapEditorSession,
   createStarterCustomMap,
   getAllTerrainHelpCards,
-  loadMapEditorConfig,
   redoEditor,
   resizeEditorMap,
   serializeCustomMapJson,
@@ -41,8 +33,6 @@ import {
   updateEditorMeta,
   validateCustomMapForUi,
   type CustomMapDocument,
-  type EditorPropertyOwner,
-  type EditorSymmetry,
   type EditorTool,
   type MapEditorSession,
   type MapValidationResult,
@@ -58,411 +48,162 @@ export interface MapEditorScreenProps {
   readonly onClose: () => void;
 }
 
-const PROPERTY_TERRAINS = new Set(['hq', 'city', 'factory', 'airport', 'port']);
-const EDITOR_CFG = loadMapEditorConfig();
-
-const WIDTH_OPTIONS = Array.from(
-  { length: EDITOR_CFG.maxWidth - EDITOR_CFG.minWidth + 1 },
-  (_, idx) => {
-    const val = EDITOR_CFG.minWidth + idx;
-    return { value: String(val), label: `${val} W` };
-  }
-);
-
-const HEIGHT_OPTIONS = Array.from(
-  { length: EDITOR_CFG.maxHeight - EDITOR_CFG.minHeight + 1 },
-  (_, idx) => {
-    const val = EDITOR_CFG.minHeight + idx;
-    return { value: String(val), label: `${val} H` };
-  }
-);
-
-const FUNDS_OPTIONS = [1000, 2000, 4000, 6000, 8000, 10000, 15000, 20000].map((g) => ({
-  value: String(g),
-  label: `${g}G`,
-}));
-
-const SYMMETRY_MODES: readonly { readonly id: EditorSymmetry; readonly label: string }[] = [
-  { id: 'none', label: 'Off' },
-  { id: 'horizontal', label: 'Horiz' },
-  { id: 'vertical', label: 'Vert' },
-  { id: 'rotational', label: '180°' },
-];
-
-const OWNERS: readonly {
-  readonly id: EditorPropertyOwner;
-  readonly label: string;
-  readonly atlasFaction: 'neutral' | 'crimson' | 'cobalt' | 'amber' | 'emerald';
-}[] = [
-  { id: null, label: 'Neutral', atlasFaction: 'neutral' },
-  { id: 'p1', label: 'Crimson', atlasFaction: 'crimson' },
-  { id: 'p2', label: 'Cobalt', atlasFaction: 'cobalt' },
-  { id: 'p3', label: 'Amber', atlasFaction: 'amber' },
-  { id: 'p4', label: 'Emerald', atlasFaction: 'emerald' },
-];
-
-function ownerToFaction(
-  owner: EditorPropertyOwner
-): 'neutral' | 'crimson' | 'cobalt' | 'amber' | 'emerald' {
-  if (owner === 'p1') return 'crimson';
-  if (owner === 'p2') return 'cobalt';
-  if (owner === 'p3') return 'amber';
-  if (owner === 'p4') return 'emerald';
-  return 'neutral';
-}
-
-function ValidationBanner({ validation }: { readonly validation: MapValidationResult }) {
-  if (validation.ok) {
-    return (
-      <section
-        data-testid="editor-validation-ok"
-        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-success-border bg-success-bg px-3 py-2 text-label text-success"
-      >
-        <span className="inline-flex items-center gap-1.5 font-semibold">
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{`Playable Map · ${validation.activePlayers.length} Players Ready`}</span>
-        </span>
-        {validation.warnings.length > 0 ? (
-          <span className="text-warning">{validation.warnings[0]?.message}</span>
-        ) : null}
-      </section>
-    );
-  }
-
-  return (
-    <section
-      data-testid="editor-validation-errors"
-      className="flex flex-col gap-1 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-label text-destructive"
-    >
-      <p className="inline-flex items-center gap-1.5 font-bold">
-        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>Fix before playing:</span>
-      </p>
-      <ul className="list-disc pl-5">
-        {validation.errors.map((err) => (
-          <li key={`${err.code}-${err.message}`}>{err.message}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function EditorToolControls({
-  session,
-  scale,
-  onTool,
-  onSymmetry,
-  onResize,
-  onFunds,
-  onScale,
-  onClear,
+function EditorStageOverlays({
+  notice,
+  validation,
+  onDismissNotice,
 }: {
-  readonly session: MapEditorSession;
-  readonly scale: ZoomScale;
-  readonly onTool: (t: EditorTool) => void;
-  readonly onSymmetry: (s: EditorSymmetry) => void;
-  readonly onResize: (w: number, h: number) => void;
-  readonly onFunds: (funds: number) => void;
-  readonly onScale: (s: ZoomScale) => void;
-  readonly onClear: () => void;
+  readonly notice: string | null;
+  readonly validation: MapValidationResult;
+  readonly onDismissNotice: () => void;
 }) {
-  const { draft } = session;
-  const currentFunds = String(draft.startingFunds.p1 ?? EDITOR_CFG.defaultStartingFunds);
+  if (!notice && validation.ok) return null;
 
   return (
-    <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3">
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Editor tools">
-        <ActionButton
-          size="sm"
-          variant={session.tool === 'brush' ? 'default' : 'outline'}
-          data-testid="btn-tool-brush"
-          onClick={() => onTool('brush')}
+    <div className="pointer-events-none absolute top-2 right-2 left-2 z-20 flex flex-col items-start gap-2 pr-40 sm:pr-44">
+      {notice ? (
+        <section
+          data-testid="editor-notice"
+          className="pointer-events-auto flex max-w-md items-center gap-2 rounded-full border border-primary/50 bg-card/95 py-1 pr-1.5 pl-3 text-label font-semibold text-foreground shadow-md backdrop-blur-xs"
         >
-          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Brush</span>
-        </ActionButton>
-        <ActionButton
-          size="sm"
-          variant={session.tool === 'fill' ? 'default' : 'outline'}
-          data-testid="btn-tool-fill"
-          onClick={() => onTool('fill')}
-        >
-          <PaintBucket className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Fill</span>
-        </ActionButton>
-        <ActionButton
-          size="sm"
-          variant={session.tool === 'eraser' ? 'default' : 'outline'}
-          data-testid="btn-tool-eraser"
-          onClick={() => onTool('eraser')}
-        >
-          <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Eraser</span>
-        </ActionButton>
-      </div>
-
-      <div
-        className="flex flex-wrap items-center gap-1.5"
-        role="group"
-        aria-label="Mirror symmetry"
-      >
-        <span className="inline-flex items-center gap-1 text-label font-semibold text-muted-foreground">
-          <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Mirror:</span>
-        </span>
-        {SYMMETRY_MODES.map((m) => (
+          <span className="truncate">{notice}</span>
           <ActionButton
-            key={m.id}
             size="sm"
-            variant={session.symmetry === m.id ? 'default' : 'outline'}
-            data-testid={`btn-sym-${m.id}`}
-            onClick={() => onSymmetry(m.id)}
+            variant="ghost"
+            data-testid="btn-dismiss-editor-notice"
+            aria-label="Dismiss notice"
+            className="h-7 min-h-0 w-7 shrink-0 rounded-full p-0"
+            onClick={onDismissNotice}
           >
-            {m.label}
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
           </ActionButton>
-        ))}
-      </div>
+        </section>
+      ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="w-20">
-          <SelectField
-            ariaLabel="Map width"
-            value={String(draft.width)}
-            options={WIDTH_OPTIONS}
-            onChange={(val) => onResize(Number(val), draft.height)}
-          />
-        </div>
-        <div className="w-20">
-          <SelectField
-            ariaLabel="Map height"
-            value={String(draft.height)}
-            options={HEIGHT_OPTIONS}
-            onChange={(val) => onResize(draft.width, Number(val))}
-          />
-        </div>
-        <div className="w-24">
-          <SelectField
-            ariaLabel="Starting funds"
-            value={currentFunds}
-            options={FUNDS_OPTIONS}
-            onChange={(val) => onFunds(Number(val))}
-          />
-        </div>
-        {STATE_VISUALS.allowedScales.map((z) => (
-          <ActionButton
-            key={z}
-            size="sm"
-            variant={scale === z ? 'default' : 'outline'}
-            onClick={() => onScale(z)}
-          >
-            {`${z}×`}
-          </ActionButton>
-        ))}
-        <ActionButton size="sm" variant="outline" data-testid="btn-editor-clear" onClick={onClear}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Clear</span>
-        </ActionButton>
-      </div>
-    </section>
+      {!validation.ok ? (
+        <section
+          data-testid="editor-validation-errors"
+          className="pointer-events-auto flex max-w-md flex-col gap-1 rounded-2xl border border-danger-border bg-danger-bg/95 px-3 py-2 text-label text-danger shadow-lg backdrop-blur-xs"
+        >
+          <p className="inline-flex items-center gap-1.5 font-bold">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Fix before playing:</span>
+          </p>
+          <ul className="list-disc pl-5">
+            {validation.errors.map((err) => (
+              <li key={`${err.code}-${err.message}`}>{err.message}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
   );
 }
 
-function TerrainPalettePanel({
+function EditorDrawerContainer({
   themeId,
   session,
+  canvasMode,
+  validation,
+  activeTab,
+  savedMaps,
+  onCloseDrawer,
   onSelectTerrain,
   onSelectOwner,
+  onSelectTool,
+  onSelectPan,
+  onSelectSymmetry,
+  onUndo,
+  onRedo,
+  onClear,
+  onNameChange,
+  onResize,
+  onFundsChange,
+  onExport,
+  onLoadMap,
+  onPlayMap,
+  onImportMap,
+  onDeleteMap,
 }: {
   readonly themeId: BattleThemeId;
   readonly session: MapEditorSession;
-  readonly onSelectTerrain: (id: string) => void;
-  readonly onSelectOwner: (owner: EditorPropertyOwner) => void;
-}) {
-  const terrains = getAllTerrainHelpCards(themeId);
-  const landscape = terrains.filter((t) => !PROPERTY_TERRAINS.has(t.id));
-  const properties = terrains.filter((t) => PROPERTY_TERRAINS.has(t.id));
-  const isPropertySelected = PROPERTY_TERRAINS.has(session.selectedTerrain);
-  const factionKey = ownerToFaction(session.selectedOwner);
-
-  return (
-    <section
-      aria-label="Terrain and property brush palette"
-      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-label font-bold tracking-wide text-muted-foreground uppercase">
-            Property Owner:
-          </span>
-          {OWNERS.map((o) => (
-            <ActionButton
-              key={o.label}
-              size="sm"
-              variant={session.selectedOwner === o.id ? 'default' : 'outline'}
-              data-testid={`btn-owner-${o.id ?? 'neutral'}`}
-              onClick={() => onSelectOwner(o.id)}
-            >
-              {o.label}
-            </ActionButton>
-          ))}
-        </div>
-        {session.symmetry !== 'none' && isPropertySelected ? (
-          <StatusBadge tone="action" compact>
-            Mirrors opposing faction automatically
-          </StatusBadge>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <p className="text-label font-semibold text-muted-foreground">Properties</p>
-        <div className="flex flex-wrap gap-1.5">
-          {properties.map((t) => (
-            <ActionButton
-              key={t.id}
-              size="sm"
-              variant={
-                session.tool !== 'eraser' && session.selectedTerrain === t.id
-                  ? 'default'
-                  : 'outline'
-              }
-              data-testid={`btn-terrain-${t.id}`}
-              onClick={() => onSelectTerrain(t.id)}
-            >
-              <SpritePreviewBadge kind="terrain" id={t.id} faction={factionKey} label={t.label} />
-              <span>{t.label}</span>
-            </ActionButton>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <p className="text-label font-semibold text-muted-foreground">Landscape & Silo</p>
-        <div className="flex flex-wrap gap-1.5">
-          {landscape.map((t) => (
-            <ActionButton
-              key={t.id}
-              size="sm"
-              variant={
-                session.tool !== 'eraser' && session.selectedTerrain === t.id
-                  ? 'default'
-                  : 'outline'
-              }
-              data-testid={`btn-terrain-${t.id}`}
-              onClick={() => onSelectTerrain(t.id)}
-            >
-              <SpritePreviewBadge kind="terrain" id={t.id} faction="neutral" label={t.label} />
-              <span>{t.label}</span>
-            </ActionButton>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function EditorHeaderBar({
-  session,
-  savedCount,
-  canPlay,
-  onBack,
-  onNameChange,
-  onUndo,
-  onRedo,
-  onOpenLibrary,
-  onExport,
-  onSave,
-  onPlayNow,
-}: {
-  readonly session: MapEditorSession;
-  readonly savedCount: number;
-  readonly canPlay: boolean;
-  readonly onBack: () => void;
-  readonly onNameChange: (name: string) => void;
+  readonly canvasMode: EditorCanvasMode;
+  readonly validation: MapValidationResult;
+  readonly activeTab: EditorDrawerTabId | null;
+  readonly savedMaps: readonly CustomMapDocument[];
+  readonly onCloseDrawer: () => void;
+  readonly onSelectTerrain: (terrain: string) => void;
+  readonly onSelectOwner: (owner: MapEditorSession['selectedOwner']) => void;
+  readonly onSelectTool: (tool: EditorTool) => void;
+  readonly onSelectPan: () => void;
+  readonly onSelectSymmetry: (symmetry: MapEditorSession['symmetry']) => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
-  readonly onOpenLibrary: () => void;
+  readonly onClear: () => void;
+  readonly onNameChange: (name: string) => void;
+  readonly onResize: (width: number, height: number) => void;
+  readonly onFundsChange: (funds: number) => void;
   readonly onExport: () => void;
-  readonly onSave: () => void;
-  readonly onPlayNow: () => void;
+  readonly onLoadMap: (map: CustomMapDocument) => void;
+  readonly onPlayMap: (map: CustomMapDocument) => void;
+  readonly onImportMap: (map: CustomMapDocument) => void;
+  readonly onDeleteMap: (id: string) => void;
 }) {
   return (
-    <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <ActionButton size="sm" variant="outline" data-testid="btn-editor-back" onClick={onBack}>
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back</span>
-        </ActionButton>
-        <div className="w-48 sm:w-64">
-          <TextField
-            ariaLabel="Custom map name"
-            testId="input-editor-map-name"
-            value={session.draft.name}
-            placeholder="Map name"
-            onChange={onNameChange}
-          />
-        </div>
-        {session.dirty ? (
-          <StatusBadge tone="caution" compact>
-            Unsaved
-          </StatusBadge>
-        ) : null}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <ActionButton
-          size="sm"
-          variant="outline"
-          data-testid="btn-editor-undo"
-          disabled={session.undoStack.length === 0}
-          aria-label="Undo"
-          onClick={onUndo}
-        >
-          <Undo2 className="h-4 w-4" aria-hidden="true" />
-        </ActionButton>
-        <ActionButton
-          size="sm"
-          variant="outline"
-          data-testid="btn-editor-redo"
-          disabled={session.redoStack.length === 0}
-          aria-label="Redo"
-          onClick={onRedo}
-        >
-          <Redo2 className="h-4 w-4" aria-hidden="true" />
-        </ActionButton>
-        <ActionButton
-          size="sm"
-          variant="outline"
-          data-testid="btn-editor-library"
-          onClick={onOpenLibrary}
-        >
-          <FolderOpen className="h-4 w-4" aria-hidden="true" />
-          <span>{`Library (${savedCount})`}</span>
-        </ActionButton>
-        <ActionButton
-          size="sm"
-          variant="outline"
-          data-testid="btn-editor-export"
-          onClick={onExport}
-        >
-          <Download className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Export</span>
-        </ActionButton>
-        <ActionButton size="sm" variant="secondary" data-testid="btn-editor-save" onClick={onSave}>
-          <Save className="h-4 w-4" aria-hidden="true" />
-          <span>Save</span>
-        </ActionButton>
-        <ActionButton
-          size="sm"
-          variant="default"
-          data-testid="btn-editor-play"
-          disabled={!canPlay}
-          onClick={onPlayNow}
-        >
-          <Play className="h-4 w-4" aria-hidden="true" />
-          <span>Play Now</span>
-        </ActionButton>
-      </div>
-    </section>
+    <EditorBottomDrawerSheet
+      activeTab={activeTab}
+      onClose={onCloseDrawer}
+      paletteContent={
+        <PaletteDrawerTab
+          themeId={themeId}
+          session={session}
+          canvasMode={canvasMode}
+          onSelectTerrain={onSelectTerrain}
+          onSelectOwner={onSelectOwner}
+        />
+      }
+      toolsContent={
+        <ToolsDrawerTab
+          session={session}
+          canvasMode={canvasMode}
+          onSelectTool={(tool) => {
+            onSelectTool(tool);
+            onCloseDrawer();
+          }}
+          onSelectPan={() => {
+            onSelectPan();
+            onCloseDrawer();
+          }}
+          onSelectSymmetry={onSelectSymmetry}
+          onUndo={onUndo}
+          onRedo={onRedo}
+          onClear={() => {
+            onClear();
+            onCloseDrawer();
+          }}
+        />
+      }
+      mapContent={
+        <MapSettingsDrawerTab
+          session={session}
+          validation={validation}
+          onNameChange={onNameChange}
+          onResize={onResize}
+          onFundsChange={onFundsChange}
+          onExport={onExport}
+        />
+      }
+      libraryContent={
+        <LibraryDrawerTab
+          savedMaps={savedMaps}
+          activeMapId={session.draft.id}
+          onLoadMap={onLoadMap}
+          onPlayMap={onPlayMap}
+          onImportMap={onImportMap}
+          onDeleteMap={onDeleteMap}
+        />
+      }
+    />
   );
 }
 
@@ -478,11 +219,29 @@ export function MapEditorScreen({
     )
   );
   const [scale, setScale] = useState<ZoomScale>(STATE_VISUALS.defaultScale);
-  const [showLibrary, setShowLibrary] = useState(false);
+  const [canvasMode, setCanvasMode] = useState<EditorCanvasMode>('paint');
+  const [drawerTab, setDrawerTab] = useState<EditorDrawerTabId | null>(null);
+  const [hoverCoord, setHoverCoord] = useState<GridCoord | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const atlasState = useAtlasBitmaps();
   const { maps: savedMaps, saveMap, removeMap } = useCustomMaps();
   const validation = validateCustomMapForUi(session.draft);
+
+  const terrainLabels = useMemo<Readonly<Record<string, string | undefined>>>(
+    () => Object.fromEntries(getAllTerrainHelpCards(themeId).map((card) => [card.id, card.label])),
+    [themeId]
+  );
+
+  const handleSelectTool = useCallback((tool: EditorTool): void => {
+    setCanvasMode('paint');
+    setSession((prev) => setEditorTool(prev, tool));
+  }, []);
+
+  const handleSelectTerrain = useCallback((terrain: string): void => {
+    setCanvasMode('paint');
+    setSession((prev) => setEditorTerrain(prev, terrain));
+    setDrawerTab(null);
+  }, []);
 
   const handleSave = useCallback((): void => {
     void saveMap(session.draft).then((saved) => {
@@ -505,75 +264,109 @@ export function MapEditorScreen({
     });
   }, [onPlayCustomMap, saveMap, session.draft, validation.ok]);
 
+  const handleLoadMap = useCallback((map: CustomMapDocument): void => {
+    setSession(createMapEditorSession(map));
+    setDrawerTab(null);
+    setNotice(`Loaded "${map.name}".`);
+  }, []);
+
+  const handleImportMap = useCallback(
+    (map: CustomMapDocument): void => {
+      void saveMap(map).then((saved) => {
+        setSession(createMapEditorSession(saved));
+        setDrawerTab(null);
+        setNotice(`Imported "${saved.name}" into library.`);
+      });
+    },
+    [saveMap]
+  );
+
+  const handleDeleteMap = useCallback(
+    (id: string): void => {
+      void removeMap(id).then(() => setNotice('Deleted saved map.'));
+    },
+    [removeMap]
+  );
+
   return (
-    <div data-testid="map-editor-screen" className="mx-auto flex w-full max-w-5xl flex-col gap-3">
-      <EditorHeaderBar
+    <div
+      data-testid="map-editor-screen"
+      className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground"
+    >
+      <EditorTopHud
         session={session}
-        savedCount={savedMaps.length}
-        canPlay={validation.ok}
+        validation={validation}
         onBack={onClose}
-        onNameChange={(name) => setSession((prev) => updateEditorMeta(prev, { name }))}
-        onUndo={() => setSession((prev) => undoEditor(prev))}
-        onRedo={() => setSession((prev) => redoEditor(prev))}
-        onOpenLibrary={() => setShowLibrary(true)}
-        onExport={handleExport}
         onSave={handleSave}
         onPlayNow={handlePlayNow}
       />
 
-      {notice ? (
-        <p data-testid="editor-notice" className="px-1 text-label font-semibold text-primary">
-          {notice}
-        </p>
-      ) : null}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <EditorStageOverlays
+            notice={notice}
+            validation={validation}
+            onDismissNotice={() => setNotice(null)}
+          />
+          <MapEditorCanvas
+            draft={session.draft}
+            atlas={atlasState.atlas}
+            scale={scale}
+            symmetry={session.symmetry}
+            interactionMode={canvasMode}
+            onScaleChange={setScale}
+            onPaintCoord={(coord) => setSession((prev) => applyEditorToolAt(prev, coord))}
+            onHoverCoordChange={setHoverCoord}
+          />
+        </main>
 
-      <ValidationBanner validation={validation} />
+        <EditorHudBar
+          session={session}
+          canvasMode={canvasMode}
+          terrainLabels={terrainLabels}
+          hoverCoord={hoverCoord}
+          onOpenPalette={() => setDrawerTab((prev) => (prev === 'palette' ? null : 'palette'))}
+          onSelectTool={handleSelectTool}
+          onSelectPan={() => setCanvasMode('pan')}
+          onUndo={() => setSession((prev) => undoEditor(prev))}
+          onRedo={() => setSession((prev) => redoEditor(prev))}
+        />
 
-      <EditorToolControls
-        session={session}
-        scale={scale}
-        onTool={(tool) => setSession((prev) => setEditorTool(prev, tool))}
-        onSymmetry={(sym) => setSession((prev) => setEditorSymmetry(prev, sym))}
-        onResize={(w, h) => setSession((prev) => resizeEditorMap(prev, w, h))}
-        onFunds={(funds) => setSession((prev) => updateEditorMeta(prev, { startingFunds: funds }))}
-        onScale={setScale}
-        onClear={() => setSession((prev) => clearEditorMap(prev))}
-      />
+        <EditorDrawerContainer
+          themeId={themeId}
+          session={session}
+          canvasMode={canvasMode}
+          validation={validation}
+          activeTab={drawerTab}
+          savedMaps={savedMaps}
+          onCloseDrawer={() => setDrawerTab(null)}
+          onSelectTerrain={handleSelectTerrain}
+          onSelectOwner={(owner) => setSession((prev) => setEditorOwner(prev, owner))}
+          onSelectTool={handleSelectTool}
+          onSelectPan={() => setCanvasMode('pan')}
+          onSelectSymmetry={(sym) => setSession((prev) => setEditorSymmetry(prev, sym))}
+          onUndo={() => setSession((prev) => undoEditor(prev))}
+          onRedo={() => setSession((prev) => redoEditor(prev))}
+          onClear={() => setSession((prev) => clearEditorMap(prev))}
+          onNameChange={(name) => setSession((prev) => updateEditorMeta(prev, { name }))}
+          onResize={(w, h) => setSession((prev) => resizeEditorMap(prev, w, h))}
+          onFundsChange={(funds) =>
+            setSession((prev) => updateEditorMeta(prev, { startingFunds: funds }))
+          }
+          onExport={handleExport}
+          onLoadMap={handleLoadMap}
+          onPlayMap={onPlayCustomMap}
+          onImportMap={handleImportMap}
+          onDeleteMap={handleDeleteMap}
+        />
+      </div>
 
-      <MapEditorCanvas
-        draft={session.draft}
-        atlas={atlasState.atlas}
-        scale={scale}
+      <EditorBottomDrawerNav
+        activeTab={drawerTab}
         symmetry={session.symmetry}
-        onPaintCoord={(coord) => setSession((prev) => applyEditorToolAt(prev, coord))}
-      />
-
-      <TerrainPalettePanel
-        themeId={themeId}
-        session={session}
-        onSelectTerrain={(terrain) => setSession((prev) => setEditorTerrain(prev, terrain))}
-        onSelectOwner={(owner) => setSession((prev) => setEditorOwner(prev, owner))}
-      />
-
-      <MapLibraryModal
-        open={showLibrary}
-        savedMaps={savedMaps}
-        activeMapId={session.draft.id}
-        onLoadMap={(map) => {
-          setSession(createMapEditorSession(map));
-          setNotice(`Loaded "${map.name}".`);
-        }}
-        onPlayMap={onPlayCustomMap}
-        onImportMap={(map) => {
-          void saveMap(map).then((saved) => {
-            setSession(createMapEditorSession(saved));
-            setNotice(`Imported "${saved.name}" into library.`);
-          });
-        }}
-        onDeleteMap={(id) => {
-          void removeMap(id).then(() => setNotice('Deleted saved map.'));
-        }}
-        onClose={() => setShowLibrary(false)}
+        validationErrorCount={validation.errors.length}
+        savedMapCount={savedMaps.length}
+        onSelectTab={setDrawerTab}
       />
     </div>
   );
