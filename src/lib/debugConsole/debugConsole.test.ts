@@ -18,7 +18,7 @@ function makeContext(overrides: Partial<DebugCommandContext> = {}): DebugCommand
 describe('debugConsole parser and registry', () => {
   it('tokenizes quoted arguments and ignores empty lines', () => {
     expect(parseCommandLine('   ')).toBeNull();
-    expect(tokenizeCommandLine('greeting "Hello Starter"')).toEqual(['greeting', 'Hello Starter']);
+    expect(tokenizeCommandLine('echo "Hello Starter"')).toEqual(['echo', 'Hello Starter']);
     expect(tokenizeCommandLine("echo 'single quoted' plain")).toEqual([
       'echo',
       'single quoted',
@@ -43,8 +43,7 @@ describe('debugConsole parser and registry', () => {
     });
 
     expect(registry.execute('roll', ctx).ok).toBe(true);
-    expect(registry.execute('greeting "Hi There"', ctx).ok).toBe(true);
-    expect(registry.execute('phase playground', ctx).ok).toBe(true);
+    expect(registry.execute('phase invalid', ctx).ok).toBe(false);
     expect(registry.execute('minigame start', ctx).ok).toBe(true);
     expect(registry.execute('minigame cancel', ctx).ok).toBe(true);
     expect(registry.execute('seed custom-42', ctx).ok).toBe(true);

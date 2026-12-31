@@ -5,7 +5,7 @@ import { App } from '@/App';
 import { clearConsoleBuffer } from '@/lib/consoleBuffer';
 import { clearDebugLog } from '@/lib/debugLog';
 
-describe('App integration (Tiny Strategy Battle, Bottom Drawer, Diagnostics Hub, Console, Logs, Dev, Minigame)', () => {
+describe('App integration (Tiny Strategy Battle, Bottom Drawer, Console, Logs, Dev, Minigame)', () => {
   beforeEach(() => {
     clearDebugLog();
     clearConsoleBuffer();
@@ -79,44 +79,14 @@ describe('App integration (Tiny Strategy Battle, Bottom Drawer, Diagnostics Hub,
     expect(screen.getByTestId('battle-faction-badge')).toHaveTextContent('Day 1 · Crimson');
   });
 
-  it('preserves Diagnostics Hub (Hello World), Playground, Minigame, Logs, and Dev/Version controls', async () => {
+  it('exposes Console, Logs, Dev/Version controls, WIP toggle, iOS guide, and Minigame host without starter screens', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // Open Diagnostics Hub from Debug -> Dev / App tab
+    // Open Debug -> Dev / App tab and confirm the legacy starter Diagnostics Hub button is removed
     await user.click(screen.getByTestId('drawer-tab-debug'));
     await user.click(screen.getByRole('tab', { name: 'Dev / App' }));
-    await user.click(screen.getByTestId('btn-open-diagnostics'));
-    expect(screen.getByTestId('hello-greeting')).toHaveTextContent('Hello, World!');
-    expect(screen.getByTestId('stat-counter')).toHaveTextContent('0');
-
-    await user.click(screen.getByTestId('btn-increment'));
-    expect(screen.getByTestId('stat-counter')).toHaveTextContent('1');
-
-    await user.click(screen.getByTestId('btn-roll'));
-    expect(screen.getByTestId('stat-roll')).not.toHaveTextContent('—');
-
-    await user.click(screen.getByTestId('btn-open-playground'));
-    expect(screen.getByTestId('hud-title')).toHaveTextContent('Engine Playground');
-
-    const greetingInput = screen.getByTestId('playground-greeting-input');
-    await user.clear(greetingInput);
-    await user.type(greetingInput, 'Tiny Strategy HQ');
-    await user.click(screen.getByTestId('playground-greeting-save'));
-    await user.click(screen.getByTestId('btn-back-hello'));
-    expect(screen.getByTestId('hello-greeting')).toHaveTextContent('Tiny Strategy HQ');
-
-    await user.click(screen.getByTestId('btn-launch-minigame'));
-    expect(await screen.findByText('Tap Counter')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByTestId('hello-greeting')).toBeInTheDocument();
-
-    await user.click(screen.getByTestId('btn-emit-debug'));
-    await user.click(screen.getByRole('tab', { name: 'Logs' }));
-    expect(screen.getByTestId('log-tab')).toBeInTheDocument();
-    expect(screen.getAllByTestId('debug-log-entry').length).toBeGreaterThan(0);
-
-    await user.click(screen.getByRole('tab', { name: 'Dev / App' }));
+    expect(screen.queryByTestId('btn-open-diagnostics')).not.toBeInTheDocument();
     expect(screen.getByTestId('dev-tab')).toBeInTheDocument();
     expect(screen.getByTestId('version-picker-link')).toHaveAttribute(
       'href',
@@ -128,5 +98,22 @@ describe('App integration (Tiny Strategy Battle, Bottom Drawer, Diagnostics Hub,
 
     await user.click(screen.getByRole('button', { name: 'iOS Install Guide' }));
     expect(screen.getByText(/Add to Home Screen/i)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    // Emit structured debug log via Debug Console and inspect it in Log -> Diagnostics
+    await user.click(screen.getByRole('tab', { name: 'Console' }));
+    const input = screen.getByTestId('debug-console-input');
+    await user.type(input, 'log ui "Battle console log"{enter}');
+    await user.click(screen.getByTestId('drawer-tab-log'));
+    await user.click(screen.getByRole('tab', { name: 'Diagnostics' }));
+    expect(screen.getByTestId('log-tab')).toBeInTheDocument();
+    expect(screen.getAllByTestId('debug-log-entry').length).toBeGreaterThan(0);
+
+    // Launching and cancelling the sample minigame returns directly to Battle
+    await user.click(screen.getByTestId('drawer-tab-debug'));
+    await user.type(screen.getByTestId('debug-console-input'), 'minigame start{enter}');
+    expect(await screen.findByText('Tap Counter')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByTestId('battle-canvas')).toBeInTheDocument();
   });
 });

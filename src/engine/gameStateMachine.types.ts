@@ -16,14 +16,13 @@ import type {
 import type { TutorialMissionId, TutorialProgressState } from './tutorials/tutorial.types';
 
 /** Every top-level screen phase of the app. Exhaustive checks enforce wiring. */
-export type GamePhase = 'BATTLE' | 'HELLO' | 'PLAYGROUND' | 'MINIGAME';
+export type GamePhase = 'BATTLE' | 'MINIGAME';
 
 export interface GameState {
   readonly schemaVersion: number;
   readonly seed: string;
   readonly rngState: number;
   readonly gamePhase: GamePhase;
-  readonly greeting: string;
   readonly counter: number;
   readonly elapsedSeconds: number;
   readonly lastRoll: number | null;
@@ -37,7 +36,6 @@ export type GameAction =
   | { readonly type: 'TICK'; readonly payload: { readonly deltaSeconds: number } }
   | { readonly type: 'INCREMENT_COUNTER'; readonly payload?: { readonly amount?: number } }
   | { readonly type: 'ROLL_RANDOM' }
-  | { readonly type: 'SET_GREETING'; readonly payload: { readonly greeting: string } }
   | { readonly type: 'SET_PHASE'; readonly payload: { readonly phase: GamePhase } }
   | { readonly type: 'MINIGAME_START'; readonly payload: { readonly kind: MinigameKind } }
   | { readonly type: 'MINIGAME_SUBMIT'; readonly payload: { readonly log: MinigameInputLog } }

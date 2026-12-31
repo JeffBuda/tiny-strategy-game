@@ -15,8 +15,6 @@ import type { DebugCommandDef, DebugCommandResult } from './types';
 
 const VALID_PHASES: Readonly<Record<string, GamePhase>> = {
   battle: 'BATTLE',
-  hello: 'HELLO',
-  playground: 'PLAYGROUND',
 };
 
 const VALID_PLAYERS: Readonly<Record<string, BattlePlayerId>> = {
@@ -79,18 +77,12 @@ function buildActionForType(type: GameAction['type'], parsed: unknown): GameActi
       };
     case 'ROLL_RANDOM':
       return { type: 'ROLL_RANDOM' };
-    case 'SET_GREETING': {
-      const greeting = typeof payload.greeting === 'string' ? payload.greeting : '';
-      return greeting.trim()
-        ? { type: 'SET_GREETING', payload: { greeting } }
-        : 'SET_GREETING requires {"greeting": "..."}.';
-    }
     case 'SET_PHASE': {
       const raw = typeof payload.phase === 'string' ? payload.phase.toLowerCase() : '';
       const phase = lookup(VALID_PHASES, raw);
       return phase
         ? { type: 'SET_PHASE', payload: { phase } }
-        : 'SET_PHASE requires {"phase": "BATTLE" | "HELLO" | "PLAYGROUND"}.';
+        : 'SET_PHASE requires {"phase": "BATTLE"}.';
     }
     case 'MINIGAME_START':
       return { type: 'MINIGAME_START', payload: { kind: 'TAP_COUNTER' } };
@@ -490,24 +482,13 @@ export function createBuiltInCommands(
       },
     },
     {
-      name: 'greeting',
-      usage: 'greeting <text>',
-      description: 'Update the Diagnostics Hub greeting stored in engine state.',
-      run: (args, ctx) => {
-        const text = args.join(' ').trim();
-        if (!text) return { ok: false, output: 'Usage: greeting <text>' };
-        ctx.dispatch({ type: 'SET_GREETING', payload: { greeting: text } });
-        return { ok: true, output: `Greeting set to "${text}".` };
-      },
-    },
-    {
       name: 'phase',
-      usage: 'phase <battle|hello|playground>',
+      usage: 'phase <battle>',
       description: 'Switch the active screen phase.',
       run: (args, ctx) => {
         const key = (args[0] ?? '').toLowerCase();
         const target = lookup(VALID_PHASES, key);
-        if (!target) return { ok: false, output: 'Usage: phase <battle|hello|playground>' };
+        if (!target) return { ok: false, output: 'Usage: phase <battle>' };
         ctx.dispatch({ type: 'SET_PHASE', payload: { phase: target } });
         return { ok: true, output: `Switched phase to ${target}.` };
       },

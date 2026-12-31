@@ -1,5 +1,4 @@
 import {
-  DEFAULT_GREETING,
   DEFAULT_SEED,
   MAX_MINIGAME_STEPS,
   MAX_TICK_STEP_SECONDS,
@@ -71,7 +70,6 @@ export function createInitialGameState(seed: string = DEFAULT_SEED): GameState {
     seed: cleanSeed,
     rngState: hashSeed(cleanSeed),
     gamePhase: 'BATTLE',
-    greeting: DEFAULT_GREETING,
     counter: 0,
     elapsedSeconds: 0,
     lastRoll: null,
@@ -200,7 +198,7 @@ function handleMinigameSubmit(
   const outcome = binding.evaluate(normalizeLog({ ...log, seed: active.seed }, MAX_MINIGAME_STEPS));
   return {
     ...state,
-    gamePhase: 'HELLO',
+    gamePhase: 'BATTLE',
     counter: state.counter + (outcome.status === 'won' ? outcome.score : 0),
     minigames: {
       active: null,
@@ -208,11 +206,6 @@ function handleMinigameSubmit(
       completedCount: state.minigames.completedCount + 1,
     },
   };
-}
-
-function handleSetGreeting(state: GameState, greeting: string): GameState {
-  const nextGreeting = greeting.trim();
-  return nextGreeting ? { ...state, greeting: nextGreeting } : state;
 }
 
 function handleSetPhase(state: GameState, phase: GameState['gamePhase']): GameState {
@@ -511,8 +504,6 @@ export function createGameReducer(
         return handleIncrement(state, action.payload?.amount);
       case 'ROLL_RANDOM':
         return handleRoll(state);
-      case 'SET_GREETING':
-        return handleSetGreeting(state, action.payload.greeting);
       case 'SET_PHASE':
         return handleSetPhase(state, action.payload.phase);
       case 'MINIGAME_START':
@@ -522,7 +513,7 @@ export function createGameReducer(
       case 'MINIGAME_CANCEL':
         return {
           ...state,
-          gamePhase: state.gamePhase === 'MINIGAME' ? 'HELLO' : state.gamePhase,
+          gamePhase: state.gamePhase === 'MINIGAME' ? 'BATTLE' : state.gamePhase,
           minigames: { ...state.minigames, active: null },
         };
       case 'RESET_RUN':

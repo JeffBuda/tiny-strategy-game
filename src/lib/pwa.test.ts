@@ -110,7 +110,7 @@ describe('PWA, versioning, persistence, and utility libs', () => {
     expect(parsed?.state.battle.mapId).toBe('island-strait');
     expect(parsed?.lastTimestampMs).toBe(12345);
 
-    // Stale schemaVersion=1 save migrates shell fields while resetting battle cleanly
+    // Stale schemaVersion=1 save (including legacy HELLO phase) migrates back to BATTLE cleanly
     const legacy = validateAndMigrateState({
       schemaVersion: 1,
       seed: 'legacy-seed',
@@ -119,6 +119,7 @@ describe('PWA, versioning, persistence, and utility libs', () => {
       counter: 9,
       elapsedSeconds: 12,
     });
+    expect(legacy?.gamePhase).toBe('BATTLE');
     expect(legacy?.counter).toBe(9);
     expect(legacy?.battle.tactical.phase).toBe('ORDERS');
 
@@ -131,7 +132,10 @@ describe('PWA, versioning, persistence, and utility libs', () => {
     expect(detectIosInstallStatus('iPhone OS 18', true, () => false).canShowGuide).toBe(false);
     expect(isControlEnabled('dev.experimental-banner', false)).toBe(false);
     expect(isControlEnabled('dev.experimental-banner', true)).toBe(true);
-    expect(resolveHudTitle({ gamePhase: 'HELLO' })).toBe('Hello World');
+    expect(resolveHudTitle({ gamePhase: 'BATTLE' })).toBe('Island Strait Skirmish');
+    expect(resolveHudTitle({ gamePhase: 'MINIGAME', minigameTitle: 'TAP_COUNTER' })).toBe(
+      'TAP_COUNTER'
+    );
     expect(lookup({ a: 1 }, 'a')).toBe(1);
     expect(lookup({ a: 1 }, 'constructor')).toBeUndefined();
     expect(omitKey({ a: 1, b: 2 }, 'a')).toEqual({ b: 2 });

@@ -18,27 +18,14 @@ test.describe('Debug command console', () => {
     await page.getByTestId('debug-console-run').click();
     await expect(page.getByTestId('battle-fow-badge')).toBeVisible();
 
-    await input.fill('phase hello');
+    await input.fill('inc 10');
     await page.getByTestId('debug-console-run').click();
 
-    // On Hello World screen, open mobile dev drawer if visible
-    const toggle = page.getByTestId('mobile-dev-toggle');
-    if (await toggle.isVisible()) {
-      await toggle.click();
-    }
-
-    const helloInput = page.getByTestId('debug-console-input');
-    await expect(helloInput).toBeVisible();
-
-    await helloInput.fill('inc 10');
+    await input.fill('state counter');
     await page.getByTestId('debug-console-run').click();
-    await expect(page.getByTestId('stat-counter')).toHaveText('10');
+    await expect(page.getByTestId('debug-console-tab')).toContainText('10');
 
-    await helloInput.fill('greeting "Ready For Skirmish"');
-    await page.getByTestId('debug-console-run').click();
-    await expect(page.getByTestId('hello-greeting')).toHaveText('Ready For Skirmish');
-
-    await helloInput.fill('version');
+    await input.fill('version');
     await page.getByTestId('debug-console-run').click();
     await expect(page.getByTestId('debug-console-tab')).toContainText('v');
   });

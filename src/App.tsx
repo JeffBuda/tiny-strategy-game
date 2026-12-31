@@ -9,8 +9,6 @@ import { ConsoleTab } from '@/components/layout/drawer/ConsoleTab';
 import { DevTab } from '@/components/layout/drawer/DevTab';
 import { LogTab } from '@/components/layout/drawer/LogTab';
 import { BattleScreen, type BattleDrawerDiagnostics } from '@/components/screens/BattleScreen';
-import { HelloWorldScreen } from '@/components/screens/HelloWorldScreen';
-import { PlaygroundScreen } from '@/components/screens/PlaygroundScreen';
 import { getReplayExportText } from '@/game/tacticsAdapter';
 import { useAppInstall } from '@/hooks/useAppInstall';
 import { useDebugConsole } from '@/hooks/useDebugConsole';
@@ -18,7 +16,6 @@ import { useIosInstallPrompt } from '@/hooks/useIosInstallPrompt';
 import { usePersistentGame } from '@/hooks/usePersistentGame';
 import { APP_CONFIG } from '@/lib/appConfig';
 import { APP_VERSION } from '@/lib/appVersion';
-import { appendDebugLog } from '@/lib/debugLog';
 import { resolveHudTitle } from '@/lib/hudTitle';
 import { shareOrDownload } from '@/lib/shareOrDownload';
 import { MinigameHost } from '@/minigames/host/MinigameHost';
@@ -54,23 +51,6 @@ export function App() {
     shareOrDownload(file);
   }, [game.state.battle]);
 
-  const handleEmitDebugLog = useCallback((): void => {
-    appendDebugLog(
-      'ui',
-      `Demo debug log clicked (counter=${game.state.counter})`,
-      Date.now(),
-      'ui'
-    );
-  }, [game.state.counter]);
-
-  const handleEmitWarn = useCallback((): void => {
-    console.warn(`Demo warning from Hello World (counter=${game.state.counter})`);
-  }, [game.state.counter]);
-
-  const handleEmitError = useCallback((): void => {
-    console.error(`Demo error from Hello World (counter=${game.state.counter})`);
-  }, [game.state.counter]);
-
   const stateEntries = game.getLogSnapshotSync().entries;
 
   const battleDiagnostics = useMemo<BattleDrawerDiagnostics>(
@@ -100,19 +80,6 @@ export function App() {
 
   const renderNonBattleScreen = (): React.ReactNode => {
     switch (game.state.gamePhase) {
-      case 'HELLO':
-        return (
-          <HelloWorldScreen
-            state={game.state}
-            showWipFeatures={showWipFeatures}
-            onDispatch={game.dispatch}
-            onEmitDebugLog={handleEmitDebugLog}
-            onEmitConsoleWarn={handleEmitWarn}
-            onEmitConsoleError={handleEmitError}
-          />
-        );
-      case 'PLAYGROUND':
-        return <PlaygroundScreen state={game.state} onDispatch={game.dispatch} />;
       case 'MINIGAME':
         return game.state.minigames.active ? (
           <MinigameHost

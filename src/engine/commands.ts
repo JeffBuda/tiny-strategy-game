@@ -26,7 +26,6 @@ export const COMMANDS: { readonly [K in GameAction['type']]: CommandSpec<K> } = 
   TICK: { callers: ['system'], risk: 'internal', args: ['deltaSeconds'] },
   INCREMENT_COUNTER: { callers: ['ui', 'console'], risk: 'mutate', args: ['amount'] },
   ROLL_RANDOM: { callers: ['ui', 'console'], risk: 'mutate', args: [] },
-  SET_GREETING: { callers: ['ui', 'console'], risk: 'mutate', args: ['greeting'] },
   SET_PHASE: { callers: ['ui', 'console'], risk: 'navigate', args: ['phase'] },
   MINIGAME_START: { callers: ['ui', 'console'], risk: 'navigate', args: ['kind'] },
   MINIGAME_SUBMIT: { callers: ['ui'], risk: 'mutate', args: ['log'] },

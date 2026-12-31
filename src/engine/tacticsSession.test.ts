@@ -730,6 +730,37 @@ describe('tacticsSession + curated JSON maps + live adapter', () => {
     expect(state.battle.tactical.units['p1-arty-1']?.position).toEqual({ x: 2, y: 5 });
   });
 
+  it('blocks Fire after moving Paladin in Mission 2 and allows firing stationary after Undo', () => {
+    let state = createInitialGameState('mission-2-arty-seed');
+    state = reduce(deepFreeze(state), {
+      type: 'TUTORIAL_START_MISSION',
+      payload: { missionId: 'mission-02-high-ground' },
+    });
+    state = reduce(deepFreeze(state), { type: 'TUTORIAL_DISMISS_BRIEFING' });
+
+    // Select M109A7 Paladin at (3, 2): stationary target lock onto Cobalt tank at (5, 2) is valid
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 2 } });
+    expect(state.battle.selectedUnitId).toBe('m2_p1_arty');
+    expect(deriveBattleView(state.battle).canFire).toBe(true);
+
+    // Move Paladin 1 tile south to (3, 3): indirect unit cannot move and fire
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 3 } });
+    expect(state.battle.tactical.units.m2_p1_arty?.fuel).toBe(49);
+    const movedView = deriveBattleView(state.battle);
+    expect(movedView.canFire).toBe(false);
+    expect(movedView.lockedForecast).toBeNull();
+    expect(state.battle.statusMessage).toContain('cannot fire after moving');
+
+    // Undo move back to (3, 2), lock Cobalt tank at (5, 2), and fire successfully
+    state = reduce(deepFreeze(state), { type: 'BATTLE_CANCEL' });
+    expect(state.battle.tactical.units.m2_p1_arty?.position).toEqual({ x: 3, y: 2 });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 5, y: 2 } });
+    expect(deriveBattleView(state.battle).canFire).toBe(true);
+    state = reduce(deepFreeze(state), { type: 'BATTLE_ATTACK' });
+    expect(state.battle.tactical.units.m2_p1_arty?.hasActed).toBe(true);
+    expect(state.battle.tactical.units.m2_p2_tank?.hp).toBeLessThan(100);
+  });
+
   it('cycles Next Unit across unassigned units and Previous Unit across assigned units in reverse assignment order', () => {
     let state = createInitialGameState('unit-focus-cycle-seed');
 

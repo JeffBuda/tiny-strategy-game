@@ -580,10 +580,6 @@ function BattleDrawerContainer({
           onImportSave={diagnostics.onImportSave}
           onNewRun={diagnostics.onNewRun}
           onOpenIosGuide={diagnostics.onOpenIosGuide}
-          onOpenDiagnostics={() => {
-            onCloseDrawer();
-            onDispatch({ type: 'SET_PHASE', payload: { phase: 'HELLO' } });
-          }}
         />
       }
     />
