@@ -204,6 +204,117 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
     }
   });
 
+  test('provides a pan-able perimeter void gutter at 1x/2x/3x so top-right units can be moved clear of zoom controls', async ({
+    page,
+  }) => {
+    // 390x667 matches mobile viewport height once iOS safe areas / unit action row are present
+    await page.setViewportSize({ width: 390, height: 667 });
+    await page.goto('./');
+    await expect(page.getByTestId('battle-canvas')).toBeVisible();
+
+    for (const scale of [1, 2, 3] as const) {
+      await page.getByTestId(`btn-zoom-${scale}x`).click();
+
+      // Pan downward into the top void gutter and verify the top edge of the map clears the zoom controls
+      const gutterGeometry = await page.evaluate(() => {
+        const vp = document.querySelector<HTMLElement>('[data-testid="battle-viewport"]');
+        const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="battle-canvas"]');
+        const zoom = document.querySelector<HTMLElement>('[data-testid="map-zoom-controls"]');
+        if (!vp || !canvas || !zoom) return null;
+
+        const maxLeft = Math.max(0, vp.scrollWidth - vp.clientWidth);
+        const maxTop = Math.max(0, vp.scrollHeight - vp.clientHeight);
+        const vpRect = vp.getBoundingClientRect();
+        const zoomRect = zoom.getBoundingClientRect();
+
+        // Scroll to top-left gutter
+        vp.scrollLeft = 0;
+        vp.scrollTop = 0;
+        const topLeftRect = canvas.getBoundingClientRect();
+
+        // Scroll to bottom-right gutter
+        vp.scrollLeft = maxLeft;
+        vp.scrollTop = maxTop;
+        const bottomRightRect = canvas.getBoundingClientRect();
+
+        // Drag downward starting from the map to verify touch pan moves top edge below zoom controls
+        vp.scrollLeft = Math.round(maxLeft / 2);
+        vp.scrollTop = Math.round(maxTop / 2);
+        const startX = vpRect.left + vpRect.width / 2;
+        const startY = vpRect.top + vpRect.height / 2;
+        canvas.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            pointerId: 61,
+            pointerType: 'touch',
+            isPrimary: true,
+            clientX: startX,
+            clientY: startY,
+          })
+        );
+        canvas.dispatchEvent(
+          new PointerEvent('pointermove', {
+            bubbles: true,
+            pointerId: 61,
+            pointerType: 'touch',
+            isPrimary: true,
+            clientX: startX,
+            clientY: startY + maxTop + 40,
+          })
+        );
+        canvas.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            pointerId: 61,
+            pointerType: 'touch',
+            isPrimary: true,
+            clientX: startX,
+            clientY: startY + maxTop + 40,
+          })
+        );
+        const afterPanDownRect = canvas.getBoundingClientRect();
+
+        return {
+          maxLeft,
+          maxTop,
+          topGutter: topLeftRect.top - vpRect.top,
+          leftGutter: topLeftRect.left - vpRect.left,
+          bottomGutter: vpRect.bottom - bottomRightRect.bottom,
+          rightGutter: vpRect.right - bottomRightRect.right,
+          afterPanDownTop: afterPanDownRect.top,
+          zoomBottom: zoomRect.bottom,
+        };
+      });
+
+      expect(gutterGeometry).not.toBeNull();
+      if (!gutterGeometry) return;
+      expect(gutterGeometry.maxLeft).toBeGreaterThan(100);
+      expect(gutterGeometry.maxTop).toBeGreaterThan(80);
+      expect(gutterGeometry.topGutter).toBeGreaterThanOrEqual(100);
+      expect(gutterGeometry.leftGutter).toBeGreaterThanOrEqual(100);
+      expect(gutterGeometry.bottomGutter).toBeGreaterThanOrEqual(100);
+      expect(gutterGeometry.rightGutter).toBeGreaterThanOrEqual(100);
+      expect(gutterGeometry.afterPanDownTop).toBeGreaterThan(gutterGeometry.zoomBottom);
+    }
+
+    // At 1x after panning down into the top void gutter, a top-right unit (10, 1) is directly clickable clear of zoom controls
+    await page.getByTestId('btn-zoom-1x').click();
+    await page.evaluate(() => {
+      const vp = document.querySelector<HTMLElement>('[data-testid="battle-viewport"]');
+      if (!vp) return;
+      vp.scrollLeft = Math.max(0, vp.scrollWidth - vp.clientWidth);
+      vp.scrollTop = 0;
+    });
+    const canvas = page.getByTestId('battle-canvas');
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await canvas.click({
+      position: { x: (10.5 / 12) * box.width, y: (1.5 / 9) * box.height },
+    });
+    await expect(page.getByTestId('hud-unit-card')).toContainText('Apache');
+  });
+
   test('renders Map Editor with viewport-locked HUD/map/bottom drawer cleanly on mobile and desktop and passes axe', async ({
     page,
   }) => {

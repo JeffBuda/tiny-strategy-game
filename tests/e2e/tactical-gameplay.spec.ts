@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   clickBattleTile,
   dismissWelcomeBannerIfPresent,
+  finishAiTurn,
   trackPageErrors,
   waitForSavedBattleState,
 } from './helpers';
@@ -71,8 +72,7 @@ test.describe('Real-browser tactical gameplay E2E (canvas interactions & persist
     await page.getByTestId('btn-ai-speed').click();
     // Wait for AI turn to complete cleanly (or accelerate after observing playback)
     await expect(page.getByTestId('battle-log-panel')).toBeHidden();
-    await page.getByTestId('btn-ai-skip').click();
-    await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 2 · Crimson');
+    await finishAiTurn(page, 'Day 2 · Crimson');
 
     // 7. Capture on Day 2: unloaded Infantry sits on neutral City (3, 0) -> tap -> Capture
     await clickBattleTile(page, 3, 0, ISLAND_W, ISLAND_H);

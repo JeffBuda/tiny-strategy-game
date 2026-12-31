@@ -346,6 +346,7 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
     expect(wrapper).toHaveClass('w-fit', 'min-w-full');
     expect(wrapper).not.toHaveClass('justify-center');
     expect(wrapper).not.toHaveClass('items-center');
+    expect(wrapper).toHaveStyle({ paddingTop: '112px', paddingBottom: '112px' });
     expect(canvas).toHaveClass('m-auto', 'shrink-0');
 
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({

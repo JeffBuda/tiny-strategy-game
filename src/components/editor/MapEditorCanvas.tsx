@@ -4,6 +4,13 @@ import { STATE_VISUALS, type ZoomScale } from '@/art/state-visuals.config';
 import { ActionButton } from '@/components/elements/ActionButton';
 import type { GridCoord } from '@/engine/battle.types';
 import type { CustomMapDocument, EditorSymmetry } from '@/game/tacticsAdapter';
+import {
+  captureViewportZoomAnchor,
+  createMapStageStyle,
+  syncViewportStageScroll,
+  type ViewportLayoutKey,
+  type ViewportZoomAnchor,
+} from '@/lib/mapViewportStage';
 import type { LoadedAtlasSet } from '@/lib/renderer/atlasTypes';
 import { renderEditorMapCanvas } from '@/lib/renderer/renderEditorCanvas';
 import type { EditorCanvasMode } from './editorConstants';
@@ -56,7 +63,6 @@ interface PanAxisResult {
   readonly anchorClient: number;
 }
 
-const CANVAS_STAGE_PADDING_PX = 16;
 const PINCH_ZOOM_IN_RATIO = 1.3;
 const PINCH_ZOOM_OUT_RATIO = 0.76;
 
@@ -136,19 +142,6 @@ function pointerToTileCoord(
   return { x, y };
 }
 
-function createEditorStageStyle(cssW: number, cssH: number): React.CSSProperties {
-  const stagePadLeft = `max(${CANVAS_STAGE_PADDING_PX}px, var(--sal, 0px))`;
-  const stagePadRight = `max(${CANVAS_STAGE_PADDING_PX}px, var(--sar, 0px))`;
-  return {
-    paddingTop: `${CANVAS_STAGE_PADDING_PX}px`,
-    paddingBottom: `${CANVAS_STAGE_PADDING_PX}px`,
-    paddingLeft: stagePadLeft,
-    paddingRight: stagePadRight,
-    minWidth: `max(100%, calc(${cssW}px + ${stagePadLeft} + ${stagePadRight}))`,
-    minHeight: `max(100%, ${cssH + CANVAS_STAGE_PADDING_PX * 2}px)`,
-  };
-}
-
 function advanceEditorPan(
   pan: PanDragState,
   e: PointerEventLike,
@@ -188,12 +181,13 @@ function advanceEditorPinch(
 
   if (delta !== 0) {
     const next = stepEditorZoom(scaleRef.current, delta);
+    canvas.style.transform = '';
     if (next !== scaleRef.current) {
       onScaleChange(next);
       scaleRef.current = next;
+      return { startDist: metrics.dist, lastMidX: metrics.midX, lastMidY: metrics.midY };
     }
-    canvas.style.transform = '';
-    return { startDist: metrics.dist, lastMidX: metrics.midX, lastMidY: metrics.midY };
+    return { ...pinch, lastMidX: metrics.midX, lastMidY: metrics.midY };
   }
 
   const clamped = Math.max(0.82, Math.min(1.22, ratio));
@@ -520,13 +514,34 @@ export function MapEditorCanvas({
   const [hoverCoord, setHoverCoord] = useState<GridCoord | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
+  const viewportLayoutRef = useRef<ViewportLayoutKey | null>(null);
+  const pendingZoomAnchorRef = useRef<ViewportZoomAnchor | null>(null);
   const scaleRef = useRef<ZoomScale>(scale);
-  const onScaleChangeRef = useRef(onScaleChange);
 
   const widthPx = draft.width * STATE_VISUALS.tileSize * scale;
   const heightPx = draft.height * STATE_VISUALS.tileSize * scale;
   const cssWidthPx = draft.width * STATE_VISUALS.displayTileSize * scale;
   const cssHeightPx = draft.height * STATE_VISUALS.displayTileSize * scale;
+  const mapKey = `${draft.id}:${draft.width}x${draft.height}`;
+
+  const handleScaleChange = useCallback(
+    (next: ZoomScale) => {
+      if (next === scaleRef.current) return;
+      const viewport = viewportRef.current;
+      if (viewport) {
+        pendingZoomAnchorRef.current = captureViewportZoomAnchor(
+          viewport,
+          canvasElRef.current,
+          cssWidthPx,
+          cssHeightPx
+        );
+      }
+      onScaleChange(next);
+    },
+    [cssHeightPx, cssWidthPx, onScaleChange]
+  );
+
+  const onScaleChangeRef = useRef(handleScaleChange);
 
   const updateHover = useCallback(
     (coord: GridCoord | null) => {
@@ -558,12 +573,17 @@ export function MapEditorCanvas({
     (node: HTMLDivElement | null) => {
       viewportRef.current = node;
       scaleRef.current = scale;
-      onScaleChangeRef.current = onScaleChange;
+      onScaleChangeRef.current = handleScaleChange;
       pointerHandlersRef.current = { handlePointerMove, releasePointer };
       if (!node) return;
+      syncViewportStageScroll(node, canvasElRef.current, viewportLayoutRef, pendingZoomAnchorRef, {
+        mapKey,
+        cssW: cssWidthPx,
+        cssH: cssHeightPx,
+      });
       return bindEditorViewportListeners(node, scaleRef, onScaleChangeRef, pointerHandlersRef);
     },
-    [handlePointerMove, onScaleChange, releasePointer, scale]
+    [cssHeightPx, cssWidthPx, handlePointerMove, handleScaleChange, mapKey, releasePointer, scale]
   );
 
   const paintRef = useCallback(
@@ -577,13 +597,13 @@ export function MapEditorCanvas({
     [atlas, draft, hoverCoord, scale, symmetry]
   );
 
-  const stageStyle = createEditorStageStyle(cssWidthPx, cssHeightPx);
+  const stageStyle = createMapStageStyle(cssWidthPx, cssHeightPx);
   const cursorClass =
     interactionMode === 'pan' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair';
 
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[#1B1E2E]">
-      <EditorZoomControls scale={scale} onScaleChange={onScaleChange} />
+      <EditorZoomControls scale={scale} onScaleChange={handleScaleChange} />
       <div
         ref={syncViewportRef}
         tabIndex={0}

@@ -77,6 +77,18 @@ export async function dismissWelcomeBannerIfPresent(page: Page): Promise<void> {
   }
 }
 
+/**
+ * Completes an active AI turn by clicking `btn-ai-skip` when still mounted,
+ * tolerating the AI turn finishing naturally while click stability is checked.
+ */
+export async function finishAiTurn(page: Page, expectedNextBadge: string): Promise<void> {
+  const skipBtn = page.getByTestId('btn-ai-skip');
+  if (await skipBtn.isVisible()) {
+    await skipBtn.click({ timeout: 3_000 }).catch(() => undefined);
+  }
+  await expect(page.getByTestId('battle-faction-badge')).toHaveText(expectedNextBadge);
+}
+
 export async function waitForSavedBattleState(
   page: Page,
   expected: { readonly turn?: number; readonly mapName?: string }
