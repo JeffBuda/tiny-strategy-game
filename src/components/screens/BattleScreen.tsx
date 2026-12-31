@@ -653,7 +653,7 @@ export function BattleScreen({
 
   if (showRoster) {
     return (
-      <div className="min-h-dvh bg-background p-4 text-foreground sm:p-6">
+      <div className="min-h-(--app-height) bg-background p-4 text-foreground sm:p-6">
         <main>
           <SpriteRosterGallery onClose={() => setShowRoster(false)} />
         </main>
@@ -681,7 +681,7 @@ export function BattleScreen({
   return (
     <div
       data-testid="battle-shell"
-      className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground"
+      className="flex h-(--app-height) w-full flex-col overflow-hidden bg-background text-foreground"
     >
       <BattleTopHud
         state={state}

@@ -291,7 +291,7 @@ export function MapEditorScreen({
   return (
     <div
       data-testid="map-editor-screen"
-      className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground"
+      className="flex h-(--app-height) w-full flex-col overflow-hidden bg-background text-foreground"
     >
       <EditorTopHud
         session={session}

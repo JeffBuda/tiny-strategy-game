@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { dismissWelcomeBannerIfPresent } from './helpers';
 
 test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
   test('has no horizontal overflow and passes axe on mobile viewport (collapsed & drawer open)', async ({
@@ -349,5 +350,194 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
     );
     expect(desktopOverflow).toBe(false);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+
+  test('renders full height with bottom drawer flush at screen bottom on iPhone 16 and declares standalone 100vh override', async ({
+    page,
+  }) => {
+    // iPhone 16 portrait viewport (393x852) with Dynamic Island & Home Indicator safe areas
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto('./');
+    await expect(page.getByTestId('battle-shell')).toBeVisible();
+    await dismissWelcomeBannerIfPresent(page);
+
+    const standaloneCssCheck = await page.evaluate(() => {
+      let hasStandaloneAppHeight = false;
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList;
+        try {
+          rules = sheet.cssRules;
+        } catch {
+          continue;
+        }
+        const inspectRules = (list: CSSRuleList): void => {
+          for (const rule of Array.from(list)) {
+            if (rule instanceof CSSMediaRule) {
+              const cond = rule.conditionText || rule.media.mediaText;
+              if (cond.includes('display-mode') && cond.includes('standalone')) {
+                for (const inner of Array.from(rule.cssRules)) {
+                  if (inner.cssText.includes('--app-height') && inner.cssText.includes('100vh')) {
+                    hasStandaloneAppHeight = true;
+                  }
+                }
+              }
+              inspectRules(rule.cssRules);
+            } else if ('cssRules' in rule && rule.cssRules) {
+              inspectRules(rule.cssRules as CSSRuleList);
+            }
+          }
+        };
+        inspectRules(rules);
+      }
+      return hasStandaloneAppHeight;
+    });
+    expect(standaloneCssCheck).toBe(true);
+
+    // Simulate iPhone 16 portrait safe-area insets and standalone --app-height: 100vh
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--sat', '59px');
+      document.documentElement.style.setProperty('--sab', '34px');
+      document.documentElement.style.setProperty('--app-height', '100vh');
+    });
+
+    const battleMetrics = await page.evaluate(() => {
+      const shell = document.querySelector<HTMLElement>('[data-testid="battle-shell"]');
+      const bar = document.querySelector<HTMLElement>('[data-testid="battle-drawer-bar"]');
+      if (!shell || !bar) return null;
+      const shellRect = shell.getBoundingClientRect();
+      const barRect = bar.getBoundingClientRect();
+      return {
+        vh: window.innerHeight,
+        shellTop: shellRect.top,
+        shellBottom: shellRect.bottom,
+        shellHeight: shellRect.height,
+        barBottom: barRect.bottom,
+        barPaddingBottom: parseFloat(getComputedStyle(bar).paddingBottom),
+      };
+    });
+
+    expect(battleMetrics).not.toBeNull();
+    expect(battleMetrics?.shellTop).toBe(0);
+    expect(
+      Math.abs((battleMetrics?.shellHeight ?? 0) - (battleMetrics?.vh ?? 0))
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs((battleMetrics?.barBottom ?? 0) - (battleMetrics?.vh ?? 0))
+    ).toBeLessThanOrEqual(1);
+    expect(battleMetrics?.barPaddingBottom).toBe(34);
+
+    // Verify Map Editor shell also spans full iPhone 16 height with bottom drawer flush to screen bottom
+    await page.getByTestId('drawer-tab-game').click();
+    await page.getByTestId('btn-open-map-editor').click();
+    await expect(page.getByTestId('map-editor-screen')).toBeVisible();
+
+    const editorMetrics = await page.evaluate(() => {
+      const shell = document.querySelector<HTMLElement>('[data-testid="map-editor-screen"]');
+      const bar = document.querySelector<HTMLElement>('[data-testid="editor-drawer-bar"]');
+      if (!shell || !bar) return null;
+      const shellRect = shell.getBoundingClientRect();
+      const barRect = bar.getBoundingClientRect();
+      return {
+        vh: window.innerHeight,
+        shellHeight: shellRect.height,
+        barBottom: barRect.bottom,
+      };
+    });
+    expect(editorMetrics).not.toBeNull();
+    expect(
+      Math.abs((editorMetrics?.shellHeight ?? 0) - (editorMetrics?.vh ?? 0))
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs((editorMetrics?.barBottom ?? 0) - (editorMetrics?.vh ?? 0))
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test('pans all the way to the leftmost column at 2x and 3x zoom on iPhone 16 and lets the user tap column 0', async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto('./');
+    await expect(page.getByTestId('battle-canvas')).toBeVisible();
+    await dismissWelcomeBannerIfPresent(page);
+
+    const vpBox = await page.getByTestId('battle-viewport').boundingBox();
+    expect(vpBox).not.toBeNull();
+    if (!vpBox) return;
+    const midY = vpBox.y + vpBox.height / 2;
+
+    const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+
+    const dragHorizontal = async (fromX: number, toX: number): Promise<void> => {
+      if (cdp) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x: fromX, y: midY, id: 1 }],
+        });
+        for (let step = 1; step <= 8; step += 1) {
+          const x = fromX + ((toX - fromX) * step) / 8;
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x, y: midY, id: 1 }],
+          });
+        }
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+        return;
+      }
+      await page.mouse.move(fromX, midY);
+      await page.mouse.down();
+      await page.mouse.move(toX, midY, { steps: 10 });
+      await page.mouse.up();
+    };
+
+    for (const scale of [2, 3] as const) {
+      await page.getByTestId(`btn-zoom-${scale}x`).click();
+
+      // Pan all the way to the right edge first
+      for (let i = 0; i < 4; i += 1) {
+        await dragHorizontal(vpBox.x + vpBox.width - 40, vpBox.x + 40);
+      }
+      const atRight = await page.evaluate(() => {
+        const vp = document.querySelector<HTMLElement>('[data-testid="battle-viewport"]');
+        return vp ? { scrollLeft: vp.scrollLeft, max: vp.scrollWidth - vp.clientWidth } : null;
+      });
+      expect(atRight).not.toBeNull();
+      expect(atRight?.scrollLeft).toBeGreaterThan(200);
+      expect(Math.abs((atRight?.scrollLeft ?? 0) - (atRight?.max ?? 0))).toBeLessThanOrEqual(2);
+
+      // Pan all the way back to the leftmost column (scrollLeft === 0)
+      for (let i = 0; i < 4; i += 1) {
+        await dragHorizontal(vpBox.x + 40, vpBox.x + vpBox.width - 40);
+      }
+      const atLeft = await page.evaluate(() => {
+        const vp = document.querySelector<HTMLElement>('[data-testid="battle-viewport"]');
+        const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="battle-canvas"]');
+        if (!vp || !canvas) return null;
+        const vpRect = vp.getBoundingClientRect();
+        const cRect = canvas.getBoundingClientRect();
+        return {
+          scrollLeft: vp.scrollLeft,
+          canvasLeft: cRect.left,
+          vpLeft: vpRect.left,
+          tileW: cRect.width / 12,
+          tileH: cRect.height / 9,
+          canvasTop: cRect.top,
+        };
+      });
+      expect(atLeft).not.toBeNull();
+      expect(atLeft?.scrollLeft).toBe(0);
+      expect(atLeft?.canvasLeft).toBeGreaterThanOrEqual(atLeft?.vpLeft ?? 0);
+
+      // Tap Crimson HQ at column 0, row 4 — proving the leftmost column is fully visible and interactive
+      if (atLeft) {
+        const hqX = atLeft.canvasLeft + 0.5 * atLeft.tileW;
+        const hqY = atLeft.canvasTop + 4.5 * atLeft.tileH;
+        await page.mouse.click(hqX, hqY);
+        await expect(page.getByTestId('hud-terrain-card')).toContainText('HQ');
+      }
+    }
   });
 });
