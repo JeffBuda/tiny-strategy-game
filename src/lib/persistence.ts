@@ -33,14 +33,14 @@ const STORE_NAME = 'gameState';
 const KEY = 'current_run';
 const VERSION = 1;
 
-const PHASE_SET: Readonly<Record<GamePhase, true>> = {
+const PHASE_SET: Readonly<Record<GamePhase | 'HELLO' | 'PLAYGROUND', true>> = {
   BATTLE: true,
   HELLO: true,
   PLAYGROUND: true,
   MINIGAME: true,
 };
 
-function isValidPhase(value: unknown): value is GamePhase {
+function isValidPersistedPhase(value: unknown): value is GamePhase | 'HELLO' | 'PLAYGROUND' {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(PHASE_SET, value);
 }
 
@@ -140,12 +140,10 @@ function restoreBattleSession(
 export function validateAndMigrateState(raw: unknown): GameState | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.seed !== 'string' || !raw.seed.trim()) return null;
-  if (!isFiniteNum(raw.rngState) || !isValidPhase(raw.gamePhase)) return null;
+  if (!isFiniteNum(raw.rngState) || !isValidPersistedPhase(raw.gamePhase)) return null;
   if (!isFiniteNum(raw.counter) || !isFiniteNum(raw.elapsedSeconds)) return null;
 
   const base = createInitialGameState(raw.seed);
-  const greeting =
-    typeof raw.greeting === 'string' && raw.greeting.trim() ? raw.greeting.trim() : base.greeting;
   const lastRoll = isFiniteNum(raw.lastRoll) ? raw.lastRoll : null;
   const debugCommandsRun = isFiniteNum(raw.debugCommandsRun)
     ? Math.max(0, Math.trunc(raw.debugCommandsRun))
@@ -157,8 +155,7 @@ export function validateAndMigrateState(raw: unknown): GameState | null {
     schemaVersion: SAVE_SCHEMA_VERSION,
     seed: raw.seed.trim(),
     rngState: raw.rngState >>> 0,
-    gamePhase: raw.gamePhase === 'MINIGAME' ? 'HELLO' : raw.gamePhase,
-    greeting,
+    gamePhase: 'BATTLE',
     counter: Math.trunc(raw.counter),
     elapsedSeconds: Math.max(0, raw.elapsedSeconds),
     lastRoll,

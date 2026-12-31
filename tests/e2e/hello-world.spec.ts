@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import appConfig from '../../app.config.json' with { type: 'json' };
 
-test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', () => {
-  test('renders Top HUD stats, floating zoom canvas, bottom drawer tabs, and preserves Diagnostics Hub + Minigame', async ({
+test.describe('Tiny Strategy Game tactical skirmish, persistence, tutorial & map editor flows', () => {
+  test('renders Top HUD stats, floating zoom canvas, unit focus controls, and bottom drawer tabs', async ({
     page,
   }) => {
     await page.goto('./');
@@ -34,30 +34,37 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
       'Focused previously assigned'
     );
 
-    // End turn switches active faction and records Battle Log entry
+    // End turn switches active faction and records Battle Log entry; skip AI turn to settle back to Crimson
     await page.getByTestId('btn-battle-end-turn').click();
     await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 1 · Cobalt');
+    await page.getByTestId('btn-ai-skip').click();
+    await expect(page.getByTestId('battle-faction-badge')).toHaveText('Day 2 · Crimson');
 
     // Open Log drawer tab to inspect Battle + Diagnostics sub-tabs
     await page.getByTestId('drawer-tab-log').click();
     await expect(page.getByTestId('battle-log-panel')).toContainText('Ended turn');
     await page.getByRole('tab', { name: 'Diagnostics' }).click();
     await expect(page.getByTestId('log-tab')).toBeVisible();
+  });
 
-    // Open Diagnostics Hub via Debug -> Dev / App tab and test counter + minigame + reload persistence
+  test('persists deterministic state across reload and returns from minigame to Battle without starter screens', async ({
+    page,
+  }) => {
+    await page.goto('./');
+    await expect(page.getByTestId('battle-canvas')).toBeVisible();
+
+    // Confirm legacy starter Diagnostics Hub entry point is removed from Debug -> Dev / App
     await page.getByTestId('drawer-tab-debug').click();
     await page.getByRole('tab', { name: 'Dev / App' }).click();
-    await page.getByTestId('btn-open-diagnostics').click();
-    await expect(page.getByTestId('hello-greeting')).toHaveText('Hello, World!');
-    await page.getByTestId('btn-increment').click();
-    await page.getByTestId('btn-increment').click();
-    await expect(page.getByTestId('stat-counter')).toHaveText('2');
+    await expect(page.getByTestId('btn-open-diagnostics')).toHaveCount(0);
 
-    await page.getByTestId('btn-roll').click();
-    const firstRoll = await page.getByTestId('stat-roll').textContent();
-    const expectedRoll = Number(firstRoll);
-    expect(expectedRoll).toBeGreaterThanOrEqual(1);
-    expect(expectedRoll).toBeLessThanOrEqual(100);
+    // Mutate deterministic state via Debug Console and verify reload persistence into Battle
+    await page.getByRole('tab', { name: 'Console' }).click();
+    const consoleInput = page.getByTestId('debug-console-input');
+    await consoleInput.fill('inc 2');
+    await page.getByTestId('debug-console-run').click();
+    await consoleInput.fill('roll');
+    await page.getByTestId('debug-console-run').click();
 
     // Wait deterministically for the async IndexedDB transaction to commit before reloading
     await expect
@@ -85,10 +92,12 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
                     'state' in rec &&
                     typeof rec.state === 'object' &&
                     rec.state !== null &&
+                    'counter' in rec.state &&
+                    typeof rec.state.counter === 'number' &&
                     'lastRoll' in rec.state &&
                     typeof rec.state.lastRoll === 'number'
                   ) {
-                    resolve(rec.state.lastRoll);
+                    resolve(rec.state.counter);
                   } else {
                     resolve(null);
                   }
@@ -102,16 +111,21 @@ test.describe('Tiny Strategy Game tactical skirmish & preserved starter flows', 
           appConfig.dbName
         )
       )
-      .toBe(expectedRoll);
+      .toBe(2);
 
     await page.reload();
-    await expect(page.getByTestId('stat-counter')).toHaveText('2');
-    await expect(page.getByTestId('stat-roll')).toHaveText(firstRoll ?? '');
+    await expect(page.getByTestId('battle-canvas')).toBeVisible();
+    await page.getByTestId('drawer-tab-debug').click();
+    const postReloadInput = page.getByTestId('debug-console-input');
+    await postReloadInput.fill('state counter');
+    await page.getByTestId('debug-console-run').click();
+    await expect(page.getByTestId('debug-console-tab')).toContainText('2');
 
-    await page.getByTestId('btn-launch-minigame').click();
+    await postReloadInput.fill('minigame start');
+    await page.getByTestId('debug-console-run').click();
     await expect(page.getByRole('heading', { name: 'Tap Counter' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByTestId('hello-greeting')).toBeVisible();
+    await expect(page.getByTestId('battle-canvas')).toBeVisible();
   });
 
   test('opens top-right Context Help modal and runs collapsible Tutorial Mission 1 flow', async ({

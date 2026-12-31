@@ -17,10 +17,6 @@ export function resolveHudTitle({
       const trimmed = battleMapName?.trim();
       return trimmed && trimmed.length > 0 ? trimmed : 'Island Strait Skirmish';
     }
-    case 'HELLO':
-      return 'Hello World';
-    case 'PLAYGROUND':
-      return 'Engine Playground';
     case 'MINIGAME': {
       const trimmed = minigameTitle?.trim();
       return trimmed && trimmed.length > 0 ? trimmed : 'Minigame';

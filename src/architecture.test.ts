@@ -22,8 +22,6 @@ const BASE = createInitialGameState('architecture-seed');
 
 const PHASES: Record<GamePhase, Partial<GameState>> = {
   BATTLE: {},
-  HELLO: {},
-  PLAYGROUND: {},
   MINIGAME: {
     minigames: {
       active: { kind: 'TAP_COUNTER', seed: 42, attempt: 1 },

@@ -6,7 +6,7 @@ A production-grade, iOS-ready Progressive Web App (PWA) game boilerplate derived
 
 - **Deterministic Game Engine (`src/engine/`)**: Pure copy-on-write reducer (`src/engine/gameStateMachine.ts`), seeded PRNG (`src/engine/prng.ts`), exhaustive `COMMANDS` registry (`src/engine/commands.ts`), pure state-transition diff logger (`src/engine/stateLogger.ts`), deterministic offline catch-up (`src/engine/offlineProgression.ts`), and `fast-check` property tests.
 - **Game-Blind Minigame Plugin Port (`src/engine/minigames/`, `src/minigames/`, `src/game/`)**: Clean plugin seam with a neutral `tap-counter` sample slice, golden hash replay contract, and auto-synced registry (`npm run minigames:sync`).
-- **Extensible Debug Command Console (`src/lib/debugConsole/`, `src/components/layout/drawer/ConsoleTab.tsx`)**: Text input console with quoted-arg parser, command history (`ArrowUp` / `ArrowDown`), quick presets, and built-in commands (`help`, `version`, `state`, `dispatch`, `inc`, `roll`, `greeting`, `phase`, `minigame`, `seed`, `log`, `echo`, `reset`, `clear`).
+- **Extensible Debug Command Console (`src/lib/debugConsole/`, `src/components/layout/drawer/ConsoleTab.tsx`)**: Text input console with quoted-arg parser, command history (`ArrowUp` / `ArrowDown`), quick presets, and built-in commands (`help`, `version`, `state`, `dispatch`, `inc`, `roll`, `phase`, `minigame`, `seed`, `log`, `echo`, `reset`, `clear`).
 - **3-Layer Debug Logging (`src/components/layout/drawer/LogTab.tsx`)**:
   1. Engine `StateTransitionLog` (IndexedDB-backed ring buffer + diffs)
   2. Structured `DebugLog` (`src/lib/debugLog.ts`) with category filtering
@@ -36,6 +36,6 @@ npm run dev:free
    ```
 3. Replace `public/icon.svg` and run `npm run generate-pwa-assets`.
 4. Run `npm run verify` to confirm all gates pass.
-5. Start replacing `src/components/screens/HelloWorldScreen.tsx` and `src/engine/gameStateMachine.ts` with your game!
+5. Customize `src/components/screens/BattleScreen.tsx` and `src/engine/gameStateMachine.ts` for your game!
 
 See [docs/FORKING.md](docs/FORKING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/VERSIONED_HOSTING.md](docs/VERSIONED_HOSTING.md), and [docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md) for full details.

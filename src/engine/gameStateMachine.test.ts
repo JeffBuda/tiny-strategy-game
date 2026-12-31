@@ -45,9 +45,8 @@ describe('gameStateMachine + COMMANDS', () => {
     const actions: readonly GameAction[] = [
       { type: 'INCREMENT_COUNTER', payload: { amount: 3 } },
       { type: 'ROLL_RANDOM' },
-      { type: 'SET_GREETING', payload: { greeting: 'Hi Starter' } },
       { type: 'TICK', payload: { deltaSeconds: 2.5 } },
-      { type: 'SET_PHASE', payload: { phase: 'PLAYGROUND' } },
+      { type: 'SET_PHASE', payload: { phase: 'BATTLE' } },
       { type: 'DEBUG_SET_COUNTER', payload: { value: 42 } },
       { type: 'DEBUG_RECORD_COMMAND' },
     ];
@@ -61,9 +60,8 @@ describe('gameStateMachine + COMMANDS', () => {
     const second = run('same-seed');
     expect(first).toEqual(second);
     expect(first.counter).toBe(42);
-    expect(first.greeting).toBe('Hi Starter');
     expect(first.elapsedSeconds).toBe(2.5);
-    expect(first.gamePhase).toBe('PLAYGROUND');
+    expect(first.gamePhase).toBe('BATTLE');
     expect(first.debugCommandsRun).toBe(1);
   });
 
@@ -77,7 +75,7 @@ describe('gameStateMachine + COMMANDS', () => {
     expect(s1.minigames.active?.kind).toBe('TAP_COUNTER');
 
     const cancelled = gameReducer(deepFreeze(s1), { type: 'MINIGAME_CANCEL' });
-    expect(cancelled.gamePhase).toBe('HELLO');
+    expect(cancelled.gamePhase).toBe('BATTLE');
     expect(cancelled.minigames.active).toBeNull();
 
     const submitted = gameReducer(deepFreeze(s1), {
@@ -90,14 +88,14 @@ describe('gameStateMachine + COMMANDS', () => {
         },
       },
     });
-    expect(submitted.gamePhase).toBe('HELLO');
+    expect(submitted.gamePhase).toBe('BATTLE');
     expect(submitted.minigames.active).toBeNull();
     expect(submitted.minigames.completedCount).toBe(1);
     expect(submitted.minigames.lastOutcome?.status).toBe('won');
     expect(submitted.counter).toBeGreaterThan(0);
   });
 
-  it('ignores invalid ticks, empty greetings, and unauthorized MINIGAME phase jumps', () => {
+  it('ignores invalid ticks and unauthorized MINIGAME phase jumps', () => {
     const s0 = createInitialGameState('guard-seed');
     expect(gameReducer(s0, { type: 'TICK', payload: { deltaSeconds: -5 } })).toBe(s0);
     expect(gameReducer(s0, { type: 'INCREMENT_COUNTER' }).counter).toBe(1);
@@ -107,7 +105,6 @@ describe('gameStateMachine + COMMANDS', () => {
     expect(
       gameReducer(s0, { type: 'DEBUG_SET_COUNTER', payload: { value: Number.NaN } }).counter
     ).toBe(0);
-    expect(gameReducer(s0, { type: 'SET_GREETING', payload: { greeting: '   ' } })).toBe(s0);
     expect(gameReducer(s0, { type: 'SET_PHASE', payload: { phase: 'MINIGAME' } })).toBe(s0);
     expect(gameReducer(s0, { type: 'MINIGAME_CANCEL' })).toEqual(s0);
     expect(
@@ -186,9 +183,9 @@ describe('stateLogger and offlineProgression', () => {
     const s2 = logged(s1, { type: 'INCREMENT_COUNTER', payload: { amount: 2 } });
     expect(entries).toHaveLength(1);
     expect(entries[0]?.stateDiff.counter).toEqual({ prev: 0, next: 2 });
-    logged(s2, { type: 'SET_PHASE', payload: { phase: 'PLAYGROUND' } });
+    logged(s2, { type: 'MINIGAME_START', payload: { kind: 'TAP_COUNTER' } });
     expect(entries).toHaveLength(2);
-    expect(entries[1]?.toPhase).toBe('PLAYGROUND');
+    expect(entries[1]?.toPhase).toBe('MINIGAME');
 
     // No-op action emits nothing; default seq falls back to clock
     const defaultSeqEntries: StateTransitionLogEntry[] = [];
@@ -196,7 +193,7 @@ describe('stateLogger and offlineProgression', () => {
       clock: () => 999,
       onEntry: (e) => defaultSeqEntries.push(e),
     });
-    loggedDefault(s0, { type: 'SET_GREETING', payload: { greeting: '   ' } });
+    loggedDefault(s0, { type: 'SET_PHASE', payload: { phase: 'MINIGAME' } });
     expect(defaultSeqEntries).toHaveLength(0);
     loggedDefault(s0, { type: 'INCREMENT_COUNTER' });
     expect(defaultSeqEntries[0]?.seq).toBe(999);

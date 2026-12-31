@@ -29,7 +29,7 @@ This updates `app.config.json`, `package.json`, `index.html`, and `.gitleaks.tom
 - Register every action in `src/engine/commands.ts`.
 - Update `src/lib/featureFlags.ts`, `src/lib/hudTitle.ts`, `src/App.tsx`, and `src/architecture.test.ts` (the architecture test ensures every `GamePhase` is wired everywhere).
 - Add game-specific debug commands by passing custom `DebugCommandDef` entries to `createDebugConsoleRegistry` in `src/lib/debugConsole/registry.ts`.
-- Replace `src/components/screens/HelloWorldScreen.tsx` and `src/components/screens/PlaygroundScreen.tsx` with your game screens.
+- Replace `src/components/screens/BattleScreen.tsx` with your game screens.
 - Optionally add minigame slices under `src/minigames/<slug>/` and run `npm run minigames:sync`.
 
 ## Step 4: Enable GitHub Pages & CI
