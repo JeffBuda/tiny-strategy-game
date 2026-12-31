@@ -141,6 +141,66 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
       expect(afterPan).not.toBeNull();
       expect(afterPan?.scrollLeft).toBeGreaterThanOrEqual(100);
       expect(afterPan?.scrollTop).toBeGreaterThanOrEqual(70);
+
+      // Pan back all the way to the leftmost column (scrollLeft === 0) via touch drag
+      const afterPanLeft = await page.evaluate(
+        ({ sx, sy }) => {
+          const vp = document.querySelector<HTMLElement>('[data-testid="battle-viewport"]');
+          const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="battle-canvas"]');
+          if (!vp || !canvas) return null;
+          vp.scrollLeft = vp.scrollWidth;
+          const maxScrollLeft = vp.scrollLeft;
+          // Two consecutive right-ward drags from left-ish area pan all the way back to scrollLeft = 0
+          for (let i = 0; i < 4 && vp.scrollLeft > 0; i += 1) {
+            const start = Math.max(40, sx - 120);
+            const end = start + 260;
+            canvas.dispatchEvent(
+              new PointerEvent('pointerdown', {
+                bubbles: true,
+                pointerId: 20 + i,
+                pointerType: 'touch',
+                isPrimary: true,
+                clientX: start,
+                clientY: sy,
+              })
+            );
+            canvas.dispatchEvent(
+              new PointerEvent('pointermove', {
+                bubbles: true,
+                pointerId: 20 + i,
+                pointerType: 'touch',
+                isPrimary: true,
+                clientX: end,
+                clientY: sy,
+              })
+            );
+            canvas.dispatchEvent(
+              new PointerEvent('pointerup', {
+                bubbles: true,
+                pointerId: 20 + i,
+                pointerType: 'touch',
+                isPrimary: true,
+                clientX: end,
+                clientY: sy,
+              })
+            );
+          }
+          const vpRect = vp.getBoundingClientRect();
+          const cRect = canvas.getBoundingClientRect();
+          return {
+            maxScrollLeft,
+            scrollLeft: vp.scrollLeft,
+            canvasLeft: cRect.left,
+            vpLeft: vpRect.left,
+          };
+        },
+        { sx: startX, sy: startY }
+      );
+
+      expect(afterPanLeft).not.toBeNull();
+      expect(afterPanLeft?.maxScrollLeft).toBeGreaterThan(200);
+      expect(afterPanLeft?.scrollLeft).toBe(0);
+      expect(afterPanLeft?.canvasLeft).toBeGreaterThanOrEqual(afterPanLeft?.vpLeft ?? 0);
     }
   });
 });
