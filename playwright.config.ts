@@ -21,6 +21,10 @@ const APP_MATCH = [
   'tests/e2e/debug-logging.spec.ts',
   'tests/e2e/dev-menu-version.spec.ts',
   'tests/e2e/layout-and-a11y.spec.ts',
+  'tests/e2e/tactical-gameplay.spec.ts',
+  'tests/e2e/map-editor-bridge.spec.ts',
+  'tests/e2e/mobile-touch-smoke.spec.ts',
+  'tests/e2e/visual-regression.spec.ts',
 ];
 
 export default defineConfig({

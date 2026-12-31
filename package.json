@@ -37,6 +37,7 @@
     "test:coverage": "node scripts/runVitest.mjs run --coverage",
     "diff-coverage": "node scripts/diff-coverage.mjs coverage/lcov.info --fail-under=85",
     "test:mutation": "stryker run",
+    "test:mutation:tactics": "stryker run stryker.tactics.config.mjs",
     "check:bundle": "node scripts/check-bundle-budget.mjs",
     "bundle:build": "node scripts/bundle/build.mjs",
     "version:current": "node scripts/version/current.mjs",

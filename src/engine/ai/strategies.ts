@@ -7,7 +7,7 @@
  * Every FSM accepts ONLY a Fog-of-War-sanitized `FogOfWarPlayerView` and reads/writes
  * orchestrator-owned memory exclusively via the injected `AiMemoryPort`.
  */
-import type { FogOfWarPlayerView, TacticalGameConfig } from '../tactics/index';
+import type { FogOfWarPlayerView, TacticalCommand, TacticalGameConfig } from '../tactics/index';
 import {
   createObservationState,
   evaluateAdvanceAction,
@@ -135,6 +135,22 @@ function runPhaseEvaluator(
   }
 }
 
+function resolveSafeFollowUp(
+  view: FogOfWarPlayerView,
+  plannedFollowUp: TacticalCommand | null,
+  pendingId: string
+): TacticalCommand {
+  if (!plannedFollowUp) return { type: 'WAIT_UNIT', unitId: pendingId };
+  if (plannedFollowUp.type === 'UNLOAD_UNIT') {
+    const dest = plannedFollowUp.destination;
+    const occupied = Object.values(view.visibleUnits).some(
+      (u) => u !== undefined && !u.isLoaded && u.position.x === dest.x && u.position.y === dest.y
+    );
+    if (occupied) return { type: 'WAIT_UNIT', unitId: pendingId };
+  }
+  return plannedFollowUp;
+}
+
 function buildStrategyFsm(id: AiStrategyId, phaseOrder: readonly AiFsmPhase[]): AiStrategyFsm {
   return {
     id,
@@ -170,7 +186,7 @@ function buildStrategyFsm(id: AiStrategyId, phaseOrder: readonly AiFsmPhase[]): 
 
       if (view.pendingAction !== null) {
         const pendingId = view.pendingAction.unitId;
-        const followUp = fsm.plannedFollowUp ?? { type: 'WAIT_UNIT', unitId: pendingId };
+        const followUp = resolveSafeFollowUp(view, fsm.plannedFollowUp, pendingId);
         const resumePhase = phaseOrder.at(0) ?? 'END_TURN';
         return {
           nextFsm: {

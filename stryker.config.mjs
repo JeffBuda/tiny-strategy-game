@@ -4,7 +4,7 @@
 export default {
   testRunner: 'vitest',
   vitest: {
-    configFile: 'vite.config.ts',
+    configFile: 'vitest.mutation.config.ts',
   },
   mutate: [
     'src/engine/**/*.ts',
@@ -22,7 +22,7 @@ export default {
   thresholds: {
     high: 80,
     low: 65,
-    break: null,
+    break: 65,
   },
   dryRunTimeoutMinutes: 15,
   concurrency: Math.max(1, Math.floor((navigator?.hardwareConcurrency ?? 4) / 2)),

@@ -7,6 +7,7 @@ import type { BattleState } from '@/engine/battle.types';
 import { SAVE_SCHEMA_VERSION } from '@/engine/constants';
 import { createInitialGameState } from '@/engine/gameStateMachine';
 import type { GamePhase, GameState } from '@/engine/gameStateMachine.types';
+import { parseCustomMapJson } from '@/engine/mapEditor/index';
 import {
   DEFAULT_MAP_ID,
   DEFAULT_THEME_ID,
@@ -113,14 +114,24 @@ function restoreBattleSession(
       : DEFAULT_THEME_ID;
   const mapDef = getBattleMapDefinition(mapId);
   const tutorialMission = activeTutorialId ? getTutorialMission(activeTutorialId) : null;
+  const restoredCustomMap =
+    !tutorialMission && rawBattle && isRecord(rawBattle.customMap)
+      ? (() => {
+          const parsedMap = parseCustomMapJson(JSON.stringify(rawBattle.customMap), config);
+          return parsedMap.ok ? parsedMap.map : null;
+        })()
+      : null;
   const mapName = tutorialMission
     ? `Mission ${tutorialMission.order}: ${tutorialMission.title}`
-    : mapDef.name;
+    : restoredCustomMap
+      ? restoredCustomMap.name
+      : mapDef.name;
 
   return {
     ...fallback,
     mapId,
     mapName,
+    customMap: restoredCustomMap,
     themeId,
     skipPrivacyCurtain:
       rawBattle && typeof rawBattle.skipPrivacyCurtain === 'boolean'
