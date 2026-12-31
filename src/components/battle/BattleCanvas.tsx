@@ -5,6 +5,14 @@ import { ActionButton } from '@/components/elements/ActionButton';
 import type { BattleState, GridCoord } from '@/engine/battle.types';
 import type { GameAction } from '@/engine/gameStateMachine.types';
 import type { BattleDerivedView } from '@/hooks/useBattleDerived';
+import {
+  captureViewportZoomAnchor,
+  createMapStageStyle,
+  getCanvasStageOffset,
+  syncViewportStageScroll,
+  type ViewportLayoutKey,
+  type ViewportZoomAnchor,
+} from '@/lib/mapViewportStage';
 import type { LoadedAtlasSet } from '@/lib/renderer/atlasTypes';
 import { renderBattleCanvas } from '@/lib/renderer/renderBattleCanvas';
 
@@ -43,7 +51,6 @@ interface DragGesture {
 
 const IDLE_FRAME_INTERVAL_MS = 50;
 const PAN_DRAG_THRESHOLD_PX = 8;
-const CANVAS_STAGE_PADDING_PX = 16;
 
 interface PointerPoint {
   readonly x: number;
@@ -258,12 +265,13 @@ function updatePinchGesture(
 
   if (delta !== 0) {
     const next = stepZoomScale(scaleRef.current, delta);
+    canvas.style.transform = '';
     if (next !== scaleRef.current) {
       onScaleChange(next);
       scaleRef.current = next;
+      return { startDist: metrics.dist, lastMidX: metrics.midX, lastMidY: metrics.midY };
     }
-    canvas.style.transform = '';
-    return { startDist: metrics.dist, lastMidX: metrics.midX, lastMidY: metrics.midY };
+    return { ...pinch, lastMidX: metrics.midX, lastMidY: metrics.midY };
   }
 
   const clamped = Math.max(0.82, Math.min(1.22, ratio));
@@ -318,10 +326,9 @@ function centerTileInViewport(
   coord: GridCoord,
   tilePx: number
 ): void {
-  const offsetLeft = canvas && canvas.offsetLeft > 0 ? canvas.offsetLeft : CANVAS_STAGE_PADDING_PX;
-  const offsetTop = canvas && canvas.offsetTop > 0 ? canvas.offsetTop : CANVAS_STAGE_PADDING_PX;
-  const targetX = Math.max(0, offsetLeft + (coord.x + 0.5) * tilePx - viewport.clientWidth / 2);
-  const targetY = Math.max(0, offsetTop + (coord.y + 0.5) * tilePx - viewport.clientHeight / 2);
+  const offset = getCanvasStageOffset(canvas);
+  const targetX = Math.max(0, offset.left + (coord.x + 0.5) * tilePx - viewport.clientWidth / 2);
+  const targetY = Math.max(0, offset.top + (coord.y + 0.5) * tilePx - viewport.clientHeight / 2);
   if (typeof viewport.scrollTo === 'function') {
     viewport.scrollTo({ left: targetX, top: targetY, behavior: 'smooth' });
     return;
@@ -384,19 +391,6 @@ function FloatingZoomControls({
       </ActionButton>
     </div>
   );
-}
-
-function createStageStyle(cssW: number, cssH: number): React.CSSProperties {
-  const stagePadLeft = `max(${CANVAS_STAGE_PADDING_PX}px, var(--sal, 0px))`;
-  const stagePadRight = `max(${CANVAS_STAGE_PADDING_PX}px, var(--sar, 0px))`;
-  return {
-    paddingTop: `${CANVAS_STAGE_PADDING_PX}px`,
-    paddingBottom: `${CANVAS_STAGE_PADDING_PX}px`,
-    paddingLeft: stagePadLeft,
-    paddingRight: stagePadRight,
-    minWidth: `max(100%, calc(${cssW}px + ${stagePadLeft} + ${stagePadRight}))`,
-    minHeight: `max(100%, ${cssH + CANVAS_STAGE_PADDING_PX * 2}px)`,
-  };
 }
 
 function createInitialDragGesture(
@@ -591,6 +585,36 @@ function useBattlePointerGestures({
   return { handlePointerDown, handlePointerMove, releasePointer };
 }
 
+function startCanvasRenderLoop(
+  canvas: HTMLCanvasElement,
+  snapshotRef: React.RefObject<RenderFrameSnapshot>,
+  lastEventIdRef: React.RefObject<number>,
+  combatStartMsRef: React.RefObject<number | null>
+): () => void {
+  let rafId = 0;
+  let lastDrawMs = -Infinity;
+  let lastDrawnSnap: RenderFrameSnapshot | null = null;
+  let combatActive = false;
+  const frame = (nowMs: number) => {
+    const snap = snapshotRef.current;
+    const curEventId = snap.battle.lastCombatEvent?.eventId ?? 0;
+    if (curEventId !== lastEventIdRef.current) {
+      lastEventIdRef.current = curEventId;
+      combatStartMsRef.current = nowMs;
+    }
+    if (combatActive || snap !== lastDrawnSnap || nowMs - lastDrawMs >= IDLE_FRAME_INTERVAL_MS) {
+      lastDrawMs = nowMs;
+      lastDrawnSnap = snap;
+      combatActive = renderSnapshotFrame(canvas, snap, nowMs, combatStartMsRef.current);
+    }
+    rafId = window.requestAnimationFrame(frame);
+  };
+  rafId = window.requestAnimationFrame(frame);
+  return () => {
+    window.cancelAnimationFrame(rafId);
+  };
+}
+
 export function BattleCanvas({
   battle,
   derived,
@@ -606,14 +630,35 @@ export function BattleCanvas({
   const canvasH = derived.mapHeight * tilePx;
   const cssW = derived.mapWidth * cssTilePx;
   const cssH = derived.mapHeight * cssTilePx;
+  const mapKey = `${battle.mapId}:${derived.mapWidth}x${derived.mapHeight}`;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
+  const viewportLayoutRef = useRef<ViewportLayoutKey | null>(null);
+  const pendingZoomAnchorRef = useRef<ViewportZoomAnchor | null>(null);
   const lastFocusSeqRef = useRef<number>(0);
   const lastEventIdRef = useRef<number>(battle.lastCombatEvent?.eventId ?? 0);
   const combatStartMsRef = useRef<number | null>(null);
   const scaleRef = useRef<ZoomScale>(scale);
-  const onScaleChangeRef = useRef(onScaleChange);
+
+  const handleScaleChange = useCallback(
+    (next: ZoomScale) => {
+      if (next === scaleRef.current) return;
+      const viewport = viewportRef.current;
+      if (viewport) {
+        pendingZoomAnchorRef.current = captureViewportZoomAnchor(
+          viewport,
+          canvasElRef.current,
+          cssW,
+          cssH
+        );
+      }
+      onScaleChange(next);
+    },
+    [cssH, cssW, onScaleChange]
+  );
+
+  const onScaleChangeRef = useRef(handleScaleChange);
   const snapshotRef = useRef<RenderFrameSnapshot>({ battle, derived, atlas, scale });
 
   const { handlePointerDown, handlePointerMove, releasePointer } = useBattlePointerGestures({
@@ -632,10 +677,16 @@ export function BattleCanvas({
     (node: HTMLDivElement | null) => {
       viewportRef.current = node;
       scaleRef.current = scale;
-      onScaleChangeRef.current = onScaleChange;
+      onScaleChangeRef.current = handleScaleChange;
       snapshotRef.current = { battle, derived, atlas, scale };
       pointerHandlersRef.current = { handlePointerMove, releasePointer };
       if (!node) return;
+
+      syncViewportStageScroll(node, canvasElRef.current, viewportLayoutRef, pendingZoomAnchorRef, {
+        mapKey,
+        cssW,
+        cssH,
+      });
 
       if (focusRequest && focusRequest.seq !== lastFocusSeqRef.current) {
         lastFocusSeqRef.current = focusRequest.seq;
@@ -647,11 +698,14 @@ export function BattleCanvas({
     [
       atlas,
       battle,
+      cssH,
       cssTilePx,
+      cssW,
       derived,
       focusRequest,
       handlePointerMove,
-      onScaleChange,
+      handleScaleChange,
+      mapKey,
       releasePointer,
       scale,
     ]
@@ -661,28 +715,7 @@ export function BattleCanvas({
   const bindCanvasLoop = useCallback((canvas: HTMLCanvasElement | null) => {
     canvasElRef.current = canvas;
     if (!canvas) return;
-    let rafId = 0;
-    let lastDrawMs = -Infinity;
-    let lastDrawnSnap: RenderFrameSnapshot | null = null;
-    let combatActive = false;
-    const frame = (nowMs: number) => {
-      const snap = snapshotRef.current;
-      const curEventId = snap.battle.lastCombatEvent?.eventId ?? 0;
-      if (curEventId !== lastEventIdRef.current) {
-        lastEventIdRef.current = curEventId;
-        combatStartMsRef.current = nowMs;
-      }
-      if (combatActive || snap !== lastDrawnSnap || nowMs - lastDrawMs >= IDLE_FRAME_INTERVAL_MS) {
-        lastDrawMs = nowMs;
-        lastDrawnSnap = snap;
-        combatActive = renderSnapshotFrame(canvas, snap, nowMs, combatStartMsRef.current);
-      }
-      rafId = window.requestAnimationFrame(frame);
-    };
-    rafId = window.requestAnimationFrame(frame);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-    };
+    return startCanvasRenderLoop(canvas, snapshotRef, lastEventIdRef, combatStartMsRef);
   }, []);
 
   const handleKeyDown = useCallback(
@@ -701,11 +734,11 @@ export function BattleCanvas({
     [battle.cursor.x, battle.cursor.y, derived.mapHeight, derived.mapWidth, onDispatch]
   );
 
-  const stageStyle = createStageStyle(cssW, cssH);
+  const stageStyle = createMapStageStyle(cssW, cssH);
 
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[#1B1E2E]">
-      <FloatingZoomControls scale={scale} onScaleChange={onScaleChange} />
+      <FloatingZoomControls scale={scale} onScaleChange={handleScaleChange} />
       <div
         ref={syncViewportRef}
         tabIndex={0}

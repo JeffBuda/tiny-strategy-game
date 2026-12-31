@@ -231,6 +231,7 @@ describe('Map Editor HUD/Map/Bottom Drawer UX, Gestures, Library, and Play Now f
 
     expect(viewport).toHaveClass('touch-none');
     expect(wrapper).toHaveClass('w-fit', 'min-w-full');
+    expect(wrapper).toHaveStyle({ paddingTop: '112px', paddingBottom: '112px' });
     expect(canvas).toHaveClass('m-auto', 'shrink-0');
 
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
