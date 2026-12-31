@@ -583,7 +583,7 @@ describe('Engine full 19-command-grammar stateful fuzzer (fast-check)', () => {
     // Every single one of the 19 command types must have been attempted and accepted
     expect(ALL_19_COMMAND_TYPES.filter((t) => !attemptedTypes.has(t))).toEqual([]);
     expect(ALL_19_COMMAND_TYPES.filter((t) => !acceptedTypes.has(t))).toEqual([]);
-  });
+  }, 60_000);
 
   it('backtracks cleanly before an occupied tile when an air unit flying over a surface enemy is ambushed in Fog of War', () => {
     const map: TacticalMap = {

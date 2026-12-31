@@ -18,6 +18,7 @@ import {
   getTacticalConfig,
 } from '@/engine/tacticsCatalog';
 import {
+  computePlayerScore,
   createTacticalState,
   deserializeReplay,
   hashState,
@@ -215,7 +216,19 @@ describe('Multi-map AI-vs-AI soak tests (all 3 maps × 3 strategies × FoW on/of
       expect(res.stuckTurns).toBe(0);
       expect(res.illegalCommands).toEqual([]);
       expect(res.finalState.winState.isGameOver).toBe(true);
-      expect(res.finalState.winState.winner).not.toBeNull();
+      expect(res.finalState.phase).toBe('GAME_OVER');
+      if (res.finalState.winState.winner !== null) {
+        expect(res.finalState.playerOrder).toContain(res.finalState.winState.winner);
+      } else {
+        // Turn-limit draws are valid when multiple active players tie for the top score.
+        const activePlayers = res.finalState.playerOrder.filter(
+          (pid) => !res.finalState.eliminatedPlayers.includes(pid)
+        );
+        const scores = activePlayers.map((pid) => computePlayerScore(res.finalState, pid, CONFIG));
+        const maxScore = scores.reduce((best, s) => Math.max(best, s), -1);
+        const tiedLeaders = scores.filter((s) => s === maxScore);
+        expect(activePlayers.length === 0 || tiedLeaders.length > 1).toBe(true);
+      }
       expect(res.turnsCompleted).toBeLessThanOrEqual(maxTurnsForMap(mapId) + 1);
       expect(res.totalCommands).toBeGreaterThan(2);
       expect(res.replayValid).toBe(true);

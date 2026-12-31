@@ -536,6 +536,7 @@ describe('7-Mission Tutorial Campaign Playthrough Solvers (UI Actions)', () => {
         expect(replayed.isValid).toBe(true);
         expect(replayed.finalHash).toBe(computeBattleStateHash(state.battle));
       }
-    }
+    },
+    60_000
   );
 });

@@ -31,6 +31,53 @@ async function waitForCanvasRendered(page: Page): Promise<void> {
     .toBe(true);
 }
 
+async function captureSpriteRosterAtlasPng(page: Page): Promise<Buffer> {
+  // Wait for 1x scale (64x64 native tile canvases) to finish painting across all 41 cards.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const canvases = Array.from(
+          document.querySelectorAll<HTMLCanvasElement>(
+            '[data-testid="sprite-roster-gallery"] canvas'
+          )
+        );
+        return canvases.length === 41 && canvases.every((c) => c.width === 64 && c.height === 64);
+      })
+    )
+    .toBe(true);
+
+  const base64Png = await page.evaluate(() => {
+    const canvases = Array.from(
+      document.querySelectorAll<HTMLCanvasElement>('[data-testid="sprite-roster-gallery"] canvas')
+    );
+    const cols = 8;
+    const rows = Math.ceil(canvases.length / cols);
+    const tile = 64;
+    const pad = 4;
+    const sheet = document.createElement('canvas');
+    sheet.width = cols * tile + (cols + 1) * pad;
+    sheet.height = rows * tile + (rows + 1) * pad;
+    const ctx = sheet.getContext('2d');
+    if (!ctx) throw new Error('2d context unavailable for sprite atlas snapshot');
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#1B1E2E';
+    ctx.fillRect(0, 0, sheet.width, sheet.height);
+    canvases.forEach((src, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      ctx.drawImage(src, pad + col * (tile + pad), pad + row * (tile + pad));
+    });
+    const prefix = 'data:image/png;base64,';
+    const dataUrl = sheet.toDataURL('image/png');
+    if (!dataUrl.startsWith(prefix)) {
+      throw new Error('Unexpected data URL returned from sprite atlas canvas');
+    }
+    return dataUrl.slice(prefix.length);
+  });
+
+  return Buffer.from(base64Png, 'base64');
+}
+
 test.describe('Canvas & Sprite Atlas Visual Regression Snapshots', () => {
   test('matches deterministic snapshots for Turn-1 board, combat forecast, Fog of War mask, and Sprite Roster', async ({
     page,
@@ -69,13 +116,17 @@ test.describe('Canvas & Sprite Atlas Visual Regression Snapshots', () => {
       maxDiffPixelRatio: 0.01,
     });
 
-    // 4. Sprite Roster Gallery (frame 1, paused, crimson faction)
+    // 4. Sprite Roster Gallery (frame 1, paused, crimson faction): composite all 41 live pixel-art
+    // canvases into a font-independent contact sheet so OS/CI system-font metrics cannot flake layout.
     await page.getByTestId('drawer-tab-units').click();
     await page.getByTestId('btn-open-roster').click();
     const roster = page.getByTestId('sprite-roster-gallery');
     await expect(roster).toBeVisible();
+    await expect(roster.locator('[data-testid^="roster-unit-"]')).toHaveCount(24);
+    await expect(roster.locator('[data-testid^="roster-terrain-"]')).toHaveCount(17);
     await page.getByTestId('roster-scale-1x').click();
-    await expect(roster).toHaveScreenshot('sprite-roster-gallery.png', {
+    const rosterAtlasPng = await captureSpriteRosterAtlasPng(page);
+    expect(rosterAtlasPng).toMatchSnapshot('sprite-roster-gallery.png', {
       maxDiffPixelRatio: 0.01,
     });
 

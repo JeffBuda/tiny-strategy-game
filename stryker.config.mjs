@@ -4,7 +4,7 @@
 export default {
   testRunner: 'vitest',
   vitest: {
-    configFile: 'vite.config.ts',
+    configFile: 'vitest.mutation.config.ts',
   },
   mutate: [
     'src/engine/**/*.ts',

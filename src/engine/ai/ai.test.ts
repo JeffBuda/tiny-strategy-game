@@ -24,6 +24,7 @@ import {
   mergeObservationIntoMemory,
   recordAmbushMemory,
   stepAiFsm,
+  type AiFsmState,
   type AiMemoryPort,
   type AiMemorySnapshot,
   type AiStrategyId,
@@ -813,5 +814,294 @@ describe('Standalone AI FSM suite (FoW-honest + injected memory port + multi-str
     const hashB = runArena(2026);
     expect(hashA).toBe(hashB);
     expect(hashA).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('aborts a planned UNLOAD_UNIT follow-up to WAIT_UNIT only when the drop tile is visibly occupied', () => {
+    const map: TacticalMap = {
+      width: 5,
+      height: 3,
+      tiles: [
+        ['plain', 'plain', 'plain', 'plain', 'plain'],
+        ['plain', 'plain', 'plain', 'plain', 'plain'],
+        ['plain', 'plain', 'plain', 'plain', 'plain'],
+      ],
+    };
+    const buildPendingState = (includeBlocker: boolean) => {
+      const base = createTacticalState(
+        {
+          seed: 77,
+          playerOrder: ['p1', 'p2'],
+          fogOfWar: true,
+          map,
+          units: {
+            p1_ifv: makeUnit({
+              id: 'p1_ifv',
+              type: 'ifv',
+              owner: 'p1',
+              position: { x: 1, y: 1 },
+              loadedUnitIds: ['p1_cargo'],
+            }),
+            p1_cargo: makeUnit({
+              id: 'p1_cargo',
+              type: 'infantry_squad',
+              owner: 'p1',
+              position: { x: 1, y: 1 },
+              isLoaded: true,
+            }),
+            ...(includeBlocker
+              ? {
+                  p2_blocker: makeUnit({
+                    id: 'p2_blocker',
+                    type: 'infantry_squad',
+                    owner: 'p2',
+                    position: { x: 2, y: 1 },
+                  }),
+                }
+              : {}),
+          },
+        },
+        GAME_CONFIG
+      );
+      const began = step(base, { type: 'BEGIN_TURN' }, GAME_CONFIG);
+      expect(began.ok).toBe(true);
+      const moved = step(
+        began.nextState,
+        { type: 'MOVE_UNIT', unitId: 'p1_ifv', path: [{ x: 1, y: 1 }] },
+        GAME_CONFIG
+      );
+      expect(moved.ok).toBe(true);
+      return moved.nextState;
+    };
+
+    const plannedUnload = {
+      type: 'UNLOAD_UNIT' as const,
+      transportId: 'p1_ifv',
+      cargoUnitId: 'p1_cargo',
+      destination: { x: 2, y: 1 },
+    };
+    const fsm: AiFsmState = {
+      ...createAiFsmState('balanced', 'tactical'),
+      phase: 'FOLLOW_UP',
+      plannedFollowUp: plannedUnload,
+    };
+
+    const blockedOutcome = stepAiFsm(
+      fsm,
+      projectFogOfWarView(buildPendingState(true), GAME_CONFIG, 'p1'),
+      GAME_CONFIG,
+      AI_CONFIG,
+      createReadOnlyMemoryPort(createEmptyAiMemory('p1'))
+    );
+    expect(blockedOutcome.command).toEqual({ type: 'WAIT_UNIT', unitId: 'p1_ifv' });
+    expect(blockedOutcome.nextFsm.commandsThisTurn).toBe(1);
+    expect(blockedOutcome.nextFsm.actedUnitIds).toEqual(['p1_ifv']);
+    expect(blockedOutcome.summary).toBe('AI resolving action');
+
+    // Null plannedFollowUp falls back to WAIT_UNIT
+    const nullFollowUpOutcome = stepAiFsm(
+      { ...fsm, plannedFollowUp: null },
+      projectFogOfWarView(buildPendingState(false), GAME_CONFIG, 'p1'),
+      GAME_CONFIG,
+      AI_CONFIG,
+      createReadOnlyMemoryPort(createEmptyAiMemory('p1'))
+    );
+    expect(nullFollowUpOutcome.command).toEqual({ type: 'WAIT_UNIT', unitId: 'p1_ifv' });
+
+    // Adjacent off-target blockers (same x/different y, different x/same y) and loaded cargo do NOT block drop tile
+    const offTargetState = (() => {
+      const base = createTacticalState(
+        {
+          seed: 78,
+          playerOrder: ['p1', 'p2'],
+          fogOfWar: false,
+          map,
+          units: {
+            p1_ifv: makeUnit({
+              id: 'p1_ifv',
+              type: 'ifv',
+              owner: 'p1',
+              position: { x: 1, y: 1 },
+              loadedUnitIds: ['p1_cargo'],
+            }),
+            p1_cargo: makeUnit({
+              id: 'p1_cargo',
+              type: 'infantry_squad',
+              owner: 'p1',
+              position: { x: 2, y: 1 },
+              isLoaded: true,
+            }),
+            p2_same_x: makeUnit({
+              id: 'p2_same_x',
+              type: 'infantry_squad',
+              owner: 'p2',
+              position: { x: 2, y: 0 },
+            }),
+            p2_same_y: makeUnit({
+              id: 'p2_same_y',
+              type: 'infantry_squad',
+              owner: 'p2',
+              position: { x: 0, y: 1 },
+            }),
+          },
+        },
+        GAME_CONFIG
+      );
+      const began = step(base, { type: 'BEGIN_TURN' }, GAME_CONFIG);
+      expect(began.ok).toBe(true);
+      const moved = step(
+        began.nextState,
+        { type: 'MOVE_UNIT', unitId: 'p1_ifv', path: [{ x: 1, y: 1 }] },
+        GAME_CONFIG
+      );
+      expect(moved.ok).toBe(true);
+      return moved.nextState;
+    })();
+
+    const clearOutcome = stepAiFsm(
+      fsm,
+      projectFogOfWarView(offTargetState, GAME_CONFIG, 'p1'),
+      GAME_CONFIG,
+      AI_CONFIG,
+      createReadOnlyMemoryPort(createEmptyAiMemory('p1'))
+    );
+    expect(clearOutcome.command).toEqual(plannedUnload);
+  });
+
+  it('transitions FSM phases, command counters, actedUnitIds, and summaries cleanly across lifecycle states', () => {
+    const initialFsm = createAiFsmState('balanced', 'tactical');
+    expect(initialFsm.phase).toBe('IDLE');
+    expect(initialFsm.actedUnitIds).toEqual([]);
+    expect(initialFsm.commandsThisTurn).toBe(0);
+
+    const map: TacticalMap = {
+      width: 6,
+      height: 3,
+      tiles: [
+        ['factory', 'plain', 'plain', 'plain', 'plain', 'hq'],
+        ['plain', 'plain', 'plain', 'plain', 'plain', 'plain'],
+        ['plain', 'plain', 'plain', 'plain', 'plain', 'plain'],
+      ],
+    };
+    const turnStartState = createTacticalState(
+      {
+        seed: 81,
+        playerOrder: ['p1', 'p2'],
+        fogOfWar: false,
+        map,
+        properties: {
+          p1_fac: {
+            id: 'p1_fac',
+            owner: 'p1',
+            type: 'factory',
+            position: { x: 0, y: 0 },
+            capturePoints: 20,
+          },
+          p2_hq: {
+            id: 'p2_hq',
+            owner: 'p2',
+            type: 'hq',
+            position: { x: 5, y: 0 },
+            capturePoints: 20,
+          },
+        },
+        units: {
+          p1_inf: makeUnit({
+            id: 'p1_inf',
+            type: 'infantry_squad',
+            owner: 'p1',
+            position: { x: 1, y: 1 },
+          }),
+          p2_inf: makeUnit({
+            id: 'p2_inf',
+            type: 'infantry_squad',
+            owner: 'p2',
+            position: { x: 5, y: 1 },
+          }),
+        },
+        startingFunds: { p1: 5000, p2: 0 },
+      },
+      GAME_CONFIG
+    );
+
+    // Non-active viewer -> IDLE
+    const idleOutcome = stepAiFsm(
+      initialFsm,
+      projectFogOfWarView(turnStartState, GAME_CONFIG, 'p2'),
+      GAME_CONFIG,
+      AI_CONFIG,
+      createReadOnlyMemoryPort(createEmptyAiMemory('p2'))
+    );
+    expect(idleOutcome.command).toBeNull();
+    expect(idleOutcome.nextFsm.phase).toBe('IDLE');
+    expect(idleOutcome.summary).toBe('AI idle');
+
+    // TURN_START -> OBSERVE + BEGIN_TURN
+    const startOutcome = stepAiFsm(
+      { ...initialFsm, actedUnitIds: ['stale_unit'], commandsThisTurn: 5 },
+      projectFogOfWarView(turnStartState, GAME_CONFIG, 'p1'),
+      GAME_CONFIG,
+      AI_CONFIG,
+      createReadOnlyMemoryPort(createEmptyAiMemory('p1'))
+    );
+    expect(startOutcome.command).toEqual({ type: 'BEGIN_TURN' });
+    expect(startOutcome.nextFsm.phase).toBe('OBSERVE');
+    expect(startOutcome.nextFsm.actedUnitIds).toEqual([]);
+    expect(startOutcome.nextFsm.commandsThisTurn).toBe(0);
+    expect(startOutcome.summary).toBe('AI starting turn');
+
+    const orders = step(turnStartState, { type: 'BEGIN_TURN' }, GAME_CONFIG);
+    expect(orders.ok).toBe(true);
+    const ordersView = projectFogOfWarView(orders.nextState, GAME_CONFIG, 'p1');
+
+    // From OBSERVE, IDLE, or FOLLOW_UP, FSM scans from start of phaseOrder -> advances infantry toward enemy HQ
+    for (const startPhase of ['IDLE', 'OBSERVE', 'FOLLOW_UP'] as const) {
+      const adv = stepAiFsm(
+        { ...initialFsm, phase: startPhase, commandsThisTurn: 2 },
+        ordersView,
+        GAME_CONFIG,
+        AI_CONFIG,
+        createReadOnlyMemoryPort(createEmptyAiMemory('p1'))
+      );
+      expect(adv.command?.type).toBe('MOVE_UNIT');
+      expect(adv.nextFsm.phase).toBe('FOLLOW_UP');
+      expect(adv.nextFsm.commandsThisTurn).toBe(3);
+      expect(adv.nextFsm.actedUnitIds).toEqual([]);
+    }
+
+    // Starting directly at PRODUCTION skips ADVANCE and emits PRODUCE_UNIT
+    const prod = stepAiFsm(
+      { ...initialFsm, phase: 'PRODUCTION', commandsThisTurn: 2 },
+      ordersView,
+      GAME_CONFIG,
+      AI_CONFIG,
+      createReadOnlyMemoryPort(createEmptyAiMemory('p1'))
+    );
+    expect(prod.command?.type).toBe('PRODUCE_UNIT');
+    expect(prod.nextFsm.phase).toBe('PRODUCTION');
+    expect(prod.nextFsm.commandsThisTurn).toBe(3);
+    expect(prod.summary).toBe('AI deploying reinforcements');
+
+    // Starting at END_TURN (or hitting maxCommandsPerTurn) emits END_TURN and resets to IDLE
+    const endTurn = stepAiFsm(
+      { ...initialFsm, phase: 'END_TURN', commandsThisTurn: 1 },
+      ordersView,
+      GAME_CONFIG,
+      AI_CONFIG,
+      createReadOnlyMemoryPort(createEmptyAiMemory('p1'))
+    );
+    expect(endTurn.command).toEqual({ type: 'END_TURN' });
+    expect(endTurn.nextFsm.phase).toBe('IDLE');
+    expect(endTurn.summary).toBe('AI ending turn');
+
+    const capped = stepAiFsm(
+      { ...initialFsm, commandsThisTurn: AI_CONFIG.maxCommandsPerTurn },
+      ordersView,
+      GAME_CONFIG,
+      AI_CONFIG,
+      createReadOnlyMemoryPort(createEmptyAiMemory('p1'))
+    );
+    expect(capped.command).toEqual({ type: 'END_TURN' });
+    expect(capped.nextFsm.phase).toBe('IDLE');
+    expect(capped.summary).toBe('AI ending turn');
   });
 });

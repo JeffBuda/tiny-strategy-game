@@ -4,11 +4,14 @@ import {
   computePlayerScore,
   computeVisibilityMap,
   createTacticalState,
+  findShortestPath,
   getEffectiveVision,
+  getReachableTiles,
   isUnitVisibleToPlayer,
   loadDefaultConfig,
   projectFogOfWarView,
   step,
+  validateMovePath,
   type Coordinates,
   type PlayerId,
   type TacticalGameConfig,
@@ -506,5 +509,165 @@ describe('Core tactics boundary & mutation-killer assertions', () => {
     expect(joined.nextState.funds.p1).toBe(
       Math.floor(((CONFIG.units.infantry_squad?.cost ?? 1000) * 50) / 100)
     );
+  });
+
+  it('enforces validateMovePath, getReachableTiles, and findShortestPath rejection reasons and fuel/bounds edges', () => {
+    const map: TacticalMap = {
+      width: 5,
+      height: 3,
+      tiles: [
+        ['plain', 'plain', 'sea', 'plain', 'plain'],
+        ['plain', 'plain', 'plain', 'plain', 'plain'],
+        ['plain', 'plain', 'plain', 'plain', 'plain'],
+      ],
+    };
+    const state = begin(
+      createTacticalState(
+        {
+          seed: 91,
+          fogOfWar: true,
+          map,
+          units: {
+            p1_tank: makeUnit('p1_tank', 'p1', 'main_battle_tank', { x: 0, y: 0 }, { fuel: 1 }),
+            p1_dry: makeUnit('p1_dry', 'p1', 'main_battle_tank', { x: 0, y: 2 }, { fuel: 0 }),
+            p1_loaded: makeUnit(
+              'p1_loaded',
+              'p1',
+              'infantry_squad',
+              { x: 0, y: 1 },
+              { isLoaded: true }
+            ),
+            p1_ally: makeUnit('p1_ally', 'p1', 'infantry_squad', { x: 1, y: 1 }),
+            p2_enemy: makeUnit('p2_enemy', 'p2', 'infantry_squad', { x: 4, y: 2 }),
+          },
+        },
+        CONFIG
+      )
+    );
+
+    // Missing / loaded / 0-fuel units cannot reach tiles or validate paths
+    expect(getReachableTiles(state, CONFIG, 'missing')).toEqual([]);
+    expect(getReachableTiles(state, CONFIG, 'p1_loaded')).toEqual([]);
+    expect(getReachableTiles(state, CONFIG, 'p1_dry')).toEqual([
+      { coord: { x: 0, y: 2 }, moveCost: 0, fuelCost: 0, steps: 0 },
+    ]);
+    expect(findShortestPath(state, CONFIG, 'p1_loaded', { x: 1, y: 1 })).toBeNull();
+    expect(findShortestPath(state, CONFIG, 'p1_tank', { x: -1, y: 0 })).toBeNull();
+
+    // Exact 1-fuel boundary: moving 1 tile (fuelCost=1) succeeds, moving 2 tiles (fuelCost=2 > 1) rejects
+    const exactFuel = validateMovePath(state, CONFIG, 'p1_tank', [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ]);
+    expect(exactFuel.ok).toBe(true);
+    if (exactFuel.ok) {
+      expect(exactFuel.fuelSpent).toBe(1);
+      expect(exactFuel.traversedPath).toEqual([
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+      ]);
+    }
+
+    const overFuel = validateMovePath(
+      state,
+      CONFIG,
+      'p1_tank',
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+      ],
+      { allowOccupiedEnd: true }
+    );
+    expect(overFuel.ok).toBe(false);
+    if (!overFuel.ok) expect(overFuel.reason).toContain('fuel');
+
+    // Stay-in-place path preserves traversedPath = [unit.position]
+    const stay = validateMovePath(state, CONFIG, 'p1_tank', [{ x: 0, y: 0 }]);
+    expect(stay.ok).toBe(true);
+    if (stay.ok) {
+      expect(stay.traversedPath).toEqual([{ x: 0, y: 0 }]);
+      expect(stay.moveCost).toBe(0);
+      expect(stay.fuelSpent).toBe(0);
+    }
+
+    // Specific rejection messages across invalid move paths
+    const rejectCases: readonly {
+      readonly unitId: string;
+      readonly path: readonly Coordinates[];
+      readonly expectedReason: string;
+    }[] = [
+      { unitId: 'missing', path: [{ x: 0, y: 0 }], expectedReason: 'does not exist' },
+      { unitId: 'p1_loaded', path: [{ x: 0, y: 1 }], expectedReason: 'loaded' },
+      { unitId: 'p1_tank', path: [], expectedReason: 'empty' },
+      { unitId: 'p1_tank', path: [{ x: 1, y: 0 }], expectedReason: 'start at unit' },
+      {
+        unitId: 'p1_dry',
+        path: [
+          { x: 0, y: 2 },
+          { x: 1, y: 2 },
+        ],
+        expectedReason: '0 fuel',
+      },
+      {
+        unitId: 'p1_tank',
+        path: [
+          { x: 0, y: 0 },
+          { x: -1, y: 0 },
+        ],
+        expectedReason: 'out of bounds',
+      },
+      {
+        unitId: 'p1_tank',
+        path: [
+          { x: 0, y: 0 },
+          { x: 1, y: 1 },
+        ],
+        expectedReason: 'orthogonally adjacent',
+      },
+      {
+        unitId: 'p1_tank',
+        path: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 2, y: 0 },
+        ],
+        expectedReason: 'impassable',
+      },
+      {
+        unitId: 'p1_tank',
+        path: [
+          { x: 0, y: 0 },
+          { x: 0, y: 1 },
+          { x: 1, y: 1 },
+        ],
+        expectedReason: 'fuel',
+      },
+    ];
+    for (const tc of rejectCases) {
+      const res = validateMovePath(state, CONFIG, tc.unitId, tc.path);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.reason).toContain(tc.expectedReason);
+    }
+
+    // Friendly occupied end rejected when allowOccupiedEnd is false
+    const friendlyEnd = validateMovePath(
+      {
+        ...state,
+        units: {
+          ...state.units,
+          p1_tank: makeUnit('p1_tank', 'p1', 'main_battle_tank', { x: 0, y: 0 }, { fuel: 10 }),
+        },
+      },
+      CONFIG,
+      'p1_tank',
+      [
+        { x: 0, y: 0 },
+        { x: 0, y: 1 },
+        { x: 1, y: 1 },
+      ]
+    );
+    expect(friendlyEnd.ok).toBe(false);
+    if (!friendlyEnd.ok) expect(friendlyEnd.reason).toContain('occupied friendly');
   });
 });
