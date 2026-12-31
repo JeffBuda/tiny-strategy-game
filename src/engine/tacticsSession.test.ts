@@ -866,4 +866,47 @@ describe('tacticsSession + curated JSON maps + live adapter', () => {
     expect(deriveBattleView(ended.battle).nextReadyUnit).toBeNull();
     expect(deriveBattleView(ended.battle).prevAssignedUnit).toBeNull();
   });
+
+  it('allows an infantry squad to mount a utility copter immediately after flying it adjacent without tapping Wait first', () => {
+    let state = createInitialGameState('copter-mount-after-move');
+
+    // Spawn a utility copter at airport (0,1) and an infantry squad at factory (0,5)
+    state = reduce(deepFreeze(state), {
+      type: 'BATTLE_DEBUG_SPAWN',
+      payload: { unitType: 'utility_copter', playerId: 'p1', x: 0, y: 1 },
+    });
+    state = reduce(deepFreeze(state), {
+      type: 'BATTLE_DEBUG_SPAWN',
+      payload: { unitType: 'infantry_squad', playerId: 'p1', x: 0, y: 5 },
+    });
+
+    const copter = Object.values(state.battle.tactical.units).find(
+      (u) => u?.owner === 'p1' && u.type === 'utility_copter'
+    );
+    const infantry = Object.values(state.battle.tactical.units).find(
+      (u) =>
+        u?.owner === 'p1' && u.type === 'infantry_squad' && u.position.x === 0 && u.position.y === 5
+    );
+    expect(copter).toBeDefined();
+    expect(infantry).toBeDefined();
+    if (!copter || !infantry) return;
+
+    // Select copter and fly it to (1,5), directly adjacent to the infantry at (0,5)
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 0, y: 1 } });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 1, y: 5 } });
+    expect(state.battle.tactical.pendingAction?.unitId).toBe(copter.id);
+
+    // Tap the infantry directly (no explicit Wait tap): auto-commits Wait on copter and selects infantry
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 0, y: 5 } });
+    expect(state.battle.tactical.pendingAction).toBeNull();
+    expect(state.battle.tactical.units[copter.id]?.hasActed).toBe(true);
+    expect(state.battle.selectedUnitId).toBe(infantry.id);
+    expect(deriveBattleView(state.battle).loadJoinCoords).toContainEqual({ x: 1, y: 5 });
+
+    // Tap the adjacent copter at (1,5) to mount the infantry onto it
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 1, y: 5 } });
+    expect(state.battle.tactical.units[copter.id]?.loadedUnitIds).toContain(infantry.id);
+    expect(state.battle.tactical.units[infantry.id]?.isLoaded).toBe(true);
+    expect(state.battle.statusMessage).toContain('loaded');
+  });
 });

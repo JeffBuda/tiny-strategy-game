@@ -53,4 +53,94 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
     const debugResults = await new AxeBuilder({ page }).analyze();
     expect(debugResults.violations).toEqual([]);
   });
+
+  test('allows full map touch panning without clipping at 2x and 3x zoom on mobile', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 393, height: 663 });
+    await page.goto('./');
+    await expect(page.getByTestId('battle-canvas')).toBeVisible();
+
+    for (const scale of [2, 3] as const) {
+      await page.getByTestId(`btn-zoom-${scale}x`).click();
+
+      const geometry = await page.evaluate(() => {
+        const vp = document.querySelector<HTMLElement>('[data-testid="battle-viewport"]');
+        const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="battle-canvas"]');
+        if (!vp || !canvas) return null;
+        vp.scrollLeft = 0;
+        vp.scrollTop = 0;
+        const vpRect = vp.getBoundingClientRect();
+        const cRect = canvas.getBoundingClientRect();
+        return {
+          vpLeft: vpRect.left,
+          vpTop: vpRect.top,
+          canvasLeft: cRect.left,
+          canvasTop: cRect.top,
+          canvasWidth: cRect.width,
+          canvasHeight: cRect.height,
+          scrollWidth: vp.scrollWidth,
+          scrollHeight: vp.scrollHeight,
+          clientWidth: vp.clientWidth,
+          clientHeight: vp.clientHeight,
+        };
+      });
+
+      expect(geometry).not.toBeNull();
+      if (!geometry) return;
+      // Left and top edges of the map must never clip into unreachable negative scroll space
+      expect(geometry.canvasLeft).toBeGreaterThanOrEqual(geometry.vpLeft);
+      expect(geometry.canvasTop).toBeGreaterThanOrEqual(geometry.vpTop);
+      expect(geometry.scrollWidth).toBeGreaterThanOrEqual(geometry.canvasWidth);
+      expect(geometry.scrollHeight).toBeGreaterThanOrEqual(geometry.canvasHeight);
+
+      // Single-finger touch pointer drag scrolls the zoomed map in both axes
+      const vpBox = await page.getByTestId('battle-viewport').boundingBox();
+      expect(vpBox).not.toBeNull();
+      if (!vpBox) return;
+      const startX = vpBox.x + vpBox.width / 2;
+      const startY = vpBox.y + vpBox.height / 2;
+
+      const afterPan = await page.evaluate(
+        ({ sx, sy }) => {
+          const vp = document.querySelector<HTMLElement>('[data-testid="battle-viewport"]');
+          const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="battle-canvas"]');
+          if (!vp || !canvas) return null;
+          canvas.dispatchEvent(
+            new PointerEvent('pointerdown', {
+              bubbles: true,
+              pointerId: 7,
+              pointerType: 'touch',
+              clientX: sx,
+              clientY: sy,
+            })
+          );
+          canvas.dispatchEvent(
+            new PointerEvent('pointermove', {
+              bubbles: true,
+              pointerId: 7,
+              pointerType: 'touch',
+              clientX: sx - 120,
+              clientY: sy - 90,
+            })
+          );
+          canvas.dispatchEvent(
+            new PointerEvent('pointerup', {
+              bubbles: true,
+              pointerId: 7,
+              pointerType: 'touch',
+              clientX: sx - 120,
+              clientY: sy - 90,
+            })
+          );
+          return { scrollLeft: vp.scrollLeft, scrollTop: vp.scrollTop };
+        },
+        { sx: startX, sy: startY }
+      );
+
+      expect(afterPan).not.toBeNull();
+      expect(afterPan?.scrollLeft).toBeGreaterThanOrEqual(100);
+      expect(afterPan?.scrollTop).toBeGreaterThanOrEqual(70);
+    }
+  });
 });
