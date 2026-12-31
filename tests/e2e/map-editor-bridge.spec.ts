@@ -16,9 +16,11 @@ test.describe('Map Editor -> Playable Match E2E bridge & reload persistence', ()
     await expect(page.getByTestId('map-editor-screen')).toBeVisible();
     await expect(page.getByTestId('editor-validation-ok')).toBeVisible();
 
-    // 2. Customize map name, paint terrain, validate, and save to IndexedDB library
+    // 2. Customize map name (Map drawer tab), paint terrain (Palette drawer tab), validate, and save to IndexedDB library
     const customName = 'Iron Harbor';
+    await page.getByTestId('editor-drawer-tab-map').click();
     await page.getByTestId('input-editor-map-name').fill(customName);
+    await page.getByTestId('editor-drawer-tab-palette').click();
     await page.getByTestId('btn-terrain-forest').click();
     await page.getByTestId('map-editor-canvas').click({ position: { x: 100, y: 100 } });
     await expect(page.getByTestId('editor-validation-ok')).toBeVisible();
