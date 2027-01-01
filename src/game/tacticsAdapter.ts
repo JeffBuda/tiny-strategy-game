@@ -59,6 +59,7 @@ import {
   countNestedCargo,
   extendUnitDragPath,
   findAttackableEnemies,
+  findIndirectFireZone,
   findLoadAndJoinCoords,
   findNextReadyUnit,
   findPrevAssignedUnit,
@@ -221,6 +222,7 @@ export interface BattleDerivedView {
   readonly reachableCoords: readonly GridCoord[];
   readonly loadJoinCoords: readonly GridCoord[];
   readonly unloadCoords: readonly GridCoord[];
+  readonly attackZoneCoords: readonly GridCoord[];
   readonly attackRangeCoords: readonly GridCoord[];
   readonly siloBlastCoords: readonly GridCoord[];
   readonly visibilityGrid: readonly (readonly boolean[])[] | null;
@@ -418,6 +420,10 @@ function buildOverlayCoords(
     unloadCoords:
       activeUnitId && battle.targetMode?.kind === 'unload'
         ? findValidUnloadCoords(tac, activeUnitId, battle.targetMode.cargoUnitId, config)
+        : [],
+    attackZoneCoords:
+      canShowAttack && tac.pendingAction === null
+        ? findIndirectFireZone(tac, activeUnitId, config)
         : [],
     attackRangeCoords: canShowAttack
       ? findAttackableEnemies(tac, activeUnitId, config).map((a) => a.unit.position)

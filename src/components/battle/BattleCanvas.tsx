@@ -312,6 +312,7 @@ function renderSnapshotFrame(
     reachableCoords: snap.derived.reachableCoords,
     loadJoinCoords: snap.derived.loadJoinCoords,
     unloadCoords: snap.derived.unloadCoords,
+    attackZoneCoords: snap.derived.attackZoneCoords,
     attackRangeCoords: snap.derived.attackRangeCoords,
     siloBlastCoords: snap.derived.siloBlastCoords,
     visibilityGrid: snap.derived.visibilityGrid,

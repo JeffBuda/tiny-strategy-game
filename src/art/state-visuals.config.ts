@@ -21,6 +21,8 @@ export const STATE_VISUALS = {
   /** Layer 2 tactical range colors (matching locked 32-color palette). */
   moveRangeFill: 'rgba(130, 200, 255, 0.30)',
   moveRangeBorder: '#FFFDF0',
+  attackZoneFill: 'rgba(232, 59, 40, 0.30)',
+  attackZoneBorder: '#FF5A46',
   attackRangeFill: 'rgba(232, 59, 40, 0.24)',
   attackRangeDashColors: ['#E83B28', '#FF8A24'] as const,
 

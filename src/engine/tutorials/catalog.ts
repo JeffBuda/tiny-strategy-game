@@ -455,6 +455,7 @@ export function createTutorialBattleSession(
     victoryReason: null,
     statusMessage: `Mission ${mission.order}: ${mission.title} — ${mission.objectives[0]?.hint ?? mission.subtitle}`,
     nextAnimEventId: 1,
+    focusRequest: null,
   };
 
   const evaluation = evaluateTutorialObjectives(mission, baseBattle);

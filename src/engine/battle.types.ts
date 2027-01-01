@@ -231,6 +231,12 @@ export interface CombatEvent {
   readonly defenderSurvived: boolean;
 }
 
+/** Asks the map view to center on `coord`. Each new request bumps `seq`, so repeats still re-center. */
+export interface BattleFocusRequest {
+  readonly coord: GridCoord;
+  readonly seq: number;
+}
+
 export interface BattleState {
   readonly mapId: BattleMapId;
   readonly mapName: string;
@@ -258,4 +264,5 @@ export interface BattleState {
   readonly victoryReason: string | null;
   readonly statusMessage: string;
   readonly nextAnimEventId: number;
+  readonly focusRequest: BattleFocusRequest | null;
 }

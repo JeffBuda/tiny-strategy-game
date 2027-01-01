@@ -37,6 +37,7 @@ export const COMMANDS: { readonly [K in GameAction['type']]: CommandSpec<K> } = 
   BATTLE_SELECT_TILE: { callers: ['ui', 'console'], risk: 'mutate', args: ['x', 'y'] },
   BATTLE_FOCUS_NEXT_UNIT: { callers: ['ui', 'console'], risk: 'navigate', args: [] },
   BATTLE_FOCUS_PREV_UNIT: { callers: ['ui', 'console'], risk: 'navigate', args: [] },
+  BATTLE_CENTER_MAP: { callers: ['ui'], risk: 'navigate', args: ['x', 'y'] },
   BATTLE_SET_PATH: { callers: ['ui'], risk: 'mutate', args: ['path'] },
   BATTLE_MOVE_UNIT: { callers: ['ui', 'console'], risk: 'mutate', args: ['to', 'path'] },
   BATTLE_ATTACK: { callers: ['ui', 'console'], risk: 'mutate', args: ['targetId'] },

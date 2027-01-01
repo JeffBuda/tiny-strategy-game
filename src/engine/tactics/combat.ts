@@ -60,6 +60,30 @@ function getEffectiveRange(
   return [minR, nextMax];
 }
 
+/**
+ * Every tile an indirect-fire unit can hit from where it stands, whether or not a target is
+ * there. Units that can move and fire have no fixed zone, so they return an empty list.
+ */
+export function getIndirectFireZone(
+  state: TacticalGameState,
+  config: TacticalGameConfig,
+  unitId: string
+): readonly Coordinates[] {
+  const unit = state.units[unitId];
+  const spec = unit ? config.units[unit.type] : undefined;
+  if (!unit || !spec || unit.isLoaded || spec.canMoveAndFire) return [];
+  const range = getEffectiveRange(state, config, spec);
+  if (!range) return [];
+  return Array.from({ length: state.map.height }, (_, y) =>
+    Array.from({ length: state.map.width }, (_, x) => ({ x, y }))
+  )
+    .flat()
+    .filter((coord) => {
+      const distance = manhattanDistance(unit.position, coord);
+      return distance >= range[0] && distance <= range[1];
+    });
+}
+
 function canTargetConcealedUnit(
   attackerSpec: UnitArchetypeConfig,
   defender: TacticalUnit
