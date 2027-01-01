@@ -56,6 +56,7 @@ import {
   isReadyActiveUnit,
   toVisualHp,
 } from './tacticsSessionHelpers';
+import { describeFuelLosses, describeSupplyWarnings } from './unitSupplyStatus';
 import {
   canLoadCargo,
   createTacticalState,
@@ -462,6 +463,17 @@ function handleTapUnselectedTile(
   const inspectLabel = tappedUnit
     ? `${getPlayerShortLabel(tappedUnit.owner)} ${getUnitChrome(session.themeId, tappedUnit.type).shortName}`
     : getTerrainLabel(session.themeId, terrainId);
+  const tappedSpec = tappedUnit ? config.units[tappedUnit.type] : undefined;
+  const supplyWarnings =
+    tappedUnit && tappedSpec
+      ? describeSupplyWarnings(
+          tappedUnit.fuel,
+          tappedSpec.maxFuel,
+          tappedUnit.ammo,
+          tappedSpec.maxAmmo
+        )
+      : '';
+  const supplyNote = supplyWarnings === '' ? '' : ` ${supplyWarnings}.`;
 
   return {
     ...session,
@@ -470,7 +482,7 @@ function handleTapUnselectedTile(
     plannedPath: [],
     targetMode: null,
     productionPropertyId: null,
-    statusMessage: `Inspecting ${inspectLabel} (${coord.x}, ${coord.y}).`,
+    statusMessage: `Inspecting ${inspectLabel} (${coord.x}, ${coord.y}).${supplyNote}`,
   };
 }
 
@@ -969,6 +981,7 @@ export function handleBattleEndTurn(session: BattleState): BattleState {
   const needsCurtain =
     !finalTac.winState.isGameOver &&
     needsPrivacyCurtainForPlayer(baseSession, finalTac.activePlayerId);
+  const fuelLossNote = describeFuelLosses(began.events, afterEndTac.units, baseSession.themeId);
 
   return {
     ...baseSession,
@@ -985,7 +998,7 @@ export function handleBattleEndTurn(session: BattleState): BattleState {
     victoryReason: winReason ?? baseSession.victoryReason,
     statusMessage: finalTac.winState.isGameOver
       ? `${finalTac.winState.winner ? getPlayerShortLabel(finalTac.winState.winner) : 'Match'} victory!`
-      : `Day ${finalTac.turn} · ${nextLabel} turn.`,
+      : `Day ${finalTac.turn} · ${nextLabel} turn.${fuelLossNote === null ? '' : ` ${fuelLossNote}`}`,
   };
 }
 
