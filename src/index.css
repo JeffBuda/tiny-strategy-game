@@ -109,10 +109,29 @@
     --app-height: 100dvh;
   }
 
-  /* iOS standalone PWAs with viewport-fit=cover + black-translucent compute 100dvh short by --sat. */
+  /* Installed standalone/fullscreen PWA: iOS WebKit can leave 100dvh, 100vh, innerHeight, and
+     visualViewport.height short by safe-area-inset-top at launch or after a keyboard/picker
+     closes, while 100lvh stays at the full screen height. Browser tabs keep 100dvh so Safari
+     toolbars remain accounted for. */
   @media (display-mode: standalone), (display-mode: fullscreen) {
     :root {
       --app-height: 100vh;
+    }
+
+    @supports (height: 100lvh) {
+      :root {
+        --app-height: 100lvh;
+      }
+    }
+  }
+
+  html[data-standalone='true'] {
+    --app-height: 100vh;
+  }
+
+  @supports (height: 100lvh) {
+    html[data-standalone='true'] {
+      --app-height: 100lvh;
     }
   }
 
@@ -125,6 +144,7 @@
   html,
   body,
   #root {
+    height: var(--app-height);
     min-height: var(--app-height);
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -136,6 +156,20 @@
       sans-serif;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
+  }
+
+  body {
+    overflow: hidden;
+  }
+
+  [data-viewport-probe='lvh'] {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 100lvh;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .pixelated-canvas {
@@ -165,4 +199,12 @@
       animation: none;
     }
   }
+}
+
+/* Unlayered so the 2-frame iOS viewport nudge temporarily overrides body overflow: hidden. */
+html[data-viewport-nudge='tall'],
+html[data-viewport-nudge='tall'] body {
+  min-height: calc(100lvh + 1px);
+  height: auto;
+  overflow-y: auto;
 }

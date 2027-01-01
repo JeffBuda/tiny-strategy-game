@@ -653,7 +653,7 @@ export function BattleScreen({
 
   if (showRoster) {
     return (
-      <div className="min-h-(--app-height) bg-background p-4 text-foreground sm:p-6">
+      <div className="h-(--app-height) overflow-y-auto bg-background p-4 text-foreground sm:p-6">
         <main>
           <SpriteRosterGallery onClose={() => setShowRoster(false)} />
         </main>

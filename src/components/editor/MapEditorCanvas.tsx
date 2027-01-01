@@ -615,7 +615,7 @@ export function MapEditorCanvas({
         onPointerUp={releasePointer}
         onPointerCancel={releasePointer}
         onPointerLeave={handlePointerLeave}
-        className="h-full w-full min-w-0 touch-none overflow-auto overscroll-contain focus:ring-2 focus:ring-ring focus:outline-hidden focus:ring-inset"
+        className="h-full w-full min-w-0 touch-none overflow-auto overscroll-contain select-none focus:ring-2 focus:ring-ring focus:outline-hidden focus:ring-inset"
       >
         <div className="flex min-h-full w-fit min-w-full" style={stageStyle}>
           <canvas

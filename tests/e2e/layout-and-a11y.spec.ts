@@ -352,7 +352,7 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 
-  test('renders full height with bottom drawer flush at screen bottom on iPhone 16 and declares standalone 100vh override', async ({
+  test('renders full height with 100lvh standalone override, max-2-row top HUD, and prominent bottom CTAs on iPhone 16', async ({
     page,
   }) => {
     // iPhone 16 portrait viewport (393x852) with Dynamic Island & Home Indicator safe areas
@@ -362,62 +362,133 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
     await dismissWelcomeBannerIfPresent(page);
 
     const standaloneCssCheck = await page.evaluate(() => {
-      let hasStandaloneAppHeight = false;
+      let hasStandaloneLvh = false;
+      let hasDataStandaloneLvh = false;
+      const walk = (
+        list: CSSRuleList,
+        inStandaloneMedia: boolean,
+        inLvhSupports: boolean
+      ): void => {
+        for (const rule of Array.from(list)) {
+          if (rule instanceof CSSMediaRule) {
+            const cond = rule.conditionText || rule.media.mediaText;
+            walk(
+              rule.cssRules,
+              inStandaloneMedia || (cond.includes('display-mode') && cond.includes('standalone')),
+              inLvhSupports
+            );
+          } else if (rule instanceof CSSSupportsRule) {
+            const cond = rule.conditionText;
+            walk(rule.cssRules, inStandaloneMedia, inLvhSupports || cond.includes('100lvh'));
+          } else if (rule instanceof CSSStyleRule) {
+            if (rule.cssText.includes('--app-height') && rule.cssText.includes('100lvh')) {
+              if (inStandaloneMedia && inLvhSupports) hasStandaloneLvh = true;
+              if (rule.selectorText.includes('data-standalone') && inLvhSupports) {
+                hasDataStandaloneLvh = true;
+              }
+            }
+          } else if ('cssRules' in rule && rule.cssRules) {
+            walk(rule.cssRules as CSSRuleList, inStandaloneMedia, inLvhSupports);
+          }
+        }
+      };
       for (const sheet of Array.from(document.styleSheets)) {
-        let rules: CSSRuleList;
         try {
-          rules = sheet.cssRules;
+          walk(sheet.cssRules, false, false);
         } catch {
           continue;
         }
-        const inspectRules = (list: CSSRuleList): void => {
-          for (const rule of Array.from(list)) {
-            if (rule instanceof CSSMediaRule) {
-              const cond = rule.conditionText || rule.media.mediaText;
-              if (cond.includes('display-mode') && cond.includes('standalone')) {
-                for (const inner of Array.from(rule.cssRules)) {
-                  if (inner.cssText.includes('--app-height') && inner.cssText.includes('100vh')) {
-                    hasStandaloneAppHeight = true;
-                  }
-                }
-              }
-              inspectRules(rule.cssRules);
-            } else if ('cssRules' in rule && rule.cssRules) {
-              inspectRules(rule.cssRules as CSSRuleList);
-            }
-          }
-        };
-        inspectRules(rules);
       }
-      return hasStandaloneAppHeight;
+      return { hasStandaloneLvh, hasDataStandaloneLvh };
     });
-    expect(standaloneCssCheck).toBe(true);
+    expect(standaloneCssCheck.hasStandaloneLvh).toBe(true);
+    expect(standaloneCssCheck.hasDataStandaloneLvh).toBe(true);
 
-    // Simulate iPhone 16 portrait safe-area insets and standalone --app-height: 100vh
+    // Verify Top HUD stays strictly within 2 rows (no wrapping of weather pill onto a 3rd row)
+    const hudRowMetrics = await page.evaluate(() => {
+      const primary = document.querySelector<HTMLElement>('[data-testid="top-hud-primary-row"]');
+      const stats = document.querySelector<HTMLElement>('[data-testid="top-hud-stats-row"]');
+      if (!primary || !stats) return null;
+      const statBadges = Array.from(stats.children).map((el) => el.getBoundingClientRect());
+      const minTop = Math.min(...statBadges.map((r) => r.top));
+      const maxTop = Math.max(...statBadges.map((r) => r.top));
+      return {
+        primaryHeight: primary.getBoundingClientRect().height,
+        statsBadgeCount: statBadges.length,
+        statsTopSpread: maxTop - minTop,
+        statsOverflowX: stats.scrollWidth - stats.clientWidth,
+      };
+    });
+    expect(hudRowMetrics).not.toBeNull();
+    expect(hudRowMetrics?.statsBadgeCount).toBe(5);
+    expect(hudRowMetrics?.statsTopSpread).toBeLessThanOrEqual(2);
+    expect(hudRowMetrics?.statsOverflowX).toBeLessThanOrEqual(1);
+
+    // Verify bottom CTA buttons are prominent (>= 48px tall on mobile) and fill the action dock width
+    const ctaMetrics = await page.evaluate(() => {
+      const row = document.querySelector<HTMLElement>('[data-testid="battle-core-cta-row"]');
+      const prev = document.querySelector<HTMLElement>('[data-testid="btn-prev-unit"]');
+      const next = document.querySelector<HTMLElement>('[data-testid="btn-next-unit"]');
+      const endTurn = document.querySelector<HTMLElement>('[data-testid="btn-battle-end-turn"]');
+      if (!row || !prev || !next || !endTurn) return null;
+      return {
+        rowWidth: row.getBoundingClientRect().width,
+        prevHeight: prev.getBoundingClientRect().height,
+        nextHeight: next.getBoundingClientRect().height,
+        endTurnHeight: endTurn.getBoundingClientRect().height,
+        endTurnWidth: endTurn.getBoundingClientRect().width,
+      };
+    });
+    expect(ctaMetrics).not.toBeNull();
+    expect(ctaMetrics?.prevHeight).toBeGreaterThanOrEqual(48);
+    expect(ctaMetrics?.nextHeight).toBeGreaterThanOrEqual(48);
+    expect(ctaMetrics?.endTurnHeight).toBeGreaterThanOrEqual(48);
+    expect(ctaMetrics?.endTurnWidth).toBeGreaterThanOrEqual(120);
+
+    // Simulate iPhone 16 portrait safe-area insets and standalone --app-height: 100lvh
     await page.evaluate(() => {
+      document.documentElement.setAttribute('data-standalone', 'true');
       document.documentElement.style.setProperty('--sat', '59px');
       document.documentElement.style.setProperty('--sab', '34px');
-      document.documentElement.style.setProperty('--app-height', '100vh');
     });
 
     const battleMetrics = await page.evaluate(() => {
+      const html = document.documentElement.getBoundingClientRect();
+      const body = document.body.getBoundingClientRect();
+      const root = document.getElementById('root')?.getBoundingClientRect();
       const shell = document.querySelector<HTMLElement>('[data-testid="battle-shell"]');
       const bar = document.querySelector<HTMLElement>('[data-testid="battle-drawer-bar"]');
-      if (!shell || !bar) return null;
+      if (!shell || !bar || !root) return null;
       const shellRect = shell.getBoundingClientRect();
       const barRect = bar.getBoundingClientRect();
       return {
         vh: window.innerHeight,
+        htmlBottom: html.bottom,
+        bodyBottom: body.bottom,
+        rootBottom: root.bottom,
         shellTop: shellRect.top,
         shellBottom: shellRect.bottom,
         shellHeight: shellRect.height,
         barBottom: barRect.bottom,
         barPaddingBottom: parseFloat(getComputedStyle(bar).paddingBottom),
+        appHeight: getComputedStyle(document.documentElement)
+          .getPropertyValue('--app-height')
+          .trim(),
       };
     });
 
     expect(battleMetrics).not.toBeNull();
+    expect(battleMetrics?.appHeight).toBe('100lvh');
     expect(battleMetrics?.shellTop).toBe(0);
+    expect(
+      Math.abs((battleMetrics?.htmlBottom ?? 0) - (battleMetrics?.vh ?? 0))
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs((battleMetrics?.bodyBottom ?? 0) - (battleMetrics?.vh ?? 0))
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs((battleMetrics?.rootBottom ?? 0) - (battleMetrics?.vh ?? 0))
+    ).toBeLessThanOrEqual(1);
     expect(
       Math.abs((battleMetrics?.shellHeight ?? 0) - (battleMetrics?.vh ?? 0))
     ).toBeLessThanOrEqual(1);
@@ -426,7 +497,32 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
     ).toBeLessThanOrEqual(1);
     expect(battleMetrics?.barPaddingBottom).toBe(34);
 
-    // Verify Map Editor shell also spans full iPhone 16 height with bottom drawer flush to screen bottom
+    // Verify the entire html -> body -> #root -> shell chain follows --app-height overrides
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--app-height', '800px');
+    });
+    const overrideBottom = await page.evaluate(() => ({
+      html: document.documentElement.getBoundingClientRect().bottom,
+      body: document.body.getBoundingClientRect().bottom,
+      root: document.getElementById('root')?.getBoundingClientRect().bottom ?? -1,
+      shell:
+        document.querySelector('[data-testid="battle-shell"]')?.getBoundingClientRect().bottom ??
+        -1,
+      bar:
+        document.querySelector('[data-testid="battle-drawer-bar"]')?.getBoundingClientRect()
+          .bottom ?? -1,
+    }));
+    expect(Math.abs(overrideBottom.html - 800)).toBeLessThanOrEqual(1);
+    expect(Math.abs(overrideBottom.body - 800)).toBeLessThanOrEqual(1);
+    expect(Math.abs(overrideBottom.root - 800)).toBeLessThanOrEqual(1);
+    expect(Math.abs(overrideBottom.shell - 800)).toBeLessThanOrEqual(1);
+    expect(Math.abs(overrideBottom.bar - 800)).toBeLessThanOrEqual(1);
+
+    await page.evaluate(() => {
+      document.documentElement.style.removeProperty('--app-height');
+    });
+
+    // Verify Map Editor shell also spans full iPhone 16 height with max-2-row top HUD
     await page.getByTestId('drawer-tab-game').click();
     await page.getByTestId('btn-open-map-editor').click();
     await expect(page.getByTestId('map-editor-screen')).toBeVisible();
@@ -434,13 +530,17 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
     const editorMetrics = await page.evaluate(() => {
       const shell = document.querySelector<HTMLElement>('[data-testid="map-editor-screen"]');
       const bar = document.querySelector<HTMLElement>('[data-testid="editor-drawer-bar"]');
-      if (!shell || !bar) return null;
+      const stats = document.querySelector<HTMLElement>('[data-testid="editor-hud-stats-row"]');
+      if (!shell || !bar || !stats) return null;
       const shellRect = shell.getBoundingClientRect();
       const barRect = bar.getBoundingClientRect();
+      const statBadges = Array.from(stats.children).map((el) => el.getBoundingClientRect());
       return {
         vh: window.innerHeight,
         shellHeight: shellRect.height,
         barBottom: barRect.bottom,
+        statsTopSpread:
+          Math.max(...statBadges.map((r) => r.top)) - Math.min(...statBadges.map((r) => r.top)),
       };
     });
     expect(editorMetrics).not.toBeNull();
@@ -450,6 +550,7 @@ test.describe('Layout geometry & accessibility (mobile + desktop)', () => {
     expect(
       Math.abs((editorMetrics?.barBottom ?? 0) - (editorMetrics?.vh ?? 0))
     ).toBeLessThanOrEqual(1);
+    expect(editorMetrics?.statsTopSpread).toBeLessThanOrEqual(2);
   });
 
   test('pans all the way to the leftmost column at 2x and 3x zoom on iPhone 16 and lets the user tap column 0', async ({
