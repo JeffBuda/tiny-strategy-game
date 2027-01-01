@@ -94,7 +94,7 @@ export function App() {
   };
 
   return (
-    <div className="flex min-h-(--app-height) flex-col bg-background text-foreground">
+    <div className="flex h-(--app-height) flex-col overflow-hidden bg-background text-foreground">
       <PwaUpdatePrompt />
 
       {game.state.gamePhase === 'BATTLE' ? (
@@ -113,8 +113,10 @@ export function App() {
             onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
           />
 
-          <div className="flex flex-1 flex-col lg:flex-row">
-            <main className="flex-1 p-4 sm:p-6">{renderNonBattleScreen()}</main>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+            <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+              {renderNonBattleScreen()}
+            </main>
             <DevDrawerShell
               open={drawerOpen}
               onToggleOpen={() => setDrawerOpen((prev) => !prev)}

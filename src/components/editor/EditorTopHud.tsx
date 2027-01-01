@@ -95,17 +95,18 @@ export function EditorTopHud({
         </div>
 
         <div
+          data-testid="editor-hud-stats-row"
           aria-label="Map editor summary"
-          className="flex flex-wrap items-center gap-1.5 text-label"
+          className="flex flex-nowrap items-center gap-1 overflow-hidden text-[11px] sm:gap-1.5 sm:text-label"
         >
           {validation.ok ? (
             <StatusBadge
               tone="success"
               compact
               testId="editor-validation-ok"
-              className="inline-flex items-center gap-1"
+              className="inline-flex shrink-0 items-center gap-0.5 px-1.5 py-0.5 text-[11px] whitespace-nowrap sm:gap-1 sm:px-2 sm:text-label"
             >
-              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              <CheckCircle2 className="hidden h-3 w-3 min-[390px]:inline" aria-hidden="true" />
               <span>{`Playable · ${validation.activePlayers.length}P`}</span>
             </StatusBadge>
           ) : (
@@ -113,9 +114,9 @@ export function EditorTopHud({
               tone="danger"
               compact
               testId="editor-validation-badge"
-              className="inline-flex items-center gap-1"
+              className="inline-flex shrink-0 items-center gap-0.5 px-1.5 py-0.5 text-[11px] whitespace-nowrap sm:gap-1 sm:px-2 sm:text-label"
             >
-              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              <AlertTriangle className="hidden h-3 w-3 min-[390px]:inline" aria-hidden="true" />
               <span>{issueLabel}</span>
             </StatusBadge>
           )}
@@ -124,9 +125,12 @@ export function EditorTopHud({
             tone="neutral"
             compact
             testId="editor-size-badge"
-            className="inline-flex items-center gap-1 font-mono"
+            className="inline-flex shrink-0 items-center gap-0.5 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap sm:gap-1 sm:px-2 sm:text-label"
           >
-            <Grid3X3 className="h-3 w-3 text-primary" aria-hidden="true" />
+            <Grid3X3
+              className="hidden h-3 w-3 text-primary min-[390px]:inline"
+              aria-hidden="true"
+            />
             <span>{`${draft.width}×${draft.height}`}</span>
           </StatusBadge>
 
@@ -134,9 +138,12 @@ export function EditorTopHud({
             tone="neutral"
             compact
             testId="editor-props-badge"
-            className="inline-flex items-center gap-1 font-mono"
+            className="inline-flex shrink-0 items-center gap-0.5 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap sm:gap-1 sm:px-2 sm:text-label"
           >
-            <Building2 className="h-3 w-3 text-primary" aria-hidden="true" />
+            <Building2
+              className="hidden h-3 w-3 text-primary min-[390px]:inline"
+              aria-hidden="true"
+            />
             <span>{`${draft.properties.length} Prop`}</span>
           </StatusBadge>
 
@@ -144,9 +151,9 @@ export function EditorTopHud({
             tone="neutral"
             compact
             testId="editor-funds-badge"
-            className="inline-flex items-center gap-1 font-mono"
+            className="inline-flex shrink-0 items-center gap-0.5 px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap sm:gap-1 sm:px-2 sm:text-label"
           >
-            <Coins className="h-3 w-3 text-warning" aria-hidden="true" />
+            <Coins className="hidden h-3 w-3 text-warning min-[390px]:inline" aria-hidden="true" />
             <span>{`${startingFunds}G`}</span>
           </StatusBadge>
 
@@ -155,9 +162,9 @@ export function EditorTopHud({
               tone="action"
               compact
               testId="editor-symmetry-badge"
-              className="inline-flex items-center gap-1"
+              className="inline-flex shrink-0 items-center gap-0.5 px-1.5 py-0.5 text-[11px] whitespace-nowrap sm:gap-1 sm:px-2 sm:text-label"
             >
-              <FlipHorizontal2 className="h-3 w-3" aria-hidden="true" />
+              <FlipHorizontal2 className="hidden h-3 w-3 min-[390px]:inline" aria-hidden="true" />
               <span>{`Mirror: ${symmetryToLabel(symmetry)}`}</span>
             </StatusBadge>
           ) : null}

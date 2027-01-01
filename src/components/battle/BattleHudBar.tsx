@@ -1,4 +1,5 @@
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Crosshair,
@@ -117,6 +118,17 @@ function UnitInfoCard({
   );
 }
 
+const CTA_PRIMARY_CLASS =
+  'h-12 min-h-[48px] flex-1 rounded-xl px-4 text-body font-bold shadow-md shadow-primary/30 ring-1 ring-primary/40 sm:h-11 sm:min-h-[44px] sm:flex-none sm:px-5';
+const CTA_DESTRUCTIVE_CLASS =
+  'h-12 min-h-[48px] flex-1 rounded-xl px-4 text-body font-bold shadow-md shadow-destructive/30 ring-1 ring-destructive/40 sm:h-11 sm:min-h-[44px] sm:flex-none sm:px-5';
+const CTA_SECONDARY_CLASS =
+  'h-12 min-h-[48px] flex-1 rounded-xl border border-border/90 bg-secondary/85 px-3.5 text-body font-semibold text-foreground shadow-xs hover:bg-accent sm:h-11 sm:min-h-[44px] sm:flex-none';
+const CTA_OUTLINE_CLASS =
+  'h-12 min-h-[48px] flex-1 rounded-xl border border-border/90 bg-card/90 px-3.5 text-body font-semibold text-foreground shadow-xs hover:bg-accent sm:h-11 sm:min-h-[44px] sm:flex-none';
+const CTA_NAV_CLASS =
+  'h-12 min-h-[48px] w-full gap-1 rounded-xl border border-border/90 bg-secondary/80 px-2 text-[13px] font-semibold text-foreground shadow-xs hover:bg-accent sm:h-11 sm:min-h-[44px] sm:w-auto sm:px-3.5 sm:text-body';
+
 function CargoUnloadPills({
   passengers,
   onDispatch,
@@ -136,11 +148,11 @@ function CargoUnloadPills({
         return (
           <ActionButton
             key={p.unitId}
-            size="sm"
+            size="default"
             variant={p.selectedForUnload ? 'default' : 'outline'}
             disabled={!p.canUnloadNow}
             data-testid={`btn-unload-${p.unitId}`}
-            className="h-9 min-h-[36px]"
+            className="h-11 min-h-[44px] rounded-xl px-3.5 text-body font-semibold"
             onClick={() =>
               onDispatch({ type: 'BATTLE_START_UNLOAD', payload: { cargoUnitId: p.unitId } })
             }
@@ -164,39 +176,39 @@ function ObjectiveActions({
     <>
       {derived.canCapture ? (
         <ActionButton
-          size="sm"
+          size="lg"
           variant="default"
           data-testid="btn-battle-capture"
-          className="h-9 min-h-[36px]"
+          className={CTA_PRIMARY_CLASS}
           onClick={() => onDispatch({ type: 'BATTLE_CAPTURE' })}
         >
-          <Flag className="h-4 w-4" aria-hidden="true" />
+          <Flag className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Capture</span>
         </ActionButton>
       ) : null}
 
       {derived.canFireSilo && !derived.isSiloTargeting ? (
         <ActionButton
-          size="sm"
+          size="lg"
           variant="destructive"
           data-testid="btn-battle-silo"
-          className="h-9 min-h-[36px]"
+          className={CTA_DESTRUCTIVE_CLASS}
           onClick={() => onDispatch({ type: 'BATTLE_START_SILO' })}
         >
-          <Rocket className="h-4 w-4" aria-hidden="true" />
+          <Rocket className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Fire Silo</span>
         </ActionButton>
       ) : null}
 
       {derived.canConfirmSilo ? (
         <ActionButton
-          size="sm"
+          size="lg"
           variant="destructive"
           data-testid="btn-battle-confirm-silo"
-          className="h-9 min-h-[36px]"
+          className={CTA_DESTRUCTIVE_CLASS}
           onClick={() => onDispatch({ type: 'BATTLE_CONFIRM_SILO' })}
         >
-          <Rocket className="h-4 w-4" aria-hidden="true" />
+          <Rocket className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Confirm Launch</span>
         </ActionButton>
       ) : null}
@@ -215,39 +227,39 @@ function UtilityActions({
     <>
       {derived.canSupply ? (
         <ActionButton
-          size="sm"
+          size="lg"
           variant="secondary"
           data-testid="btn-battle-supply"
-          className="h-9 min-h-[36px]"
+          className={CTA_SECONDARY_CLASS}
           onClick={() => onDispatch({ type: 'BATTLE_SUPPLY' })}
         >
-          <Wrench className="h-4 w-4" aria-hidden="true" />
+          <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Supply</span>
         </ActionButton>
       ) : null}
 
       {derived.canSubmergeToggle ? (
         <ActionButton
-          size="sm"
+          size="lg"
           variant="secondary"
           data-testid="btn-battle-dive"
-          className="h-9 min-h-[36px]"
+          className={CTA_SECONDARY_CLASS}
           onClick={() => onDispatch({ type: 'BATTLE_TOGGLE_SUBMERGE' })}
         >
-          <Waves className="h-4 w-4" aria-hidden="true" />
+          <Waves className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{derived.selectedUnit?.isSubmerged ? 'Surface' : 'Dive'}</span>
         </ActionButton>
       ) : null}
 
       {derived.canStealthToggle ? (
         <ActionButton
-          size="sm"
+          size="lg"
           variant="secondary"
           data-testid="btn-battle-stealth"
-          className="h-9 min-h-[36px]"
+          className={CTA_SECONDARY_CLASS}
           onClick={() => onDispatch({ type: 'BATTLE_TOGGLE_STEALTH' })}
         >
-          <EyeOff className="h-4 w-4" aria-hidden="true" />
+          <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{derived.selectedUnit?.isStealthed ? 'Uncloak' : 'Stealth'}</span>
         </ActionButton>
       ) : null}
@@ -269,23 +281,23 @@ function AiTurnButtons({
   return (
     <>
       <ActionButton
-        size="sm"
+        size="lg"
         variant={derived.aiSpeed === 'fast' ? 'default' : 'outline'}
         data-testid="btn-ai-speed"
-        className="h-9 min-h-[36px]"
+        className={derived.aiSpeed === 'fast' ? CTA_PRIMARY_CLASS : CTA_OUTLINE_CLASS}
         onClick={() => onDispatch({ type: 'BATTLE_SET_AI_SPEED', payload: { speed: nextSpeed } })}
       >
-        <FastForward className="h-4 w-4" aria-hidden="true" />
+        <FastForward className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{derived.aiSpeed === 'fast' ? '2×' : '1×'}</span>
       </ActionButton>
       <ActionButton
-        size="sm"
+        size="lg"
         variant="secondary"
         data-testid="btn-ai-skip"
-        className="h-9 min-h-[36px]"
+        className={CTA_SECONDARY_CLASS}
         onClick={() => onDispatch({ type: 'BATTLE_SKIP_AI_TURN' })}
       >
-        <SkipForward className="h-4 w-4" aria-hidden="true" />
+        <SkipForward className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>Skip AI</span>
       </ActionButton>
     </>
@@ -302,45 +314,78 @@ function shouldEmphasizeWait(battle: BattleState, derived: BattleDerivedView): b
   );
 }
 
-function UnitFocusButtons({
+function hasContextActions(derived: BattleDerivedView, isGameOver: boolean): boolean {
+  const flags: readonly boolean[] = [
+    derived.isActivePlayerAi && !isGameOver,
+    derived.canFire,
+    derived.canCapture,
+    derived.canFireSilo && !derived.isSiloTargeting,
+    derived.canConfirmSilo,
+    derived.canSupply,
+    derived.canSubmergeToggle,
+    derived.canStealthToggle,
+    derived.canWait,
+    derived.canCancel,
+  ];
+  return flags.some(Boolean);
+}
+
+function CoreTurnActions({
   derived,
-  isGameOver,
+  blocked,
+  onDispatch,
   onFocusPrevUnit,
   onFocusNextUnit,
 }: {
   readonly derived: BattleDerivedView;
-  readonly isGameOver: boolean;
+  readonly blocked: boolean;
+  readonly onDispatch: (action: GameAction) => void;
   readonly onFocusPrevUnit: () => void;
   readonly onFocusNextUnit: () => void;
 }) {
-  const blocked = isGameOver || derived.isActivePlayerAi;
   return (
-    <div role="group" aria-label="Unit focus navigation" className="inline-flex items-center gap-1">
+    <div
+      role="group"
+      aria-label="Turn and unit navigation controls"
+      data-testid="battle-core-cta-row"
+      className="grid w-full grid-cols-[1fr_1fr_1.3fr] items-stretch gap-2 sm:flex sm:w-auto sm:items-center"
+    >
       <ActionButton
-        size="sm"
+        size="lg"
         variant="outline"
         data-testid="btn-prev-unit"
         aria-label="Prev Unit — focus previous assigned unit"
         title="Focus previous assigned unit"
         disabled={blocked || derived.prevAssignedUnit === null}
-        className="h-9 min-h-[36px] gap-1 px-2.5"
+        className={CTA_NAV_CLASS}
         onClick={onFocusPrevUnit}
       >
-        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        <span>Prev Unit</span>
+        <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">Prev Unit</span>
       </ActionButton>
       <ActionButton
-        size="sm"
+        size="lg"
         variant="outline"
         data-testid="btn-next-unit"
         aria-label="Next Unit — focus next unit to be assigned"
         title="Focus next unit to be assigned"
         disabled={blocked || derived.nextReadyUnit === null}
-        className="h-9 min-h-[36px] gap-1 px-2.5"
+        className={CTA_NAV_CLASS}
         onClick={onFocusNextUnit}
       >
-        <span>Next Unit</span>
-        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        <span className="truncate">Next Unit</span>
+        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+      </ActionButton>
+      <ActionButton
+        size="lg"
+        variant="default"
+        data-testid="btn-battle-end-turn"
+        className="h-12 min-h-[48px] w-full gap-1.5 rounded-xl px-3.5 text-body font-bold shadow-md ring-1 shadow-primary/30 ring-primary/40 sm:h-11 sm:min-h-[44px] sm:w-auto sm:px-5"
+        disabled={blocked}
+        onClick={() => onDispatch({ type: 'BATTLE_END_TURN' })}
+      >
+        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">End Turn</span>
       </ActionButton>
     </div>
   );
@@ -355,68 +400,68 @@ function TacticalActions({
 }: BattleHudBarProps) {
   const isGameOver = battle.tactical.winState.isGameOver;
   const emphasizeWait = shouldEmphasizeWait(battle, derived);
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <AiTurnButtons derived={derived} isGameOver={isGameOver} onDispatch={onDispatch} />
+  const showContextRow = hasContextActions(derived, isGameOver);
+  const blocked = isGameOver || derived.isActivePlayerAi;
 
-      <UnitFocusButtons
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      {showContextRow ? (
+        <div
+          data-testid="battle-context-cta-row"
+          className="flex flex-wrap items-stretch gap-2 sm:items-center"
+        >
+          <AiTurnButtons derived={derived} isGameOver={isGameOver} onDispatch={onDispatch} />
+
+          {derived.canFire ? (
+            <ActionButton
+              size="lg"
+              variant="destructive"
+              data-testid="btn-battle-fire"
+              className={CTA_DESTRUCTIVE_CLASS}
+              onClick={() => onDispatch({ type: 'BATTLE_ATTACK' })}
+            >
+              <Crosshair className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{formatFireButtonLabel(derived)}</span>
+            </ActionButton>
+          ) : null}
+
+          <ObjectiveActions derived={derived} onDispatch={onDispatch} />
+          <UtilityActions derived={derived} onDispatch={onDispatch} />
+
+          {derived.canWait ? (
+            <ActionButton
+              size="lg"
+              variant={emphasizeWait ? 'default' : 'secondary'}
+              data-testid="btn-battle-wait"
+              className={emphasizeWait ? CTA_PRIMARY_CLASS : CTA_SECONDARY_CLASS}
+              onClick={() => onDispatch({ type: 'BATTLE_WAIT' })}
+            >
+              Wait
+            </ActionButton>
+          ) : null}
+
+          {derived.canCancel ? (
+            <ActionButton
+              size="lg"
+              variant="outline"
+              data-testid="btn-battle-cancel"
+              className={CTA_OUTLINE_CLASS}
+              onClick={() => onDispatch({ type: 'BATTLE_CANCEL' })}
+            >
+              <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{derived.canUndo ? 'Undo' : 'Cancel'}</span>
+            </ActionButton>
+          ) : null}
+        </div>
+      ) : null}
+
+      <CoreTurnActions
         derived={derived}
-        isGameOver={isGameOver}
+        blocked={blocked}
+        onDispatch={onDispatch}
         onFocusPrevUnit={onFocusPrevUnit}
         onFocusNextUnit={onFocusNextUnit}
       />
-
-      {derived.canFire ? (
-        <ActionButton
-          size="sm"
-          variant="destructive"
-          data-testid="btn-battle-fire"
-          className="h-9 min-h-[36px]"
-          onClick={() => onDispatch({ type: 'BATTLE_ATTACK' })}
-        >
-          <Crosshair className="h-4 w-4" aria-hidden="true" />
-          <span>{formatFireButtonLabel(derived)}</span>
-        </ActionButton>
-      ) : null}
-
-      <ObjectiveActions derived={derived} onDispatch={onDispatch} />
-      <UtilityActions derived={derived} onDispatch={onDispatch} />
-
-      {derived.canWait ? (
-        <ActionButton
-          size="sm"
-          variant={emphasizeWait ? 'default' : 'secondary'}
-          data-testid="btn-battle-wait"
-          className="h-9 min-h-[36px]"
-          onClick={() => onDispatch({ type: 'BATTLE_WAIT' })}
-        >
-          Wait
-        </ActionButton>
-      ) : null}
-
-      {derived.canCancel ? (
-        <ActionButton
-          size="sm"
-          variant="outline"
-          data-testid="btn-battle-cancel"
-          className="h-9 min-h-[36px]"
-          onClick={() => onDispatch({ type: 'BATTLE_CANCEL' })}
-        >
-          <Undo2 className="h-4 w-4" aria-hidden="true" />
-          <span>{derived.canUndo ? 'Undo' : 'Cancel'}</span>
-        </ActionButton>
-      ) : null}
-
-      <ActionButton
-        size="sm"
-        variant="default"
-        data-testid="btn-battle-end-turn"
-        className="ml-auto h-9 min-h-[36px]"
-        disabled={isGameOver || derived.isActivePlayerAi}
-        onClick={() => onDispatch({ type: 'BATTLE_END_TURN' })}
-      >
-        End Turn
-      </ActionButton>
     </div>
   );
 }
@@ -432,10 +477,10 @@ export function BattleHudBar({
     <section
       aria-label="Tactical unit and terrain HUD"
       data-testid="battle-hud-bar"
-      className="shrink-0 border-t border-border bg-card/95 px-3 py-2 backdrop-blur-xs"
+      className="shrink-0 border-t border-border bg-card/95 px-3 py-2.5 backdrop-blur-xs"
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-1.5">
-        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-2">
             <TerrainInfoCard derived={derived} />
             <UnitInfoCard
