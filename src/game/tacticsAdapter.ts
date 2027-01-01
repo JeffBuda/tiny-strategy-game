@@ -71,6 +71,12 @@ import {
   toVisualHp,
 } from '@/engine/tacticsSessionHelpers';
 import { computePlayerScore, previewCombat, type TacticalGameConfig } from '@/engine/tactics/index';
+import {
+  getAmmoStatus,
+  getFuelStatus,
+  type AmmoStatus,
+  type FuelStatus,
+} from '@/engine/unitSupplyStatus';
 import type { LockedTargetForecast } from '@/lib/renderer/renderBattleCanvas';
 
 export interface ProductionOptionView {
@@ -132,6 +138,8 @@ export interface BattleUnitListItemView {
   readonly maxFuel: number;
   readonly ammo: number;
   readonly maxAmmo: number;
+  readonly fuelStatus: FuelStatus;
+  readonly ammoStatus: AmmoStatus;
   readonly hasActed: boolean;
   readonly isLoaded: boolean;
   readonly isSubmerged: boolean;
@@ -204,6 +212,8 @@ export interface BattleDerivedView {
     readonly maxFuel: number;
     readonly ammo: number;
     readonly maxAmmo: number;
+    readonly fuelStatus: FuelStatus;
+    readonly ammoStatus: AmmoStatus;
     readonly hasActed: boolean;
     readonly isSubmerged: boolean;
     readonly isStealthed: boolean;
@@ -381,6 +391,8 @@ function buildInspectedUnitView(
     maxFuel: spec.maxFuel,
     ammo: raw.ammo,
     maxAmmo: spec.maxAmmo,
+    fuelStatus: getFuelStatus(raw.fuel, spec.maxFuel),
+    ammoStatus: getAmmoStatus(raw.ammo, spec.maxAmmo),
     hasActed: raw.hasActed,
     isSubmerged: raw.isSubmerged,
     isStealthed: raw.isStealthed,
@@ -713,6 +725,8 @@ function buildUnitsList(
       maxFuel: spec.maxFuel,
       ammo: unit.ammo,
       maxAmmo: spec.maxAmmo,
+      fuelStatus: getFuelStatus(unit.fuel, spec.maxFuel),
+      ammoStatus: getAmmoStatus(unit.ammo, spec.maxAmmo),
       hasActed: unit.hasActed,
       isLoaded: unit.isLoaded,
       isSubmerged: unit.isSubmerged,

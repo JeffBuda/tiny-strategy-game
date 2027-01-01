@@ -28,6 +28,7 @@ import type {
 } from './battle.types';
 import { getPlayerShortLabel, getTacticalConfig, getUnitChrome } from './tacticsCatalog';
 import { asBattleEngineState, asTacticalState, toVisualHp } from './tacticsSessionHelpers';
+import { describeFuelLosses } from './unitSupplyStatus';
 import {
   projectFogOfWarView,
   step,
@@ -206,6 +207,7 @@ function applyAiEndTurnAndBegin(
   const nextCtrl = session.controllers[nextPlayer];
   const eliminated = extractEliminatedPlayer(began.events);
   const winReason = extractVictoryReason(began.events);
+  const fuelLossNote = describeFuelLosses(began.events, afterEndTac.units, session.themeId);
 
   return {
     ...session,
@@ -224,7 +226,7 @@ function applyAiEndTurnAndBegin(
     victoryReason: winReason ?? session.victoryReason,
     statusMessage: finalTac.winState.isGameOver
       ? `${finalTac.winState.winner ? getPlayerShortLabel(finalTac.winState.winner) : 'Match'} victory!`
-      : `Day ${finalTac.turn} · ${getPlayerShortLabel(nextPlayer)} turn.`,
+      : `Day ${finalTac.turn} · ${getPlayerShortLabel(nextPlayer)} turn.${fuelLossNote === null ? '' : ` ${fuelLossNote}`}`,
   };
 }
 

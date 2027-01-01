@@ -38,6 +38,21 @@ function UnitStatusBadges({ unit }: { readonly unit: BattleUnitListItemView }) {
           {readiness.label}
         </StatusBadge>
       ) : null}
+      {unit.fuelStatus === 'empty' ? (
+        <StatusBadge tone="danger" compact>
+          No fuel
+        </StatusBadge>
+      ) : null}
+      {unit.fuelStatus === 'low' ? (
+        <StatusBadge tone="caution" compact>
+          Low fuel
+        </StatusBadge>
+      ) : null}
+      {unit.ammoStatus === 'empty' ? (
+        <StatusBadge tone="danger" compact>
+          No ammo
+        </StatusBadge>
+      ) : null}
       {unit.isSubmerged ? (
         <StatusBadge tone="action" compact>
           Sub

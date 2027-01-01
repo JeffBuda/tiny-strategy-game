@@ -84,7 +84,7 @@ function UnitInfoCard({
       </div>
     );
   }
-  const ammoText = unit.maxAmmo > 0 ? ` · A${unit.ammo}` : '';
+  const ammoText = unit.maxAmmo > 0 ? ` · A${unit.ammo}/${unit.maxAmmo}` : '';
   return (
     <div
       data-testid="hud-unit-card"
@@ -92,8 +92,23 @@ function UnitInfoCard({
     >
       <span className="truncate font-semibold text-foreground">{unit.name}</span>
       <span className="shrink-0 font-mono text-muted-foreground">
-        {`HP${unit.visualHp} · F${unit.fuel}${ammoText}`}
+        {`HP${unit.visualHp} · F${unit.fuel}/${unit.maxFuel}${ammoText}`}
       </span>
+      {unit.fuelStatus === 'empty' ? (
+        <StatusBadge tone="danger" compact testId="hud-unit-fuel-badge">
+          No fuel
+        </StatusBadge>
+      ) : null}
+      {unit.fuelStatus === 'low' ? (
+        <StatusBadge tone="caution" compact testId="hud-unit-fuel-badge">
+          Low fuel
+        </StatusBadge>
+      ) : null}
+      {unit.ammoStatus === 'empty' ? (
+        <StatusBadge tone="danger" compact testId="hud-unit-ammo-badge">
+          No ammo
+        </StatusBadge>
+      ) : null}
       {pendingUnitId === unit.id ? (
         <StatusBadge tone="caution" compact testId="hud-unit-moved-badge">
           Moved
