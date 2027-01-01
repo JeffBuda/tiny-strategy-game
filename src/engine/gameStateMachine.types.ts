@@ -47,6 +47,7 @@ export type GameAction =
   | { readonly type: 'BATTLE_SELECT_TILE'; readonly payload: GridCoord }
   | { readonly type: 'BATTLE_FOCUS_NEXT_UNIT' }
   | { readonly type: 'BATTLE_FOCUS_PREV_UNIT' }
+  | { readonly type: 'BATTLE_CENTER_MAP'; readonly payload: GridCoord }
   | { readonly type: 'BATTLE_SET_PATH'; readonly payload: { readonly path: readonly GridCoord[] } }
   | {
       readonly type: 'BATTLE_MOVE_UNIT';

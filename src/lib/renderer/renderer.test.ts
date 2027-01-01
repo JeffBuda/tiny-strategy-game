@@ -240,6 +240,7 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
       reachableCoords,
       loadJoinCoords: [{ x: 2, y: 4 }],
       unloadCoords: [{ x: 1, y: 4 }],
+      attackZoneCoords: [{ x: 4, y: 5 }],
       attackRangeCoords,
       siloBlastCoords: [{ x: 8, y: 2 }],
       visibilityGrid,
@@ -267,6 +268,7 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
       reachableCoords: [],
       loadJoinCoords: [],
       unloadCoords: [],
+      attackZoneCoords: [],
       attackRangeCoords: [],
       siloBlastCoords: [],
       visibilityGrid: null,
@@ -284,6 +286,7 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
       reachableCoords: [],
       loadJoinCoords: [],
       unloadCoords: [],
+      attackZoneCoords: [],
       attackRangeCoords: [],
       siloBlastCoords: [],
       visibilityGrid: null,
@@ -291,6 +294,42 @@ describe('6-layer tactical canvas renderer & combat timeline', () => {
       combatStartMs: null,
     });
     expect(activeDefault).toBe(false);
+  });
+
+  it('fills and outlines every tile in the attack zone, even with no targets in it', () => {
+    const atlas = makeStubAtlas();
+    const battle = createInitialBattleSession('zone-render');
+    const base = {
+      battle,
+      atlas,
+      scale: 1,
+      nowMs: 0,
+      reachableCoords: [],
+      loadJoinCoords: [],
+      unloadCoords: [],
+      attackRangeCoords: [],
+      siloBlastCoords: [],
+      visibilityGrid: null,
+      lockedForecast: null,
+      combatStartMs: null,
+    } as const;
+    const zone = [
+      { x: 2, y: 2 },
+      { x: 3, y: 2 },
+      { x: 4, y: 2 },
+    ];
+
+    const without = makeMockCtx();
+    renderBattleCanvas(without.ctx, { ...base, attackZoneCoords: [] });
+    const withZone = makeMockCtx();
+    renderBattleCanvas(withZone.ctx, { ...base, attackZoneCoords: zone });
+
+    const count = (calls: readonly string[], name: string) =>
+      calls.filter((c) => c === name).length;
+    expect(count(withZone.calls, 'fillRect') - count(without.calls, 'fillRect')).toBe(zone.length);
+    expect(count(withZone.calls, 'strokeRect') - count(without.calls, 'strokeRect')).toBe(
+      zone.length
+    );
   });
 
   it('renders custom map editor canvas with atlas sprites, fallback colors, symmetry guides, and hover tile', () => {

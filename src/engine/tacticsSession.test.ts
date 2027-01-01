@@ -698,6 +698,45 @@ describe('tacticsSession + curated JSON maps + live adapter', () => {
     }
   });
 
+  it('shades the full indirect-fire zone for a selected artillery, targets or not', () => {
+    let state = createInitialGameState('starter-seed-1');
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 5 } });
+    expect(state.battle.selectedUnitId).toBe('p1-arty-1');
+
+    const zone = deriveBattleView(state.battle).attackZoneCoords;
+    const { width, height } = state.battle.tactical.map;
+    const expected = Array.from({ length: width * height }, (_, i) => ({
+      x: i % width,
+      y: Math.floor(i / width),
+    })).filter((c) => {
+      const d = Math.abs(c.x - 2) + Math.abs(c.y - 5);
+      return d >= 2 && d <= 3;
+    });
+    expect(zone).toHaveLength(expected.length);
+    expect(zone).toEqual(expect.arrayContaining(expected));
+    expect(zone).not.toContainEqual({ x: 2, y: 5 });
+    expect(zone).not.toContainEqual({ x: 3, y: 5 });
+
+    const occupied = new Set(
+      Object.values(state.battle.tactical.units).map((u) => `${u?.position.x},${u?.position.y}`)
+    );
+    expect(zone.some((c) => !occupied.has(`${c.x},${c.y}`))).toBe(true);
+  });
+
+  it('hides the indirect-fire zone once the artillery moves, and for direct-fire units', () => {
+    let state = createInitialGameState('starter-seed-1');
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 3, y: 2 } });
+    expect(state.battle.selectedUnitId).toBe('p1-tank-1');
+    expect(deriveBattleView(state.battle).attackZoneCoords).toEqual([]);
+
+    state = reduce(deepFreeze(state), { type: 'BATTLE_CANCEL' });
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 2, y: 5 } });
+    expect(deriveBattleView(state.battle).attackZoneCoords.length).toBeGreaterThan(0);
+    state = reduce(deepFreeze(state), { type: 'BATTLE_SELECT_TILE', payload: { x: 5, y: 6 } });
+    expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-arty-1');
+    expect(deriveBattleView(state.battle).attackZoneCoords).toEqual([]);
+  });
+
   it('does not lock targets or enable Fire after moving an indirect unit (sp_artillery)', () => {
     let state = createInitialGameState('starter-seed-1');
 
@@ -872,10 +911,13 @@ describe('tacticsSession + curated JSON maps + live adapter', () => {
     });
     expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-tank-1');
 
-    // Prev Unit while pendingAction is active inspects previously assigned unit without dropping pendingAction
+    // Like an open command menu, a pending move locks the cursor to its unit:
+    // Prev Unit is unavailable and does nothing until the move is resolved.
+    expect(deriveBattleView(state.battle).prevAssignedUnit).toBeNull();
+    const cursorBefore = state.battle.cursor;
     state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_PREV_UNIT' });
     expect(state.battle.tactical.pendingAction?.unitId).toBe('p1-tank-1');
-    expect(state.battle.cursor).toEqual({ x: 2, y: 4 });
+    expect(state.battle.cursor).toEqual(cursorBefore);
 
     // Next Unit while pendingAction is active auto-commits Wait on Abrams and selects next ready unit
     state = reduce(deepFreeze(state), { type: 'BATTLE_FOCUS_NEXT_UNIT' });

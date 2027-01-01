@@ -50,7 +50,7 @@ export type {
   WinState,
 } from './types';
 
-export { previewCombat } from './combat';
+export { getIndirectFireZone, previewCombat } from './combat';
 export {
   loadDefaultConfig,
   validateGameConfig,

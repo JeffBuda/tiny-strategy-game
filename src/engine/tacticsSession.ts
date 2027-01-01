@@ -45,7 +45,9 @@ import {
   canUnitSupplyAtPosition,
   coordsEqual,
   findAttackableEnemies,
+  findNextIdleProperty,
   findNextReadyUnit,
+  findNextReadyUnitAfter,
   findOnMapUnitAtCoord,
   findPrevAssignedUnit,
   findPropertyAtCoord,
@@ -167,7 +169,7 @@ function applyStep(
         ? `${getPlayerShortLabel(eliminated)} eliminated! ${statusOnSuccess}`
         : statusOnSuccess;
 
-  return {
+  const nextSession: BattleState = {
     ...session,
     ...overrides,
     tactical: nextTactical,
@@ -176,6 +178,85 @@ function applyStep(
     victoryReason: winReason ?? session.victoryReason,
     statusMessage: finalStatus,
   };
+  return advanceFocusAfterOrder(session, nextSession, command);
+}
+
+function withMapFocus(session: BattleState, coord: GridCoord): BattleState {
+  return { ...session, focusRequest: { coord, seq: (session.focusRequest?.seq ?? 0) + 1 } };
+}
+
+/** Selects a ready unit for orders and points the cursor and map focus at it. */
+function focusUnitForOrders(session: BattleState, unit: BattleUnit): BattleState {
+  const config = getTacticalConfig();
+  const firstTarget = findAttackableEnemies(session.tactical, unit.id, config).at(0)?.unit.id;
+  return withMapFocus(
+    {
+      ...session,
+      cursor: unit.position,
+      selectedUnitId: unit.id,
+      plannedPath: [unit.position],
+      targetMode: firstTarget ? { kind: 'attack', targetUnitId: firstTarget } : null,
+      productionPropertyId: null,
+    },
+    unit.position
+  );
+}
+
+/**
+ * Moves the cursor and map focus to `coord` and clears the selection. Nothing is selected until the
+ * player picks it (cursor first, then confirm), so Wait and the command buttons only ever refer to
+ * a unit the player chose.
+ */
+function focusCursorAt(session: BattleState, coord: GridCoord): BattleState {
+  return withMapFocus(
+    {
+      ...session,
+      cursor: coord,
+      selectedUnitId: null,
+      plannedPath: [],
+      targetMode: null,
+      productionPropertyId: null,
+    },
+    coord
+  );
+}
+
+/** Where the order that just ran happened: the finished unit, or the factory that just built. */
+function findOrderOrigin(
+  before: BattleState,
+  after: BattleState,
+  command: TacticalCommand
+): GridCoord | null {
+  const tac = after.tactical;
+  if (command.type === 'PRODUCE_UNIT') return tac.properties[command.factoryId]?.position ?? null;
+  const finishedId = before.tactical.pendingAction?.unitId ?? before.selectedUnitId;
+  const finished = finishedId ? tac.units[finishedId] : undefined;
+  return finished?.hasActed && finished.owner === tac.activePlayerId ? finished.position : null;
+}
+
+/**
+ * After a human order, point the cursor and map at whatever still needs attention: the next unit
+ * awaiting orders, then a factory that can still build. Production only looks for another factory.
+ */
+function advanceFocusAfterOrder(
+  before: BattleState,
+  after: BattleState,
+  command: TacticalCommand
+): BattleState {
+  const tac = after.tactical;
+  if (tac.pendingAction !== null) return after;
+  if (after.controllers[tac.activePlayerId].kind !== 'human') return after;
+  const origin = findOrderOrigin(before, after, command);
+  if (!origin) return after;
+
+  const nextUnit = command.type === 'PRODUCE_UNIT' ? null : findNextReadyUnitAfter(tac, origin);
+  if (nextUnit) return focusCursorAt(after, nextUnit.position);
+
+  const nextProperty = findNextIdleProperty(tac, origin, getTacticalConfig());
+  if (!nextProperty) return after;
+  const label = getTerrainLabel(after.themeId, nextProperty.type);
+  const focused = focusCursorAt(after, nextProperty.position);
+  return { ...focused, statusMessage: `${after.statusMessage} ${label} ready to deploy.` };
 }
 
 export function createInitialBattleSession(
@@ -239,6 +320,7 @@ export function createInitialBattleSession(
     victoryReason: null,
     statusMessage: `Day ${activeTac.turn} · ${firstLabel} ready for orders.`,
     nextAnimEventId: 1,
+    focusRequest: null,
   };
 }
 
@@ -547,20 +629,15 @@ export function handleBattleFocusNextUnit(session: BattleState): BattleState {
   const liveTarget = baseSession.tactical.units[target.id];
   if (!liveTarget || !isReadyActiveUnit(baseSession.tactical, liveTarget)) return baseSession;
 
-  const config = getTacticalConfig();
-  const enemies = findAttackableEnemies(baseSession.tactical, liveTarget.id, config);
-  const firstTarget = enemies.at(0)?.unit.id ?? null;
   const label = getUnitChrome(baseSession.themeId, liveTarget.type).shortName;
-
   return {
-    ...baseSession,
-    cursor: liveTarget.position,
-    selectedUnitId: liveTarget.id,
-    plannedPath: [liveTarget.position],
-    targetMode: firstTarget ? { kind: 'attack', targetUnitId: firstTarget } : null,
-    productionPropertyId: null,
+    ...focusUnitForOrders(baseSession, liveTarget),
     statusMessage: `${label} selected. Tap or drag to move.`,
   };
+}
+
+export function handleBattleCenterMap(session: BattleState, coord: GridCoord): BattleState {
+  return withMapFocus(session, coord);
 }
 
 export function handleBattleFocusPrevUnit(session: BattleState): BattleState {
@@ -570,23 +647,7 @@ export function handleBattleFocusPrevUnit(session: BattleState): BattleState {
   const label = getUnitChrome(session.themeId, target.type).shortName;
   const statusMessage = `Focused previously assigned ${label} (${target.position.x}, ${target.position.y}).`;
 
-  if (session.tactical.pendingAction !== null) {
-    return {
-      ...session,
-      cursor: target.position,
-      statusMessage,
-    };
-  }
-
-  return {
-    ...session,
-    cursor: target.position,
-    selectedUnitId: null,
-    plannedPath: [],
-    targetMode: null,
-    productionPropertyId: null,
-    statusMessage,
-  };
+  return { ...focusCursorAt(session, target.position), statusMessage };
 }
 
 export function handleBattleSetPath(session: BattleState, path: readonly GridCoord[]): BattleState {
@@ -1128,6 +1189,7 @@ export function createCustomMapBattleSession(
     victoryReason: null,
     statusMessage: `Day ${activeTac.turn} · ${firstLabel} turn. Tap an owned Factory, Airport, or Port to deploy units.`,
     nextAnimEventId: 1,
+    focusRequest: null,
   };
 }
 

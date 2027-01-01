@@ -4,6 +4,7 @@ import { getPlayerShortLabel, getTacticalConfig, getUnitChrome } from '@/engine/
 import {
   createInitialBattleSession,
   handleBattleCancel,
+  handleBattleCenterMap,
   handleBattleCloseProduction,
   handleBattleConfirmSilo,
   handleBattleDebugSetFow,
@@ -115,16 +116,18 @@ describe('battle selection and highlight handlers', () => {
 });
 
 describe('battle unit order handlers', () => {
-  it('holds position with the unit label and resets the selection', () => {
+  it('holds position with the unit label and moves focus to the next unit without selecting it', () => {
     const selected = handleBattleSelectTile(islandSession('wait-order'), { x: 3, y: 2 });
     const waited = handleBattleWait(selected);
     expect(waited.statusMessage).toBe(
       `${getUnitChrome('us-forces', 'main_battle_tank').shortName} holding position.`
     );
+    expect(waited.tactical.units['p1-tank-1']?.hasActed).toBe(true);
     expect(waited.selectedUnitId).toBeNull();
     expect(waited.plannedPath).toEqual([]);
     expect(waited.targetMode).toBeNull();
-    expect(waited.tactical.units['p1-tank-1']?.hasActed).toBe(true);
+    expect(waited.cursor).toEqual(waited.tactical.units['p1-inf-1']?.position);
+    expect(waited.focusRequest?.coord).toEqual(waited.cursor);
   });
 
   it('submerges and surfaces the submarine, announcing each change', () => {
@@ -192,15 +195,25 @@ describe('battle unit order handlers', () => {
     expect(handleBattleConfirmSilo(infantry)).toBe(infantry);
   });
 
-  it('deploys a produced unit from its factory and closes the sheet', () => {
+  it('deploys a produced unit from its factory, closes the sheet, and points at the next idle base', () => {
     const session = { ...islandSession('produce'), productionPropertyId: 'p1-fac-n' };
     const produced = handleBattleProduce(session, 'p1-fac-n', 'infantry_squad');
-    expect(produced.statusMessage).toBe(
+    expect(produced.statusMessage).toContain(
       `Deployed ${getUnitChrome('us-forces', 'infantry_squad').shortName}.`
     );
+    expect(produced.statusMessage).toContain('ready to deploy');
     expect(produced.productionPropertyId).toBeNull();
     expect(produced.selectedUnitId).toBeNull();
     expect(produced.targetMode).toBeNull();
+    const idle = Object.values(produced.tactical.properties).find(
+      (p) =>
+        p?.owner === 'p1' &&
+        p.position.x === produced.cursor.x &&
+        p.position.y === produced.cursor.y
+    );
+    expect(idle).toBeDefined();
+    expect(idle?.id).not.toBe('p1-fac-n');
+    expect(produced.focusRequest?.coord).toEqual(produced.cursor);
   });
 });
 
@@ -373,5 +386,71 @@ describe('battle move and attack handlers', () => {
   it('refuses to move while another order is still pending', () => {
     const moved = selectAndMove(islandSession('double-move'), { x: 3, y: 2 }, { x: 4, y: 2 });
     expect(handleBattleMove(moved, { x: 3, y: 2 })).toBe(moved);
+  });
+});
+
+function onlyReady(session: BattleState, keepId: string): BattleState {
+  return Object.values(session.tactical.units).reduce(
+    (acc, u) =>
+      u?.owner === 'p1' && u.id !== keepId ? patchUnit(acc, u.id, { hasActed: true }) : acc,
+    session
+  );
+}
+
+function withP1Funds(session: BattleState, funds: number): BattleState {
+  return {
+    ...session,
+    tactical: { ...session.tactical, funds: { ...session.tactical.funds, p1: funds } },
+  };
+}
+
+describe('focus after an order (cursor moves, selection stays explicit)', () => {
+  it('keeps the moved unit selected while its move is still pending', () => {
+    const moved = selectAndMove(islandSession('advance-pending'), { x: 3, y: 2 }, { x: 4, y: 2 });
+    expect(moved.tactical.pendingAction?.unitId).toBe('p1-tank-1');
+    expect(moved.tactical.units['p1-tank-1']?.hasActed).toBe(false);
+  });
+
+  it('moves the cursor and map focus to the next unit after a unit finishes, without selecting it', () => {
+    const waited = handleBattleWait(
+      handleBattleSelectTile(islandSession('advance-wait'), { x: 3, y: 2 })
+    );
+    expect(waited.selectedUnitId).toBeNull();
+    const nextUnit = Object.values(waited.tactical.units).find(
+      (u) => u?.position.x === waited.cursor.x && u.position.y === waited.cursor.y
+    );
+    expect(nextUnit?.owner).toBe('p1');
+    expect(nextUnit?.hasActed).toBe(false);
+    expect(nextUnit?.id).not.toBe('p1-tank-1');
+    expect(waited.focusRequest?.coord).toEqual(waited.cursor);
+  });
+
+  it('reminds the player of an idle base once every unit has acted', () => {
+    const base = withP1Funds(onlyReady(islandSession('advance-base'), 'p1-tank-1'), 4000);
+    const waited = handleBattleWait(handleBattleSelectTile(base, { x: 3, y: 2 }));
+    expect(waited.selectedUnitId).toBeNull();
+    const focused = Object.values(waited.tactical.properties).find(
+      (p) => p?.position.x === waited.cursor.x && p.position.y === waited.cursor.y
+    );
+    expect(focused?.owner).toBe('p1');
+    expect(waited.statusMessage).toContain('ready to deploy');
+    expect(waited.focusRequest?.coord).toEqual(waited.cursor);
+  });
+
+  it('does not remind about a base the player cannot afford to build at', () => {
+    const base = withP1Funds(onlyReady(islandSession('advance-broke'), 'p1-tank-1'), 0);
+    const selected = handleBattleSelectTile(base, { x: 3, y: 2 });
+    const waited = handleBattleWait(selected);
+    expect(waited.cursor).toEqual(selected.cursor);
+    expect(waited.statusMessage).not.toContain('ready to deploy');
+    expect(waited.focusRequest).toBeNull();
+  });
+
+  it('centers the map on a coordinate without changing the selection', () => {
+    const session = islandSession('center-only');
+    const centered = handleBattleCenterMap(session, { x: 7, y: 3 });
+    expect(centered.focusRequest).toEqual({ coord: { x: 7, y: 3 }, seq: 1 });
+    expect(centered.selectedUnitId).toBe(session.selectedUnitId);
+    expect(handleBattleCenterMap(centered, { x: 7, y: 3 }).focusRequest?.seq).toBe(2);
   });
 });

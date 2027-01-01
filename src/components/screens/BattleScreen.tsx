@@ -591,32 +591,26 @@ function useBattleUnitFocus(
   onDispatch: (action: GameAction) => void,
   onCloseDrawer: () => void
 ) {
-  const [focusRequest, setFocusRequest] = useState<MapFocusRequest | null>(null);
-
   const handleFocusUnit = useCallback(
     (unit: BattleUnitListItemView): void => {
       onDispatch({ type: 'BATTLE_SELECT_TILE', payload: unit.position });
-      setFocusRequest((prev) => ({ coord: unit.position, seq: (prev?.seq ?? 0) + 1 }));
+      onDispatch({ type: 'BATTLE_CENTER_MAP', payload: unit.position });
       onCloseDrawer();
     },
     [onCloseDrawer, onDispatch]
   );
 
   const handleFocusNextUnit = useCallback((): void => {
-    const target = derived.nextReadyUnit;
-    if (!target) return;
+    if (!derived.nextReadyUnit) return;
     onDispatch({ type: 'BATTLE_FOCUS_NEXT_UNIT' });
-    setFocusRequest((prev) => ({ coord: target.position, seq: (prev?.seq ?? 0) + 1 }));
   }, [derived.nextReadyUnit, onDispatch]);
 
   const handleFocusPrevUnit = useCallback((): void => {
-    const target = derived.prevAssignedUnit;
-    if (!target) return;
+    if (!derived.prevAssignedUnit) return;
     onDispatch({ type: 'BATTLE_FOCUS_PREV_UNIT' });
-    setFocusRequest((prev) => ({ coord: target.position, seq: (prev?.seq ?? 0) + 1 }));
   }, [derived.prevAssignedUnit, onDispatch]);
 
-  return { focusRequest, handleFocusUnit, handleFocusNextUnit, handleFocusPrevUnit };
+  return { handleFocusUnit, handleFocusNextUnit, handleFocusPrevUnit };
 }
 
 export function BattleScreen({
@@ -640,8 +634,12 @@ export function BattleScreen({
     : null;
   const tutorialEval = activeMission ? evaluateTutorialObjectives(activeMission, battle) : null;
   const handleCloseDrawer = useCallback(() => setDrawerTab(null), []);
-  const { focusRequest, handleFocusUnit, handleFocusNextUnit, handleFocusPrevUnit } =
-    useBattleUnitFocus(derived, onDispatch, handleCloseDrawer);
+  const { handleFocusUnit, handleFocusNextUnit, handleFocusPrevUnit } = useBattleUnitFocus(
+    derived,
+    onDispatch,
+    handleCloseDrawer
+  );
+  const focusRequest = battle.focusRequest;
 
   const handleExportReplay = useCallback((): void => {
     const json = getReplayExportText(battle);

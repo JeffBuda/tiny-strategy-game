@@ -29,6 +29,7 @@ export interface BattleRenderInput {
   readonly reachableCoords: readonly GridCoord[];
   readonly loadJoinCoords: readonly GridCoord[];
   readonly unloadCoords: readonly GridCoord[];
+  readonly attackZoneCoords: readonly GridCoord[];
   readonly attackRangeCoords: readonly GridCoord[];
   readonly siloBlastCoords: readonly GridCoord[];
   readonly visibilityGrid: readonly (readonly boolean[])[] | null;
@@ -163,6 +164,15 @@ function renderTacticalOverlayLayer(
     'rgba(50, 184, 84, 0.36)',
     '#FFF05A',
     true
+  );
+
+  drawHighlightedTiles(
+    ctx,
+    input.attackZoneCoords,
+    tilePx,
+    scale,
+    STATE_VISUALS.attackZoneFill,
+    STATE_VISUALS.attackZoneBorder
   );
 
   const dashToggle = Math.floor(nowMs / 220) % 2;

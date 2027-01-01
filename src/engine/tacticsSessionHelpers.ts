@@ -16,6 +16,7 @@ import {
   computeVisibilityMap,
   findShortestPath,
   getEffectiveMoveCost,
+  getIndirectFireZone,
   getReachableTiles,
   isUnitVisibleToPlayer,
   manhattanDistance,
@@ -168,6 +169,17 @@ export function findAttackableEnemies(
     const preview = previewCombat(tac, config, attackerId, enemy.id);
     return preview.canAttack ? [...acc, { unit: enemy, preview }] : acc;
   }, []);
+}
+
+/** Tiles a ready indirect-fire unit can hit from its current tile, with or without targets. */
+export function findIndirectFireZone(
+  state: BattleEngineState,
+  unitId: string,
+  config: TacticalGameConfig
+): readonly GridCoord[] {
+  const unit = state.units[unitId];
+  if (!unit || !isReadyActiveUnit(state, unit)) return [];
+  return getIndirectFireZone(asTacticalState(state), config, unitId);
 }
 
 export function findValidUnloadCoords(
@@ -484,8 +496,42 @@ export function findNextReadyUnit(session: BattleState): BattleUnit | null {
   return ready.find((u) => isCoordAtOrAfter(u.position, session.cursor)) ?? ready[0];
 }
 
+/** The ready unit that follows `finishedPos` in reading order, wrapping to the first one. */
+export function findNextReadyUnitAfter(
+  state: BattleEngineState,
+  finishedPos: GridCoord
+): BattleUnit | null {
+  const ready = getReadyActiveUnits(state);
+  const after = ready.find((u) => isCoordAfter(u.position, finishedPos));
+  if (after) return after;
+  return ready.length > 0 ? ready[0] : null;
+}
+
+/**
+ * The owned, empty production property the player can still afford to build at, next after `ref`
+ * in reading order (wrapping). Used to remind the player that a build is still available.
+ */
+export function findNextIdleProperty(
+  state: BattleEngineState,
+  ref: GridCoord,
+  config: TacticalGameConfig
+): TacticalProperty | null {
+  const funds = state.funds[state.activePlayerId];
+  const idle = Object.values(state.properties)
+    .filter(
+      (p): p is TacticalProperty =>
+        p !== undefined &&
+        getProducibleUnitsForProperty(state, p.id, config).some(
+          (unitType) => (config.units[unitType]?.cost ?? Number.POSITIVE_INFINITY) <= funds
+        )
+    )
+    .toSorted((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
+  return idle.find((p) => isCoordAfter(p.position, ref)) ?? idle.at(0) ?? null;
+}
+
 export function findPrevAssignedUnit(session: BattleState): BattleUnit | null {
   if (!isSessionFocusInteractive(session)) return null;
+  if (session.tactical.pendingAction !== null) return null;
   const assigned = getAssignedActiveUnits(session);
   if (assigned.length === 0) return null;
 

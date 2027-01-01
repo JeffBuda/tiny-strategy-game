@@ -120,10 +120,12 @@ describe('BattleCanvas, BattleHudBar, BottomDrawer, ProductionSheet & MatchSetup
     expect(view.getState().battle.tactical.pendingAction).toBeNull();
     expect(screen.queryByTestId('hud-unit-moved-badge')).not.toBeInTheDocument();
 
-    // Wait via HUD button
+    // Wait via HUD button finishes the tank; the cursor moves on but nothing is selected
     await user.click(screen.getByTestId('btn-battle-wait'));
     view.rerenderCurrent();
+    expect(view.getState().battle.tactical.units['p1-tank-1']?.hasActed).toBe(true);
     expect(view.getState().battle.selectedUnitId).toBeNull();
+    expect(screen.queryByTestId('btn-battle-wait')).not.toBeInTheDocument();
 
     // Pan gesture on empty area
     fireEvent.pointerDown(canvas, { pointerId: 3, clientX: 20, clientY: 20 });
